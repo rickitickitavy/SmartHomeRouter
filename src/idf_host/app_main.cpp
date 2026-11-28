@@ -13,6 +13,7 @@
 #include "SettingsManager.h"
 #include "SpiProtocol.h"
 #include "StatusRgb.h"
+#include "ZigbeeSpiProxy.h"
 #include "pins.h"
 
 #include "driver/gpio.h"
@@ -47,6 +48,10 @@ static void pushLedBrightnessToSlave(void) {
 
 static void onHostSpiEvent(const SpiFrame &frame) {
     FIRMWARE_OTA.onSpiFrame(frame);
+    // Arduino main.cpp: ZIGBEE_SPI_PROXY.onSpiEvent(frame) — live cache, WS upserts,
+    // online/RSSI/reportables. Without this, consoles revert after actions and values
+    // never push over /ws/devices.
+    ZIGBEE_SPI_PROXY.onSpiEvent(frame);
     hostDeviceSearchOnSpiEvent(frame);
     if (frame.cmd == SpiEvtSettingsOk) {
         s_ledBrightnessPushed = false;

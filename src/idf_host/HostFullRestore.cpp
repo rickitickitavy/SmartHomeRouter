@@ -320,8 +320,6 @@ static bool applyHardwareJson(const char *json, String *errorText) {
         logHardwareFieldClamp("greenLedBrightness", greenLedBrightness, clampedGreen);
         greenPercent = (uint8_t)clampedGreen;
     }
-    bool useQueueForBaseDeviceCommand = false;
-    extractJsonBool(json, "useQueueForBaseDeviceCommand", useQueueForBaseDeviceCommand);
     int historyMaxStoreDays = settingsManager->historyMaxStoreDays();
     int historySweepIntervalMin = settingsManager->historySweepIntervalMin();
     int historyMaxSizeKiB = settingsManager->historyMaxSizeKiB();
@@ -427,7 +425,6 @@ static bool applyHardwareJson(const char *json, String *errorText) {
     }
     settingsManager->setSpiSpeedHz(clamped);
     settingsManager->setLedBrightness(bluePercent, greenPercent);
-    settingsManager->setUseQueueForBaseDeviceCommand(useQueueForBaseDeviceCommand);
     (void)clamped;
 #if defined(BOARD_ROLE_HOST)
     if (historyStore != nullptr) {

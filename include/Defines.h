@@ -52,10 +52,10 @@
 
 // One host version string per SoC: bump the shared MAJOR.MINOR.BUILD in both.
 // Prefix is only S3- or P4- (no separate CORE macro).
-#define FIRMWARE_VERSION_HOST "S3-5.0.46"
+#define FIRMWARE_VERSION_HOST "S3-5.0.50"
 #if defined(BOARD_HOST_P4)
 #undef FIRMWARE_VERSION_HOST
-#define FIRMWARE_VERSION_HOST "P4-5.0.46"
+#define FIRMWARE_VERSION_HOST "P4-5.0.50"
 #endif
 #define FIRMWARE_VERSION_SLAVE "5.0.13"
 
@@ -79,7 +79,7 @@
 #define UI_THEME_RESERVED_OFFSET 4
 #define LED_BLUE_BRIGHTNESS_RESERVED_OFFSET 5
 #define LED_GREEN_BRIGHTNESS_RESERVED_OFFSET 6
-#define USE_QUEUE_FOR_BASE_DEVICE_COMMAND_RESERVED_OFFSET 7
+// reserved[7] was useQueueForBaseDeviceCommand; unused — base UI commands always queue.
 #define RF_UPDATE_SPI_SPEED_HZ_RESERVED_OFFSET 8
 #define HISTORY_MAX_STORE_DAYS_RESERVED_OFFSET 12
 #define HISTORY_SWEEP_INTERVAL_MIN_RESERVED_OFFSET 13

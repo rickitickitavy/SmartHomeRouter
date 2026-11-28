@@ -441,14 +441,6 @@ void SettingsManager::setRfUpdateSpiSpeedHz(uint32_t speedHz) {
     );
 }
 
-bool SettingsManager::useQueueForBaseDeviceCommand() const {
-    return settings.reserved[USE_QUEUE_FOR_BASE_DEVICE_COMMAND_RESERVED_OFFSET] != 0;
-}
-
-void SettingsManager::setUseQueueForBaseDeviceCommand(bool enabled) {
-    settings.reserved[USE_QUEUE_FOR_BASE_DEVICE_COMMAND_RESERVED_OFFSET] = enabled ? 1 : 0;
-}
-
 uint8_t SettingsManager::clampHistoryMaxStoreDays(uint8_t days) {
     if (days < HISTORY_MAX_STORE_DAYS_MIN) {
         return HISTORY_MAX_STORE_DAYS_MIN;

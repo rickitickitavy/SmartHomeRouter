@@ -134,28 +134,70 @@ static void forgetWsClient(int *fds, int *count, int fd) {
     }
 }
 
-static void broadcastTextToWs(int *fds, int *count, const char *message) {
-    if (s_server == nullptr || fds == nullptr || count == nullptr || message == nullptr || *count <= 0) {
+struct WsBroadcastJob {
+    httpd_handle_t server;
+    char *message;
+    size_t length;
+};
+
+static void wsBroadcastWork(void *arg) {
+    WsBroadcastJob *job = static_cast<WsBroadcastJob *>(arg);
+    if (job == nullptr) {
         return;
     }
-    httpd_ws_frame_t frame = {};
-    frame.final = true;
-    frame.fragmented = false;
-    frame.type = HTTPD_WS_TYPE_TEXT;
-    frame.payload = reinterpret_cast<uint8_t *>(const_cast<char *>(message));
-    frame.len = strlen(message);
-    int kept = 0;
-    for (int i = 0; i < *count; i++) {
-        const int fd = fds[i];
-        if (httpd_ws_get_fd_info(s_server, fd) != HTTPD_WS_CLIENT_WEBSOCKET) {
-            continue;
+    if (job->server != nullptr && job->message != nullptr) {
+        // Enumerate live sockets on the httpd worker. Do not rely on a handshake-time
+        // fd list: ESP-IDF skips the WS URI handler on handshake, so membership was
+        // empty until the first UI ping (~15s) and every upsert was dropped.
+        int clientFds[16];
+        size_t clientCount = sizeof(clientFds) / sizeof(clientFds[0]);
+        if (httpd_get_client_list(job->server, &clientCount, clientFds) == ESP_OK) {
+            httpd_ws_frame_t frame = {};
+            frame.final = true;
+            frame.fragmented = false;
+            frame.type = HTTPD_WS_TYPE_TEXT;
+            frame.payload = reinterpret_cast<uint8_t *>(job->message);
+            frame.len = job->length;
+            for (size_t i = 0; i < clientCount; i++) {
+                const int fd = clientFds[i];
+                if (httpd_ws_get_fd_info(job->server, fd) != HTTPD_WS_CLIENT_WEBSOCKET) {
+                    continue;
+                }
+                const esp_err_t err = httpd_ws_send_frame_async(job->server, fd, &frame);
+                if (err != ESP_OK) {
+                    ESP_LOGD(kLogTag, "ws async send fd=%d failed: %s", fd, esp_err_to_name(err));
+                }
+            }
         }
-        if (httpd_ws_send_data(s_server, fd, &frame) != ESP_OK) {
-            continue;
-        }
-        fds[kept++] = fd;
     }
-    *count = kept;
+    free(job->message);
+    free(job);
+}
+
+static void broadcastTextToWs(int * /*fds*/, int * /*count*/, const char *message) {
+    if (s_server == nullptr || message == nullptr) {
+        return;
+    }
+    // Own the payload, then queue onto the httpd worker. Callers include the SPI pump
+    // task and queue drain; blocking httpd_ws_send_data from those paths stalls live UI.
+    const size_t length = strlen(message);
+    char *copy = static_cast<char *>(malloc(length + 1));
+    if (copy == nullptr) {
+        return;
+    }
+    memcpy(copy, message, length + 1);
+    WsBroadcastJob *job = static_cast<WsBroadcastJob *>(calloc(1, sizeof(WsBroadcastJob)));
+    if (job == nullptr) {
+        free(copy);
+        return;
+    }
+    job->server = s_server;
+    job->message = copy;
+    job->length = length;
+    if (httpd_queue_work(s_server, wsBroadcastWork, job) != ESP_OK) {
+        free(job->message);
+        free(job);
+    }
 }
 
 
@@ -470,34 +512,57 @@ enum LiveWsKind : uintptr_t {
     LiveWsInterconnect = 3,
 };
 
+static void rememberLiveWsByKind(LiveWsKind kind, int fd) {
+    if (kind == LiveWsDevices) {
+        rememberWsClient(s_deviceWsFds, &s_deviceWsCount, fd);
+    } else if (kind == LiveWsConsoles) {
+        rememberWsClient(s_consoleWsFds, &s_consoleWsCount, fd);
+    } else if (kind == LiveWsInterconnect) {
+        rememberWsClient(s_interconnectWsFds, &s_interconnectWsCount, fd);
+    }
+}
+
+static void forgetLiveWsByKind(LiveWsKind kind, int fd) {
+    if (kind == LiveWsDevices) {
+        forgetWsClient(s_deviceWsFds, &s_deviceWsCount, fd);
+    } else if (kind == LiveWsConsoles) {
+        forgetWsClient(s_consoleWsFds, &s_consoleWsCount, fd);
+    } else if (kind == LiveWsInterconnect) {
+        forgetWsClient(s_interconnectWsFds, &s_interconnectWsCount, fd);
+    }
+}
+
+#if CONFIG_HTTPD_WS_POST_HANDSHAKE_CB_SUPPORT
+// ESP-IDF does not invoke the WS handler on handshake — register the fd here.
+static esp_err_t liveWsPostHandshake(httpd_req_t *request) {
+    if (request == nullptr) {
+        return ESP_OK;
+    }
+    const LiveWsKind kind = static_cast<LiveWsKind>(reinterpret_cast<uintptr_t>(request->user_ctx));
+    rememberLiveWsByKind(kind, httpd_req_to_sockfd(request));
+    return ESP_OK;
+}
+#endif
+
 // Live sockets: UI sends {"op":"ping"}; reply {"op":"pong"}. /ws/devices also gets upserts.
 static esp_err_t handleLiveWebSocket(httpd_req_t *request) {
     const LiveWsKind kind = static_cast<LiveWsKind>(reinterpret_cast<uintptr_t>(request->user_ctx));
+    const int fd = httpd_req_to_sockfd(request);
+
     if (request->method == HTTP_GET) {
-        const int fd = httpd_req_to_sockfd(request);
-        if (kind == LiveWsDevices) {
-            rememberWsClient(s_deviceWsFds, &s_deviceWsCount, fd);
-        } else if (kind == LiveWsConsoles) {
-            rememberWsClient(s_consoleWsFds, &s_consoleWsCount, fd);
-        } else if (kind == LiveWsInterconnect) {
-            rememberWsClient(s_interconnectWsFds, &s_interconnectWsCount, fd);
-        }
+        // Handshake path usually never reaches here (ESP-IDF returns before handler).
+        rememberLiveWsByKind(kind, fd);
         return ESP_OK;
     }
+
+    rememberLiveWsByKind(kind, fd);
 
     httpd_ws_frame_t frame = {};
     uint8_t buffer[128] = {};
     frame.payload = buffer;
     esp_err_t err = httpd_ws_recv_frame(request, &frame, sizeof(buffer) - 1);
     if (err != ESP_OK) {
-        const int fd = httpd_req_to_sockfd(request);
-        if (kind == LiveWsDevices) {
-            forgetWsClient(s_deviceWsFds, &s_deviceWsCount, fd);
-        } else if (kind == LiveWsConsoles) {
-            forgetWsClient(s_consoleWsFds, &s_consoleWsCount, fd);
-        } else if (kind == LiveWsInterconnect) {
-            forgetWsClient(s_interconnectWsFds, &s_interconnectWsCount, fd);
-        }
+        forgetLiveWsByKind(kind, fd);
         ESP_LOGW(kLogTag, "ws recv failed: %s", esp_err_to_name(err));
         return err;
     }
@@ -530,6 +595,9 @@ static void registerWebSocket(httpd_handle_t server, const char *uri, LiveWsKind
     route.handler = handleLiveWebSocket;
     route.user_ctx = reinterpret_cast<void *>(static_cast<uintptr_t>(kind));
     route.is_websocket = true;
+#if CONFIG_HTTPD_WS_POST_HANDSHAKE_CB_SUPPORT
+    route.ws_post_handshake_cb = liveWsPostHandshake;
+#endif
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &route));
 }
 #endif
@@ -600,7 +668,7 @@ void hostHttpEnd(void) {
 
 void hostHttpNotifyDeviceLiveChanged(const uint8_t ieee[8]) {
 #if CONFIG_HTTPD_WS_SUPPORT
-    if (s_server == nullptr || ieee == nullptr || s_deviceWsCount <= 0) {
+    if (s_server == nullptr || ieee == nullptr) {
         return;
     }
     SettingsManager *settings = hostProductSettingsManager();
@@ -624,27 +692,7 @@ void hostHttpNotifyDeviceLiveChanged(const uint8_t ieee[8]) {
         return;
     }
 
-    httpd_ws_frame_t frame = {};
-    frame.final = true;
-    frame.fragmented = false;
-    frame.type = HTTPD_WS_TYPE_TEXT;
-    frame.payload = reinterpret_cast<uint8_t *>(const_cast<char *>(message.c_str()));
-    frame.len = message.length();
-
-    int kept = 0;
-    for (int i = 0; i < s_deviceWsCount; i++) {
-        const int fd = s_deviceWsFds[i];
-        if (httpd_ws_get_fd_info(s_server, fd) != HTTPD_WS_CLIENT_WEBSOCKET) {
-            continue;
-        }
-        const esp_err_t err = httpd_ws_send_data(s_server, fd, &frame);
-        if (err != ESP_OK) {
-            ESP_LOGD(kLogTag, "device ws upsert fd=%d failed: %s", fd, esp_err_to_name(err));
-            continue;
-        }
-        s_deviceWsFds[kept++] = fd;
-    }
-    s_deviceWsCount = kept;
+    broadcastTextToWs(s_deviceWsFds, &s_deviceWsCount, message.c_str());
 #else
     (void)ieee;
 #endif

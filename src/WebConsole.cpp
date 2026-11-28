@@ -3488,7 +3488,6 @@ void WebConsole::handleHardwareGet(AsyncWebServerRequest *request) {
         + " rfUpdateSpiSpeedHz=" + String((unsigned long)rfUpdateSpeedHz)
         + " blue=" + String(bluePercent) + " green=" + String(greenPercent)
     );
-    const bool useQueueForBaseDeviceCommand = settingsManager->useQueueForBaseDeviceCommand();
     String json = "{\"spiSpeedHz\":";
     json += String((unsigned long)speedHz);
     json += ",\"rfUpdateSpiSpeedHz\":";
@@ -3497,8 +3496,6 @@ void WebConsole::handleHardwareGet(AsyncWebServerRequest *request) {
     json += String(bluePercent);
     json += ",\"greenLedBrightness\":";
     json += String(greenPercent);
-    json += ",\"useQueueForBaseDeviceCommand\":";
-    json += useQueueForBaseDeviceCommand ? "true" : "false";
     json += ",\"historyMaxStoreDays\":";
     json += String((unsigned)settingsManager->historyMaxStoreDays());
     json += ",\"historySweepIntervalMin\":";
@@ -3607,8 +3604,6 @@ void WebConsole::handleHardwarePost(AsyncWebServerRequest *request) {
         return;
     }
     extractJsonInt(body.c_str(), "rfUpdateSpiSpeedHz", rfUpdateSpiSpeedHz);
-    bool useQueueForBaseDeviceCommand = false;
-    extractJsonBool(body.c_str(), "useQueueForBaseDeviceCommand", useQueueForBaseDeviceCommand);
     const uint32_t clamped = SettingsManager::clampSpiSpeedHz((uint32_t)spiSpeedHz);
     if (clamped != (uint32_t)spiSpeedHz) {
         request->send(400, "text/plain", "spiSpeedHz must be 100000-40000000");
@@ -3729,7 +3724,6 @@ void WebConsole::handleHardwarePost(AsyncWebServerRequest *request) {
     settingsManager->setSpiSpeedHz(clamped);
     settingsManager->setRfUpdateSpiSpeedHz(rfUpdateClamped);
     settingsManager->setLedBrightness(bluePercent, greenPercent);
-    settingsManager->setUseQueueForBaseDeviceCommand(useQueueForBaseDeviceCommand);
     if (haveHistoryDays) {
         settingsManager->setHistoryMaxStoreDays((uint8_t)historyMaxStoreDays);
     }
@@ -4285,8 +4279,6 @@ bool WebConsole::applyHardwareJson(const char *json, String *errorText) {
         logHardwareFieldClamp("greenLedBrightness", greenLedBrightness, clampedGreen);
         greenPercent = (uint8_t)clampedGreen;
     }
-    bool useQueueForBaseDeviceCommand = false;
-    extractJsonBool(json, "useQueueForBaseDeviceCommand", useQueueForBaseDeviceCommand);
     int historyMaxStoreDays = settingsManager->historyMaxStoreDays();
     int historySweepIntervalMin = settingsManager->historySweepIntervalMin();
     int historyMaxSizeKiB = settingsManager->historyMaxSizeKiB();
@@ -4392,7 +4384,6 @@ bool WebConsole::applyHardwareJson(const char *json, String *errorText) {
     }
     settingsManager->setSpiSpeedHz(clamped);
     settingsManager->setLedBrightness(bluePercent, greenPercent);
-    settingsManager->setUseQueueForBaseDeviceCommand(useQueueForBaseDeviceCommand);
     if (applyHardware != nullptr) {
         applyHardware(clamped, bluePercent, greenPercent);
     }
@@ -4477,8 +4468,6 @@ void WebConsole::handleSettingsExportGet(AsyncWebServerRequest *request) {
     appendNumber(json, settingsManager->blueLedBrightness());
     json += ",\"greenLedBrightness\":";
     appendNumber(json, settingsManager->greenLedBrightness());
-    json += ",\"useQueueForBaseDeviceCommand\":";
-    json += settingsManager->useQueueForBaseDeviceCommand() ? "true" : "false";
     json += ",\"historyMaxStoreDays\":";
     appendNumber(json, settingsManager->historyMaxStoreDays());
     json += ",\"historySweepIntervalMin\":";
@@ -4818,8 +4807,6 @@ PsramJsonBuffer WebConsole::buildFullBackupSettingsJson(
     appendNumber(json, settingsManager->blueLedBrightness());
     json += ",\"greenLedBrightness\":";
     appendNumber(json, settingsManager->greenLedBrightness());
-    json += ",\"useQueueForBaseDeviceCommand\":";
-    json += settingsManager->useQueueForBaseDeviceCommand() ? "true" : "false";
     json += ",\"historyMaxStoreDays\":";
     appendNumber(json, settingsManager->historyMaxStoreDays());
     json += ",\"historySweepIntervalMin\":";

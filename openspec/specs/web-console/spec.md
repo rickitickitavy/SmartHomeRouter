@@ -1193,11 +1193,11 @@ Consoles MUST show a table with columns Console name, Active, and Users (user na
 - **THEN** a large dialog opens for that console’s content
 
 ### Requirement: Hardware tab sets blue and green LED brightness
-System → Hardware SHALL show SPI speed plus **BLUE LED brightness** and **GREEN LED brightness** as integer fields from 1 to 100 (percent), a checkbox **use queue for base device command** (square-only toggle; default unchecked / false), plus the history fields **Max History store days**, **History sweep interval (minutes)**, **Maximum history size** (kB), and **Entry size** (hard choice 128/256/384/512/768/1024/1536/2048). Each Entry size choice SHALL show how many pages that size can address and how many number (4-byte), logic (1-byte), and string (31-character) values one series can store. GET `/api/hardware` SHALL return `spiSpeedHz`, `blueLedBrightness`, `greenLedBrightness`, `useQueueForBaseDeviceCommand` (boolean), and the history fields. POST `/api/hardware` SHALL require the brightness and SPI fields as today, accept the boolean (omitted on older clients MUST mean false), accept the history fields (omitted on older clients MUST keep prior stored values or factory defaults), reject values outside 1–100 for either brightness, **clamp** out-of-range history days, sweep interval, maximum history size, and backup intervals to this firmware’s min/max (and map invalid Entry size to the nearest allowed choice), persist them with hardware settings, apply brightness without requiring a reboot, push brightness to the slave when the link is up, and persist the queue flag for use by the action/command FIFO. Factory default for both brightness fields SHALL be 100. Factory default for **use queue for base device command** SHALL be false. Factory defaults for history SHALL be days 7, sweep 10 minutes, Entry size 1024, and Maximum history size **3072** KiB. Only `isAdmin` SHALL use Hardware.
+System → Hardware SHALL show SPI speed plus **BLUE LED brightness** and **GREEN LED brightness** as integer fields from 1 to 100 (percent), plus the history fields **Max History store days**, **History sweep interval (minutes)**, **Maximum history size** (kB), and **Entry size** (hard choice 128/256/384/512/768/1024/1536/2048). Each Entry size choice SHALL show how many pages that size can address and how many number (4-byte), logic (1-byte), and string (31-character) values one series can store. GET `/api/hardware` SHALL return `spiSpeedHz`, `blueLedBrightness`, `greenLedBrightness`, and the history fields. POST `/api/hardware` SHALL require the brightness and SPI fields as today, accept the history fields (omitted on older clients MUST keep prior stored values or factory defaults), reject values outside 1–100 for either brightness, **clamp** out-of-range history days, sweep interval, maximum history size, and backup intervals to this firmware’s min/max (and map invalid Entry size to the nearest allowed choice), persist them with hardware settings, apply brightness without requiring a reboot, and push brightness to the slave when the link is up. Factory default for both brightness fields SHALL be 100. Factory defaults for history SHALL be days 7, sweep 10 minutes, Entry size 1024, and Maximum history size **3072** KiB. Only `isAdmin` SHALL use Hardware. Base UI device commands always use the action/command FIFO (no Hardware toggle).
 
 #### Scenario: Load shows brightness
 - **WHEN** an admin opens System → Hardware
-- **THEN** blue and green brightness show the stored values (default 100 if never saved) and the queue checkbox reflects the stored flag (default unchecked)
+- **THEN** blue and green brightness show the stored values (default 100 if never saved)
 
 #### Scenario: Save applies brightness
 - **WHEN** the admin sets blue to 40 and green to 70 and clicks Save
@@ -1206,10 +1206,6 @@ System → Hardware SHALL show SPI speed plus **BLUE LED brightness** and **GREE
 #### Scenario: Out of range rejected
 - **WHEN** POST `/api/hardware` sends `blueLedBrightness` 0 or 101
 - **THEN** the host responds 400 and does not change stored brightness
-
-#### Scenario: Save queue flag
-- **WHEN** the admin checks **use queue for base device command** and saves
-- **THEN** GET `/api/hardware` returns `useQueueForBaseDeviceCommand` true and base UI device commands use the action/command FIFO
 
 #### Scenario: History fields round-trip
 - **WHEN** the admin sets Max History store days to 10, sweep interval to 15, Maximum history size to 512, Entry size to 512, and saves
@@ -1354,19 +1350,19 @@ The Status Memory card MUST be titled to reflect free memory (for example **Free
 - **WHEN** Status is open and three elements are pending in the action/command FIFO
 - **THEN** Free memory shows busy count 3 on the operator page and on the simple-user Status view
 
-### Requirement: Base UI device commands honor hardware queue flag
+### Requirement: Base UI device commands always use the action/command FIFO
 
-POST `/api/devices/command` (Manual command, Devices row type actions, Place and simple-user widget controls, and any other base live control using that path) MUST enqueue on the action/command FIFO when **use queue for base device command** is true, for every device kind that path supports. When the flag is false, that path MUST keep immediate execution. Devices Configure (`/api/devices/configure`) MUST remain outside this queue.
+POST `/api/devices/command` (Manual command, Devices row type actions, Place and simple-user widget controls, and any other base live control using that path) MUST always enqueue on the action/command FIFO for every device kind that path supports. Devices Configure (`/api/devices/configure`) MUST remain outside this queue.
 
-#### Scenario: Flag on queues Manual command
+#### Scenario: Manual command queues
 
-- **WHEN** the flag is true and the operator sends `ON` via Manual command
+- **WHEN** the operator sends `ON` via Manual command
 - **THEN** the body is enqueued and applied only when the main-loop FIFO drain runs it
 
-#### Scenario: Flag off keeps Devices row action immediate
+#### Scenario: Devices row action queues
 
-- **WHEN** the flag is false and the operator chooses OFF from a Devices row type-action menu
-- **THEN** the host applies OFF on the immediate device-command path
+- **WHEN** the operator chooses OFF from a Devices row type-action menu
+- **THEN** the host enqueues OFF on the action/command FIFO
 
 ### Requirement: Console editor can bind automations
 In the Consoles edit dialog, adding a binding MUST allow choosing a registered device or an automation. Automation bindings MUST appear as On/Off rows in the editor preview (display only; no active change until Save + user view). Saved layouts MUST round-trip automation bindings through export/import and settings restore.
@@ -2771,7 +2767,7 @@ When network role is Repeater, Interconnection MUST show **Pair to host**, Main 
 - **THEN** a modal with countdown and Cancel is visible for the wait
 
 ### Requirement: Repeater role hides blocked console sections
-When network role is Repeater, the console MUST hide sidebar sections Place, Devices, Automation, Cameras, Scenes, Consoles, and Security. System → Maintenance MUST hide all Maintenance cards except **Reboot**. System → Hardware MUST show only SPI SPEED, RF update SPI speed, BLUE LED brightness, GREEN LED brightness, use queue for base device commands, and Low memory threshold (and their Save/Reset as applicable), plus a read-only Time zone display when time zone is shown. Other Hardware fields MUST be hidden on Repeater. System → **Internal DB** MUST be **hidden** on Repeater.
+When network role is Repeater, the console MUST hide sidebar sections Place, Devices, Automation, Cameras, Scenes, Consoles, and Security. System → Maintenance MUST hide all Maintenance cards except **Reboot**. System → Hardware MUST show only SPI SPEED, RF update SPI speed, BLUE LED brightness, GREEN LED brightness, and Low memory threshold (and their Save/Reset as applicable), plus a read-only Time zone display when time zone is shown. Other Hardware fields MUST be hidden on Repeater. System → **Internal DB** MUST be **hidden** on Repeater.
 
 #### Scenario: Repeater hides Devices
 - **WHEN** network role is Repeater and an admin is signed in
@@ -2783,7 +2779,7 @@ When network role is Repeater, the console MUST hide sidebar sections Place, Dev
 
 #### Scenario: Repeater Hardware allow-list
 - **WHEN** network role is Repeater and an admin opens System → Hardware
-- **THEN** SPI speed, RF update SPI speed, blue/green LED brightness, use queue for base device commands, and low memory threshold are visible and other Hardware groups are hidden
+- **THEN** SPI speed, RF update SPI speed, blue/green LED brightness, and low memory threshold are visible and other Hardware groups are hidden
 
 #### Scenario: Repeater keeps Internal DB
 - **WHEN** network role is Repeater and an admin opens System

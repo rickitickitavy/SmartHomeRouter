@@ -614,8 +614,6 @@ static bool applyHardwareJson(const char *json, String *errorText) {
         logHardwareFieldClamp("greenLedBrightness", greenLedBrightness, clampedGreen);
         greenPercent = (uint8_t)clampedGreen;
     }
-    bool useQueueForBaseDeviceCommand = false;
-    extractJsonBool(json, "useQueueForBaseDeviceCommand", useQueueForBaseDeviceCommand);
     int historyMaxStoreDays = s_settings->historyMaxStoreDays();
     int historySweepIntervalMin = s_settings->historySweepIntervalMin();
     int historyMaxSizeKiB = s_settings->historyMaxSizeKiB();
@@ -720,7 +718,6 @@ static bool applyHardwareJson(const char *json, String *errorText) {
     }
     s_settings->setSpiSpeedHz(clamped);
     s_settings->setLedBrightness(bluePercent, greenPercent);
-    s_settings->setUseQueueForBaseDeviceCommand(useQueueForBaseDeviceCommand);
     STATUS_RGB.setColorBrightness(bluePercent, greenPercent);
     INTER_CHIP_HOST.pushLedBrightness(bluePercent, greenPercent);
     if (s_history != nullptr) {
@@ -1900,8 +1897,6 @@ static esp_err_t handleHardwareGet(httpd_req_t *request) {
     json += ",\"greenLedBrightness\":";
     snprintf(digits, sizeof(digits), "%u", (unsigned)s_settings->greenLedBrightness());
     json += digits;
-    json += ",\"useQueueForBaseDeviceCommand\":";
-    json += s_settings->useQueueForBaseDeviceCommand() ? "true" : "false";
     json += ",\"historyMaxStoreDays\":";
     snprintf(digits, sizeof(digits), "%u", (unsigned)s_settings->historyMaxStoreDays());
     json += digits;
@@ -1966,8 +1961,6 @@ static esp_err_t handleHardwarePost(httpd_req_t *request) {
         );
     }
     extractJsonInt(body.c_str(), "rfUpdateSpiSpeedHz", rfUpdateSpiSpeedHz);
-    bool useQueueForBaseDeviceCommand = false;
-    extractJsonBool(body.c_str(), "useQueueForBaseDeviceCommand", useQueueForBaseDeviceCommand);
     const uint32_t clamped = SettingsManager::clampSpiSpeedHz((uint32_t)spiSpeedHz);
     if (clamped != (uint32_t)spiSpeedHz) {
         return sendText(request, "400 Bad Request", "text/plain", "spiSpeedHz must be 100000-40000000");
@@ -2063,7 +2056,6 @@ static esp_err_t handleHardwarePost(httpd_req_t *request) {
     s_settings->setSpiSpeedHz(clamped);
     s_settings->setRfUpdateSpiSpeedHz(rfUpdateClamped);
     s_settings->setLedBrightness((uint8_t)blueLedBrightness, (uint8_t)greenLedBrightness);
-    s_settings->setUseQueueForBaseDeviceCommand(useQueueForBaseDeviceCommand);
     if (haveHistoryDays) {
         s_settings->setHistoryMaxStoreDays((uint8_t)historyMaxStoreDays);
     }
@@ -2323,7 +2315,7 @@ bool hostProductBegin(void) {
     s_automationEngine = new AutomationEngine();
     actionCommandQueue.begin();
     actionCommandQueue.setHandlers(
-        hostDeviceApplyCommand,
+        hostDeviceApplyCommandImmediate,
         [](const AutomationAction *action, uint8_t depth) {
             if (s_automationEngine != nullptr) {
                 s_automationEngine->applyQueuedAction(action, depth);
@@ -2334,7 +2326,7 @@ bool hostProductBegin(void) {
         s_automations,
         &ZIGBEE_SPI_PROXY,
         s_settings->deviceMap(),
-        hostDeviceApplyCommand,
+        hostDeviceApplyCommandImmediate,
         s_emailSender,
         s_cameras
     );

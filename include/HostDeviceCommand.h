@@ -12,10 +12,11 @@ struct DeviceTopicEntry;
 // Same algorithm as master applyRegisteredDeviceCommand (Zigbee path; MQTT transport is no-op).
 void applyRegisteredDeviceCommand(DeviceTopicEntry *entry, const char *payload, uint8_t topicEndpoint);
 
-// Manual device command path (ON/OFF/TOGGLE, covering, ZCL) over InterChipHost SPI.
-// Scope: ALL Zigbee device kinds (same as master applyManualDeviceCommandImmediate).
-// Also hosts a lightweight live cache (online / RSSI / battery / status) from SPI attr reports.
+// Manual / Place / Devices base UI commands always enqueue on ActionCommandQueue.
+// Drain calls hostDeviceApplyCommandImmediate (SPI/MQTT + optimistic live notify).
+// Scope: ALL Zigbee device kinds. Configure attribute writes stay off this path.
 int hostDeviceApplyCommand(const char *ieeeText, const char *payload, int channel);
+int hostDeviceApplyCommandImmediate(const char *ieeeText, const char *payload, int channel);
 
 bool hostDeviceIsOnline(const uint8_t ieee[8]);
 bool hostDeviceLastRssiDbm(const uint8_t ieee[8], int8_t *rssiDbmOut);

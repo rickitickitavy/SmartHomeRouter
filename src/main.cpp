@@ -500,14 +500,13 @@ static int applyManualDeviceCommandImmediate(const char *ieeeText, const char *p
 
 static int applyManualDeviceCommand(const char *ieeeText, const char *payload, int channel) {
 #if defined(BOARD_ROLE_HOST)
-    if (settingsManager != nullptr && settingsManager->useQueueForBaseDeviceCommand()) {
-        if (!actionCommandQueue.enqueueDeviceCommand(ieeeText, payload, channel)) {
-            return 503;
-        }
-        return 200;
+    if (!actionCommandQueue.enqueueDeviceCommand(ieeeText, payload, channel)) {
+        return 503;
     }
-#endif
+    return 200;
+#else
     return applyManualDeviceCommandImmediate(ieeeText, payload, channel);
+#endif
 }
 
 static void hostCollectZigbeeStatuses() {

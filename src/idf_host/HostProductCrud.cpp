@@ -1578,8 +1578,6 @@ static PsramJsonBuffer buildFullBackupSettingsJson(
     appendNumber(json, settingsManager->blueLedBrightness());
     json += ",\"greenLedBrightness\":";
     appendNumber(json, settingsManager->greenLedBrightness());
-    json += ",\"useQueueForBaseDeviceCommand\":";
-    json += settingsManager->useQueueForBaseDeviceCommand() ? "true" : "false";
     json += ",\"historyMaxStoreDays\":";
     appendNumber(json, settingsManager->historyMaxStoreDays());
     json += ",\"historySweepIntervalMin\":";

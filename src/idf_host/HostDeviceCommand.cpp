@@ -2,6 +2,7 @@
 
 #if defined(BOARD_ROLE_HOST)
 
+#include "ActionCommandQueue.h"
 #include "DeviceTopicMap.h"
 #include "HostMqttProduct.h"
 #include "HostProductApi.h"
@@ -14,6 +15,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
+
+extern ActionCommandQueue actionCommandQueue;
 
 // Live online/status/reportable cache lives in ZigbeeSpiProxy (PSRAM-backed slots).
 // Do not keep a second fat s_online[] in DIRAM .bss here.
@@ -245,7 +248,7 @@ void hostDeviceRegistryDelete(const uint8_t ieee[8]) {
     enqueueRegistryFrame(SPI_DEVICE_SYNC_DELETE, &deleted);
 }
 
-int hostDeviceApplyCommand(const char *ieeeText, const char *payload, int channel) {
+int hostDeviceApplyCommandImmediate(const char *ieeeText, const char *payload, int channel) {
     SettingsManager *settings = hostProductSettingsManager();
     if (settings == nullptr) {
         return 400;
@@ -292,8 +295,15 @@ int hostDeviceApplyCommand(const char *ieeeText, const char *payload, int channe
     applyRegisteredDeviceCommand(entry, applyPayload, topicEndpoint);
     hostDeviceNoteSeen(ieee);
     LOGGER.info(
-        String("Device command queued ieee=") + String(ieeeText) + " body=" + body
+        String("Device command applied ieee=") + String(ieeeText) + " body=" + body
     );
+    return 200;
+}
+
+int hostDeviceApplyCommand(const char *ieeeText, const char *payload, int channel) {
+    if (!actionCommandQueue.enqueueDeviceCommand(ieeeText, payload, channel)) {
+        return 503;
+    }
     return 200;
 }
 

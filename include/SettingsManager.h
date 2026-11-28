@@ -31,8 +31,6 @@ public:
     uint8_t blueLedBrightness() const;
     uint8_t greenLedBrightness() const;
     void setLedBrightness(uint8_t bluePercent, uint8_t greenPercent);
-    bool useQueueForBaseDeviceCommand() const;
-    void setUseQueueForBaseDeviceCommand(bool enabled);
     uint8_t historyMaxStoreDays() const;
     void setHistoryMaxStoreDays(uint8_t days);
     uint8_t historySweepIntervalMin() const;

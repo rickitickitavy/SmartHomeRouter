@@ -6,6 +6,8 @@ CONFIG_ESP_TASK_WDT_TIMEOUT_S=60
 CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
 # Operator UI live sockets: /ws/devices, /ws/consoles, /ws/interconnect.
 CONFIG_HTTPD_WS_SUPPORT=y
+# Handshake does not invoke the WS handler — need post-handshake to register fds.
+CONFIG_HTTPD_WS_POST_HANDSHAKE_CB_SUPPORT=y
 # Host Status CPU0/CPU1 busy percent (CpuUsageSampler).
 CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
 CONFIG_FREERTOS_USE_STATS_FORMATTING_FUNCTIONS=y

@@ -329,7 +329,7 @@ An editor MUST add a device from registered devices, pick a channel when the dev
 - **THEN** the unit list is humidity percent, not temperature Celsius/Fahrenheit/Kelvin
 
 ### Requirement: Edit mode does not command devices
-While a console is open in the editor dialog, the host MUST NOT send On/Off, covering, or other device commands from widget or row controls, and MUST NOT change automation `active` from those controls. View mode on Place and the simple-user page MUST send device commands using the same base device-command path as Manual command / Devices row actions (honoring **use queue for base device command**), and MUST set automation `active` when the user toggles an automation row. Automation Run / timer control modes MUST use the automation action paths that enqueue on the action/command FIFO.
+While a console is open in the editor dialog, the host MUST NOT send On/Off, covering, or other device commands from widget or row controls, and MUST NOT change automation `active` from those controls. View mode on Place and the simple-user page MUST send device commands using the same base device-command path as Manual command / Devices row actions (always via the action/command FIFO), and MUST set automation `active` when the user toggles an automation row. Automation Run / timer control modes MUST use the automation action paths that enqueue on the action/command FIFO.
 
 #### Scenario: Editor flips a switch
 - **WHEN** the editor toggles an On/Off control inside the unsaved edit dialog
@@ -341,21 +341,21 @@ While a console is open in the editor dialog, the host MUST NOT send On/Off, cov
 
 #### Scenario: User flips a device switch
 - **WHEN** a simple user toggles an On/Off device control on an assigned console
-- **THEN** the host sends the On/Off command for that device and channel via the base device-command path (immediate or queued per the Hardware flag)
+- **THEN** the host enqueues the On/Off command for that device and channel on the action/command FIFO
 
-### Requirement: View-mode device commands follow hardware queue flag
+### Requirement: View-mode device commands always use the action/command FIFO
 
-In view mode, widget and group On/Off / covering / other live device controls on Place and simple-user consoles MUST use the base device-command path for all device kinds. When **use queue for base device command** is true, those commands MUST enter the action/command FIFO; when false, they MUST remain immediate. Configure-dialog writes remain out of scope for consoles.
+In view mode, widget and group On/Off / covering / other live device controls on Place and simple-user consoles MUST use the base device-command path for all device kinds and MUST enter the action/command FIFO. Configure-dialog writes remain out of scope for consoles.
 
-#### Scenario: Flag on queues group Off
+#### Scenario: Group Off queues
 
-- **WHEN** the flag is true and the user turns a widget group switch Off for three On/Off bindings
+- **WHEN** the user turns a widget group switch Off for three On/Off bindings
 - **THEN** the three OFF commands are enqueued (or otherwise paced via the FIFO) rather than all applied inline on the click handler with no queue
 
-#### Scenario: Flag off keeps covering immediate
+#### Scenario: Covering OPEN queues
 
-- **WHEN** the flag is false and the user presses OPEN on a covering binding
-- **THEN** OPEN is applied on the immediate device-command path
+- **WHEN** the user presses OPEN on a covering binding
+- **THEN** OPEN is enqueued on the action/command FIFO
 
 ### Requirement: Edit devices by click and drag
 In edit mode the editor MUST reorder device rows by drag and drop and MUST open the device-binding dialog again by activating an existing row. The add-device control MUST be visible per widget in edit mode only.

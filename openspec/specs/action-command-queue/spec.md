@@ -52,18 +52,13 @@ The host MUST execute queued work FIFO from the main loop. After successfully st
 - **WHEN** the FIFO is empty
 - **THEN** the main loop does not invent work and the busy count is zero
 
-### Requirement: Hardware flag gates base UI device commands
+### Requirement: Base UI device commands always use the action/command FIFO
 
-The host MUST persist a boolean **use queue for base device command**, default false. When the flag is false, base UI device commands MUST execute on the existing immediate command path. When the flag is true, base UI device commands for all device kinds MUST enqueue on the same FIFO used for automation actions. Devices Configure dialog attribute writes MUST NOT use this FIFO regardless of the flag.
+Base UI device commands for all device kinds (Manual command, Devices row actions, Place and simple-user live controls) MUST always enqueue on the same FIFO used for automation actions and drain with the same ≥100 ms spacing. There is no Hardware toggle to bypass the queue. Devices Configure dialog attribute writes MUST NOT use this FIFO.
 
-#### Scenario: Flag off leaves UI command immediate
+#### Scenario: UI command queues for all kinds
 
-- **WHEN** the flag is false and the operator sends ON via Manual command or a console On/Off widget
-- **THEN** the command is applied on the immediate device-command path and is not placed on the action/command FIFO
-
-#### Scenario: Flag on queues UI command for all kinds
-
-- **WHEN** the flag is true and the operator sends a covering OPEN, an On/Off OFF, or a custom/cluster body via the base device-command API
+- **WHEN** the operator sends a covering OPEN, an On/Off OFF, or a custom/cluster body via the base device-command API
 - **THEN** each such command is enqueued on the FIFO and drained with the same ≥100 ms spacing
 
 #### Scenario: Configure excluded
