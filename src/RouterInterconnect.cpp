@@ -1,5 +1,8 @@
 #if defined(BOARD_ROLE_HOST)
 
+#include <esp_wifi.h>
+#define WIFI_MODE_T_DEFINED_BY_ESP_WIFI 1
+
 #include "RouterInterconnect.h"
 #include "Logger.h"
 #include "StatusRgb.h"
@@ -7,7 +10,6 @@
 
 #include <esp_heap_caps.h>
 #include <esp_random.h>
-#include <esp_wifi.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include <freertos/task.h>

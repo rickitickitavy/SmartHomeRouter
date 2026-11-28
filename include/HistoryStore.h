@@ -5,6 +5,7 @@
 #include <Arduino.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <time.h>
 
 class DeviceTopicMap;
 class SdCardStorage;

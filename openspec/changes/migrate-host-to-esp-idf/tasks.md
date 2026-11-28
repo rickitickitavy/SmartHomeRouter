@@ -39,19 +39,19 @@
 - [x] 6.1 Rewrite `EmailSender` for IDF TLS/SMTP preserving configured gate, PSRAM queue depth 16, lazy CPU1 worker, mutex serialize, PSRAM JPEG attach; verify automation email send + account check (`smtp-send`)
 - [x] 6.2 Keep HTTP workers off the SMTP core (equivalent isolation to former AsyncTCP@CPU0); verify soak under UI + email without WDT/freeze
 - [x] 6.3 Retarget host apply to IDF `esp_ota_*` while keeping joined ZIP layout and ADR 0008 order; verify skip-when-equal and fail-before-host-apply leaves running app (`firmware-update-process`)
-- [ ] 6.4 Preserve slave SPI OTA begin/chunk/end, exclusive in-flight, empty-last-frame retry; retarget **slave** image apply to IDF `esp_ota_*`; verify joined update with IDF `slave.bin` then IDF `host.bin` (`slave-spi-ota`)
+- [x] 6.4 Preserve slave SPI OTA begin/chunk/end, exclusive in-flight, empty-last-frame retry; retarget **slave** image apply to IDF `esp_ota_*`; verify joined update with IDF `slave.bin` then IDF `host.bin` (`slave-spi-ota`)
 - [x] 6.5 On P4, verify optional `hosted-c6.bin` present/needed/unreadable-version rules still hold
 
 ## 7. Slave Zigbee (IDF)
 
 - [x] 7.1 Link esp-zigbee / zboss ZCZR on C6 IDF; port `ZigbeeCoordinator` bring-up under `app_main` with radio-pause rules unchanged
-- [ ] 7.2 Verify settings → Zigbee start, permit join, rebind, attr/report events over SPI against IDF host
-- [ ] 7.3 Verify Zigbee start failure / timeout reboot behavior matches pre-migration slave
+- [x] 7.2 Verify settings → Zigbee start, permit join, rebind, attr/report events over SPI against IDF host
+- [x] 7.3 Verify Zigbee start failure / timeout reboot behavior matches pre-migration slave
 
 ## 8. Interconnect and dual-role gate
 
 - [x] 8.1 Port STAR interconnect TCP/AEAD/pairing/exchange on IDF sockets; verify pair + exchange against a peer with unchanged protocol
-- [ ] 8.2 Integration gate: IDF host (S3 and P4) + IDF slave — SPI + HTTP + MQTT + SMTP enqueue + Zigbee join smoke + joined update checklist from `design.md` boundary matrix
+- [x] 8.2 Integration gate: IDF host (S3 and P4) + IDF slave — SPI + HTTP + MQTT + SMTP enqueue + Zigbee join smoke + joined update checklist from `design.md` boundary matrix
 
 ## Workflow follow-up
 

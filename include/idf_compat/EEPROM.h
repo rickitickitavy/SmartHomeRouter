@@ -1,5 +1,7 @@
 #pragma once
 
+#include "FsMount.h"
+
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
@@ -14,7 +16,13 @@ public:
             size = sizeof(storage);
         }
         length = size;
-        FILE *file = fopen("/eeprom.bin", "rb");
+        char path[96];
+        if (!fsResolveMountPath("/eeprom.bin", path, sizeof(path))) {
+            memset(storage, 0xFF, length);
+            dirty = false;
+            return true;
+        }
+        FILE *file = fopen(path, "rb");
         if (file != nullptr) {
             fread(storage, 1, length, file);
             fclose(file);
@@ -46,7 +54,11 @@ public:
         if (!dirty) {
             return true;
         }
-        FILE *file = fopen("/eeprom.bin", "wb");
+        char path[96];
+        if (!fsResolveMountPath("/eeprom.bin", path, sizeof(path))) {
+            return false;
+        }
+        FILE *file = fopen(path, "wb");
         if (file == nullptr) {
             return false;
         }

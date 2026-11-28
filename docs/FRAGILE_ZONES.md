@@ -35,8 +35,9 @@ Machine-readable path list used by the hook: [`.cursor/fragile-zones.json`](../.
 Anything that changes SPI OTA behavior without editing the files above, including but not limited to:
 
 - `include/SpiProtocol.h` — `SpiCmdFirmwareOta`, `SPI_OTA_*`, pack/unpack helpers
-- `src/InterChipHost.cpp`, `include/InterChipHost.h` — `holdForFirmwareOta`, OTA reply timeouts, queue gating while `isUpdatingSlave`
+- `include/InterChipHost.h`, `src/idf_slave/InterChipHostStub.cpp` — host SPI OTA orchestration / stubs
 - `src/InterChipSlave.cpp`, `include/InterChipSlave.h` — slave handling of `SpiCmdFirmwareOta`, ACK drain / transfer-done hooks
+- `include/idf_compat/Update.h` — Arduino `Update` → IDF `esp_ota_*` shim used by slave apply
 - SPI clock override used only for slave OTA (`beginSlaveSpiClockOverride` / restore)
 - Changing SPI payload size, outbound queue depth, or IRQ/ready timing in ways that affect OTA throughput or ACKs
 
@@ -74,8 +75,9 @@ Web console HTTP/UI (`WebConsole`, `data/index.html`) is **not** part of this in
 
 ### Hard-frozen paths (hook-enforced)
 
-- `src/EmailSender.cpp`
-- `include/EmailSender.h`
+- `src/idf_host/HostSmtp.cpp`
+- `include/HostSmtp.h`
+- `src/idf_host/HostServices.cpp` (SMTP queue / CPU1 worker)
 
 ### Influence surface (ask human; may not be hook-blocked)
 

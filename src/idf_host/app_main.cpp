@@ -1,11 +1,21 @@
 #include "Defines.h"
+#include "FirmwareOta.h"
+#include "HostDeviceCommand.h"
+#include "HostDeviceSearch.h"
 #include "HostFs.h"
 #include "HostHttpServer.h"
+#include "HostInterconnectMain.h"
 #include "HostProductApi.h"
 #include "HostServices.h"
 #include "HostSlaveReset.h"
 #include "HostWifi.h"
+#include "InterChipHost.h"
+#include "SettingsManager.h"
+#include "SpiProtocol.h"
+#include "StatusRgb.h"
+#include "pins.h"
 
+#include "driver/gpio.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -20,8 +30,50 @@ static void onConsoleRebind(void) {
     hostHttpRebind();
 }
 
-static bool loadStaCredentials(char *ssidOut, size_t ssidLen, char *passOut, size_t passLen) {
-    FILE *file = fopen(kStaCredPath, "r");
+static bool s_ledBrightnessPushed = false;
+static bool s_deviceRegistryPushed = false;
+
+static void pushLedBrightnessToSlave(void) {
+    SettingsManager *settings = hostProductSettingsManager();
+    if (settings == nullptr || !INTER_CHIP_HOST.isNormal()) {
+        return;
+    }
+    INTER_CHIP_HOST.pushLedBrightness(
+        settings->blueLedBrightness(),
+        settings->greenLedBrightness()
+    );
+    s_ledBrightnessPushed = true;
+}
+
+static void onHostSpiEvent(const SpiFrame &frame) {
+    FIRMWARE_OTA.onSpiFrame(frame);
+    hostDeviceSearchOnSpiEvent(frame);
+    if (frame.cmd == SpiEvtSettingsOk) {
+        s_ledBrightnessPushed = false;
+        s_deviceRegistryPushed = false;
+        pushLedBrightnessToSlave();
+        return;
+    }
+    const bool zigbeeUp =
+        ((frame.cmd == SpiEvtPong || frame.cmd == SpiEvtStatus) && frame.length >= 1
+         && (frame.payload[0] & SPI_STATUS_FLAG_ZIGBEE_STARTED) != 0);
+    if (zigbeeUp) {
+        if (!s_ledBrightnessPushed) {
+            pushLedBrightnessToSlave();
+        }
+        if (!s_deviceRegistryPushed) {
+            hostDeviceRegistryPushAll();
+            s_deviceRegistryPushed = true;
+        }
+    }
+}
+
+static bool loadStaCredentialsFile(char *ssidOut, size_t ssidLen, char *passOut, size_t passLen) {
+    char resolved[96];
+    if (!hostFsResolvePath(kStaCredPath, resolved, sizeof(resolved))) {
+        return false;
+    }
+    FILE *file = fopen(resolved, "r");
     if (file == nullptr) {
         return false;
     }
@@ -36,6 +88,82 @@ static bool loadStaCredentials(char *ssidOut, size_t ssidLen, char *passOut, siz
     ssidOut[strcspn(ssidOut, "\r\n")] = '\0';
     passOut[strcspn(passOut, "\r\n")] = '\0';
     return ssidOut[0] != '\0';
+}
+
+static void beginWifiFromSettings(void) {
+    const GlobalSettings *settings = hostProductGlobalSettings();
+    char fileSsid[33] = {};
+    char filePass[65] = {};
+    const bool haveFileSta = loadStaCredentialsFile(fileSsid, sizeof(fileSsid), filePass, sizeof(filePass));
+
+    bool forceAp = true;
+    const char *ssid = WIFI_DEFAULT_BSSID;
+    const char *password = WIFI_DEFAULT_PASSWORD;
+    const char *hostname = WIFI_DEFAULT_DEVICE_NAME;
+
+    if (settings != nullptr) {
+        hostname = settings->wifi.deviceName[0] != '\0'
+            ? settings->wifi.deviceName
+            : WIFI_DEFAULT_DEVICE_NAME;
+        if (settings->wifi.mode == WifiSettingsModeSta) {
+            forceAp = false;
+            ssid = settings->wifi.bssid;
+            password = settings->wifi.password;
+        } else {
+            forceAp = true;
+            ssid = settings->wifi.bssid[0] != '\0' ? settings->wifi.bssid : WIFI_DEFAULT_BSSID;
+            password = settings->wifi.password;
+        }
+    }
+
+    // Optional bring-up override file wins for STA join testing.
+    if (haveFileSta) {
+        forceAp = false;
+        ssid = fileSsid;
+        password = filePass;
+        ESP_LOGI(kLogTag, "STA override from %s", kStaCredPath);
+    }
+
+    // BOOT held LOW forces SoftAP (Arduino main.cpp parity), overriding STA/file.
+    if (PIN_BOOT_BUTTON >= 0) {
+        gpio_config_t bootCfg = {};
+        bootCfg.pin_bit_mask = 1ULL << PIN_BOOT_BUTTON;
+        bootCfg.mode = GPIO_MODE_INPUT;
+        bootCfg.pull_up_en = GPIO_PULLUP_ENABLE;
+        bootCfg.pull_down_en = GPIO_PULLDOWN_DISABLE;
+        bootCfg.intr_type = GPIO_INTR_DISABLE;
+        gpio_config(&bootCfg);
+        vTaskDelay(pdMS_TO_TICKS(20));
+        if (gpio_get_level(static_cast<gpio_num_t>(PIN_BOOT_BUTTON)) == 0) {
+            forceAp = true;
+            if (settings != nullptr) {
+                ssid = settings->wifi.bssid[0] != '\0' ? settings->wifi.bssid : WIFI_DEFAULT_BSSID;
+                password = settings->wifi.password;
+                hostname = settings->wifi.deviceName[0] != '\0'
+                    ? settings->wifi.deviceName
+                    : WIFI_DEFAULT_DEVICE_NAME;
+            }
+            ESP_LOGW(kLogTag, "BOOT held LOW — forcing SoftAP");
+        }
+    }
+
+#if defined(BOARD_HOST_S3)
+    if (forceAp) {
+        ESP_LOGI(kLogTag, "Starting SoftAP ssid=%s", ssid);
+        hostWifiBeginS3(true, ssid, password, hostname);
+    } else {
+        ESP_LOGI(kLogTag, "Starting STA join ssid=%s", ssid);
+        hostWifiBeginS3(false, ssid, password, hostname);
+    }
+#elif defined(BOARD_HOST_P4)
+    if (forceAp) {
+        ESP_LOGI(kLogTag, "Starting SoftAP ssid=%s", ssid);
+        hostWifiBeginP4(true, ssid, password, hostname);
+    } else {
+        ESP_LOGI(kLogTag, "Starting STA join ssid=%s", ssid);
+        hostWifiBeginP4(false, ssid, password, hostname);
+    }
+#endif
 }
 
 static void hostServiceTask(void * /*argument*/) {
@@ -61,56 +189,66 @@ extern "C" void app_main(void) {
         ESP_LOGE(kLogTag, "LittleFS bring-up failed");
     }
 
-    // Seed SMTP configured-gate before services begin loads /email.txt.
-    FILE *emailCfg = fopen("/email.txt", "w");
-    if (emailCfg != nullptr) {
-        fputs("smtp.example.local\n", emailCfg);
-        fclose(emailCfg);
-    }
-
     hostWifiSetRebindHandler(onConsoleRebind);
 
-    char staSsid[33] = {};
-    char staPassword[65] = {};
-    const bool haveSta = loadStaCredentials(staSsid, sizeof(staSsid), staPassword, sizeof(staPassword));
-#if defined(BOARD_HOST_S3)
-    if (haveSta) {
-        ESP_LOGI(kLogTag, "Found %s; starting STA join", kStaCredPath);
-        hostWifiBeginS3(false, staSsid, staPassword, WIFI_DEFAULT_DEVICE_NAME);
-    } else {
-        ESP_LOGI(kLogTag, "No %s; starting SoftAP %s", kStaCredPath, WIFI_DEFAULT_BSSID);
-        hostWifiBeginS3(true, nullptr, nullptr, WIFI_DEFAULT_DEVICE_NAME);
-    }
-#elif defined(BOARD_HOST_P4)
-    if (haveSta) {
-        ESP_LOGI(kLogTag, "Found %s; starting P4 Hosted STA join", kStaCredPath);
-        hostWifiBeginP4(false, staSsid, staPassword, WIFI_DEFAULT_DEVICE_NAME);
-    } else {
-        ESP_LOGI(kLogTag, "No %s; starting P4 Hosted SoftAP %s", kStaCredPath, WIFI_DEFAULT_BSSID);
-        hostWifiBeginP4(true, nullptr, nullptr, WIFI_DEFAULT_DEVICE_NAME);
-    }
-#endif
-
+    // Load settings (and seed EEPROM) before Wi-Fi so MODE STA/AP is honored.
     if (!hostProductBegin()) {
         ESP_LOGE(kLogTag, "Product stores failed to start");
     }
 
+    beginWifiFromSettings();
+    hostProductProbeSdAfterWifi();
+
     if (!hostHttpBegin()) {
         ESP_LOGE(kLogTag, "HTTP console failed to start");
     }
+    // SoftAP path also rebinds inside startAp; STA rebinds on GOT_IP.
+    hostHttpRebind();
+
+    // Arduino main.cpp: routerInterconnect->begin() after webConsole->begin(),
+    // once Wi-Fi/lwIP is up. Socket listen before esp_netif_init → Invalid mbox.
+    hostInterconnectMainBegin();
+
+    STATUS_RGB.setBootHeld(false);
+    STATUS_RGB.setReadyGreen(true);
+
+    // Master Arduino InterChipHost SPI link (same protocol the Arduino slave speaks).
+    {
+        SettingsManager *settings = hostProductSettingsManager();
+        uint8_t channel = DEFAULT_ZIGBEE_CHANNEL;
+        uint8_t permitJoin = DEFAULT_PERMIT_JOIN_SEC;
+        uint32_t spiHz = DEFAULT_SPI_SPEED_HZ;
+        if (settings != nullptr) {
+            GlobalSettings *global = settings->getSettings();
+            channel = global->zigbee.channel;
+            permitJoin = global->zigbee.permitJoinOnBootSec;
+            spiHz = settings->spiSpeedHz();
+        }
+        INTER_CHIP_HOST.setSettingsSource(channel, permitJoin);
+        INTER_CHIP_HOST.setClockHz(spiHz);
+        FIRMWARE_OTA.setSpiClockRestoreHandler([]() -> uint32_t {
+            SettingsManager *sm = hostProductSettingsManager();
+            return sm != nullptr ? sm->spiSpeedHz() : DEFAULT_SPI_SPEED_HZ;
+        });
+        FIRMWARE_OTA.setSpiClockOverrideHandler([]() -> uint32_t {
+            SettingsManager *sm = hostProductSettingsManager();
+            return sm != nullptr ? sm->rfUpdateSpiSpeedHz() : DEFAULT_RF_UPDATE_SPI_SPEED_HZ;
+        });
+        INTER_CHIP_HOST.setEventHandler(onHostSpiEvent);
+        INTER_CHIP_HOST.begin();
+        ESP_LOGI(
+            kLogTag,
+            "InterChipHost SPI started ch=%u permit=%u hz=%lu",
+            (unsigned)channel,
+            (unsigned)permitJoin,
+            (unsigned long)spiHz
+        );
+    }
 
     hostServicesBegin();
-    if (hostSmtpIsConfigured()) {
-        hostSmtpEnqueue("idf-bringup", "SMTP queue smoke");
-    }
-    ESP_LOGI(
-        kLogTag,
-        "OTA hosted-c6 needed(unreadable)=%d needed(match)=%d spiOtaActive=%d",
-        (int)hostOtaHostedC6Needed("2.12.11", nullptr, false),
-        (int)hostOtaHostedC6Needed("2.12.11", "2.12.11", true),
-        (int)hostSpiOtaIsActive()
-    );
-    hostInterconnectStartPairingWait();
+    // Pair-wait is operator-started only (Interconnection → startPairWait).
+    // Do not arm the countdown/LED6 blink on every boot.
+    STATUS_RGB.setInterconnectPairingBlink(false);
 
     const BaseType_t created = xTaskCreate(
         hostServiceTask,

@@ -12,6 +12,7 @@
 #include "driver/gpio.h"
 #include "esp_heap_caps.h"
 #include "esp_system.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -32,6 +33,21 @@ typedef uint8_t byte;
 using boolean = bool;
 #endif
 
+#ifdef __cplusplus
+#include <algorithm>
+#ifdef min
+#undef min
+#endif
+#ifdef max
+#undef max
+#endif
+using std::min;
+using std::max;
+#endif
+#ifndef constrain
+#define constrain(amt, low, high) ((amt) < (low) ? (low) : ((amt) > (high) ? (high) : (amt)))
+#endif
+
 #ifndef HIGH
 #define HIGH 0x1
 #endif
@@ -47,13 +63,16 @@ using boolean = bool;
 #ifndef INPUT_PULLUP
 #define INPUT_PULLUP 0x05
 #endif
+#ifndef INPUT_PULLDOWN
+#define INPUT_PULLDOWN 0x09
+#endif
 
 inline void pinMode(int pin, int mode) {
     gpio_config_t config = {};
     config.pin_bit_mask = 1ULL << pin;
     config.mode = (mode == OUTPUT) ? GPIO_MODE_OUTPUT : GPIO_MODE_INPUT;
     config.pull_up_en = (mode == INPUT_PULLUP) ? GPIO_PULLUP_ENABLE : GPIO_PULLUP_DISABLE;
-    config.pull_down_en = GPIO_PULLDOWN_DISABLE;
+    config.pull_down_en = (mode == INPUT_PULLDOWN) ? GPIO_PULLDOWN_ENABLE : GPIO_PULLDOWN_DISABLE;
     config.intr_type = GPIO_INTR_DISABLE;
     gpio_config(&config);
 }
@@ -71,7 +90,17 @@ inline uint32_t millis(void) {
 }
 
 inline uint32_t micros(void) {
-    return millis() * 1000UL;
+    return (uint32_t)esp_timer_get_time();
+}
+
+inline void delayMicroseconds(uint32_t us) {
+    if (us == 0) {
+        return;
+    }
+    // FreeRTOS tick is coarse; busy-wait for short SPI gaps.
+    const uint32_t start = micros();
+    while ((uint32_t)(micros() - start) < us) {
+    }
 }
 
 inline void delay(uint32_t ms) {
@@ -82,11 +111,9 @@ inline void yield(void) {
     taskYIELD();
 }
 
-inline bool ledcAttach(int /*pin*/, int /*freq*/, int /*resolution*/) {
-    return true;
-}
-
-inline void ledcWrite(int /*pin*/, int /*duty*/) {}
+// Real LEDC PWM (see src/LedcArduinoShim.cpp). Stubs previously no-oped → dead LEDs.
+bool ledcAttach(int pin, int freq, int resolution);
+void ledcWrite(int pin, int duty);
 
 inline void rgbLedWrite(int /*pin*/, uint8_t /*r*/, uint8_t /*g*/, uint8_t /*b*/) {}
 
@@ -152,6 +179,8 @@ public:
         }
         copyFrom(tmp, strlen(tmp));
     }
+
+    String(unsigned int value, unsigned char base) : String((unsigned long)value, base) {}
 
     String(int value, unsigned char base) : String((unsigned long)(value < 0 ? -value : value), base) {
         if (value < 0 && base == 10) {
@@ -430,6 +459,17 @@ public:
         }
     }
 
+    void replace(char findChar, char replaceChar) {
+        if (buf == nullptr) {
+            return;
+        }
+        for (size_t i = 0; i < len; ++i) {
+            if (buf[i] == findChar) {
+                buf[i] = replaceChar;
+            }
+        }
+    }
+
     void trim() {
         if (buf == nullptr || len == 0) {
             return;
@@ -616,6 +656,8 @@ inline EspClass ESP;
 
 class HardwareSerial : public Stream {
 public:
+    explicit HardwareSerial(bool echoToConsole = true) : echoToConsole(echoToConsole) {}
+
     void begin(unsigned long) {}
     void setTxTimeoutMs(uint32_t) {}
     int available() override {
@@ -628,10 +670,17 @@ public:
         return -1;
     }
     size_t write(uint8_t character) override {
-        putchar(static_cast<char>(character));
+        if (echoToConsole) {
+            putchar(static_cast<char>(character));
+        }
         return 1;
     }
+
+private:
+    bool echoToConsole;
 };
 
-inline HardwareSerial Serial;
-inline HardwareSerial Serial0;
+// On Arduino-P4, Serial and Serial0 were distinct UARTs. Under IDF both would
+// putchar to the same console — keep Serial0 silent to avoid doubled LOGGER lines.
+inline HardwareSerial Serial(true);
+inline HardwareSerial Serial0(false);

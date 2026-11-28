@@ -2,6 +2,8 @@
 
 #include "Arduino.h"
 
+#include <dirent.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,13 +12,15 @@
 
 class File : public Stream {
 public:
-    File() : handle(nullptr), cachedSize(0), isDirectoryFlag(false) {
+    File() : handle(nullptr), dirHandle(nullptr), cachedSize(0), isDirectoryFlag(false) {
         pathStored[0] = '\0';
+        resolvedDir[0] = '\0';
     }
 
     explicit File(FILE *fileHandle, const char *path = nullptr, bool directory = false)
-        : handle(fileHandle), cachedSize(0), isDirectoryFlag(directory) {
+        : handle(fileHandle), dirHandle(nullptr), cachedSize(0), isDirectoryFlag(directory) {
         pathStored[0] = '\0';
+        resolvedDir[0] = '\0';
         if (path != nullptr) {
             strncpy(pathStored, path, sizeof(pathStored) - 1);
         }
@@ -34,29 +38,51 @@ public:
         }
     }
 
+    explicit File(DIR *directory, const char *logicalPath, const char *resolvedPath)
+        : handle(nullptr), dirHandle(directory), cachedSize(0), isDirectoryFlag(true) {
+        pathStored[0] = '\0';
+        resolvedDir[0] = '\0';
+        if (logicalPath != nullptr) {
+            strncpy(pathStored, logicalPath, sizeof(pathStored) - 1);
+        }
+        if (resolvedPath != nullptr) {
+            strncpy(resolvedDir, resolvedPath, sizeof(resolvedDir) - 1);
+        }
+    }
+
     File(const File &) = delete;
     File &operator=(const File &) = delete;
 
     File(File &&other) noexcept
-        : handle(other.handle), cachedSize(other.cachedSize), isDirectoryFlag(other.isDirectoryFlag) {
+        : handle(other.handle),
+          dirHandle(other.dirHandle),
+          cachedSize(other.cachedSize),
+          isDirectoryFlag(other.isDirectoryFlag) {
         memcpy(pathStored, other.pathStored, sizeof(pathStored));
+        memcpy(resolvedDir, other.resolvedDir, sizeof(resolvedDir));
         other.handle = nullptr;
+        other.dirHandle = nullptr;
         other.cachedSize = 0;
         other.isDirectoryFlag = false;
         other.pathStored[0] = '\0';
+        other.resolvedDir[0] = '\0';
     }
 
     File &operator=(File &&other) noexcept {
         if (this != &other) {
             close();
             handle = other.handle;
+            dirHandle = other.dirHandle;
             cachedSize = other.cachedSize;
             isDirectoryFlag = other.isDirectoryFlag;
             memcpy(pathStored, other.pathStored, sizeof(pathStored));
+            memcpy(resolvedDir, other.resolvedDir, sizeof(resolvedDir));
             other.handle = nullptr;
+            other.dirHandle = nullptr;
             other.cachedSize = 0;
             other.isDirectoryFlag = false;
             other.pathStored[0] = '\0';
+            other.resolvedDir[0] = '\0';
         }
         return *this;
     }
@@ -66,7 +92,7 @@ public:
     }
 
     operator bool() const {
-        return handle != nullptr || isDirectoryFlag;
+        return handle != nullptr || dirHandle != nullptr || isDirectoryFlag;
     }
 
     void close() {
@@ -74,6 +100,11 @@ public:
             fclose(handle);
             handle = nullptr;
         }
+        if (dirHandle != nullptr) {
+            closedir(dirHandle);
+            dirHandle = nullptr;
+        }
+        isDirectoryFlag = false;
     }
 
     size_t size() const {
@@ -181,15 +212,52 @@ public:
         return fseek(handle, (long)position, whence) == 0;
     }
 
-    File openNextFile(const char * /*mode*/ = "r") {
-        return File();
+    File openNextFile(const char *mode = "r") {
+        if (dirHandle == nullptr || !isDirectoryFlag) {
+            return File();
+        }
+        while (true) {
+            errno = 0;
+            struct dirent *entry = readdir(dirHandle);
+            if (entry == nullptr) {
+                return File();
+            }
+            if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
+                continue;
+            }
+            char childResolved[256];
+            snprintf(childResolved, sizeof(childResolved), "%s/%s", resolvedDir, entry->d_name);
+            struct stat info = {};
+            if (stat(childResolved, &info) != 0) {
+                continue;
+            }
+            if (S_ISDIR(info.st_mode)) {
+                DIR *childDir = opendir(childResolved);
+                if (childDir == nullptr) {
+                    continue;
+                }
+                return File(childDir, entry->d_name, childResolved);
+            }
+            const char *openMode = mode != nullptr ? mode : "r";
+            FILE *childFile = fopen(childResolved, openMode);
+            if (childFile == nullptr) {
+                continue;
+            }
+            return File(childFile, entry->d_name, false);
+        }
     }
 
-    void rewindDirectory() {}
+    void rewindDirectory() {
+        if (dirHandle != nullptr) {
+            rewinddir(dirHandle);
+        }
+    }
 
 private:
     FILE *handle;
+    DIR *dirHandle;
     char pathStored[192];
+    char resolvedDir[192];
     size_t cachedSize;
     bool isDirectoryFlag;
 };

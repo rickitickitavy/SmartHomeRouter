@@ -1,3 +1,12 @@
+# Host targets (S3/P4) get a stub library so ldgen still finds libarduino_zigbee.a.
+if(NOT CONFIG_IDF_TARGET_ESP32C6)
+    idf_component_register(
+        SRCS "src/host_stub.c"
+        INCLUDE_DIRS "include"
+    )
+    return()
+endif()
+
 idf_component_register(
     SRCS
         "src/ZigbeeCore.cpp"

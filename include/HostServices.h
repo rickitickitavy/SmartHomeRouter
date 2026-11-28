@@ -8,8 +8,6 @@
 
 #include "Defines.h"
 
-// Remaining IDF host services for migrate-host-to-esp-idf (scaffold → product parity).
-
 void hostServicesBegin(void);
 void hostServicesUpdate(void);
 
@@ -62,6 +60,10 @@ bool hostSmtpEnqueueTo(
 );
 bool hostSmtpRequestAccountCheck(void);
 uint8_t hostSmtpQueueDepth(void);
+const char *hostSmtpAccountStatusText(void);
+bool hostSmtpHasAccountCheckResult(void);
+uint32_t hostSmtpSecondsSinceLastCheck(void);
+uint32_t hostSmtpEmailsSent(void);
 bool hostOtaApplyHostImage(const char *path);
 bool hostOtaHostedC6Needed(const char *packageVersion, const char *runningVersion, bool runningReadable);
 
@@ -88,6 +90,7 @@ bool hostInterconnectAeadOpen(
     uint16_t *payloadLenOut
 );
 bool hostInterconnectPairingWaitActive(void);
+uint32_t hostInterconnectPairingWaitRemainingMs(void);
 bool hostInterconnectStartPairingWait(void);
 void hostInterconnectCancelPairingWait(void);
 

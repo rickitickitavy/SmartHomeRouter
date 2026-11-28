@@ -1,6 +1,8 @@
 #include "StatusRgb.h"
 #include "pins.h"
 
+#include "driver/gpio.h"
+
 StatusRgb STATUS_RGB;
 
 static const int kLedPins[6] = {PIN_LED1, PIN_LED2, PIN_LED3, PIN_LED4, PIN_LED5, PIN_LED6};
@@ -76,15 +78,19 @@ void StatusRgb::configureLedPin(int ledIndex) {
     const int gpioNumber = kLedPins[ledIndex];
     const LedColor color = colorForLed(ledIndex);
     if (color == LedColorRed) {
+#if defined(BOARD_HOST_P4)
+        gpio_reset_pin(static_cast<gpio_num_t>(gpioNumber));
+#endif
         pinMode(gpioNumber, OUTPUT);
         digitalWrite(gpioNumber, kLedOffLevel);
         pwmAttached[ledIndex] = false;
         return;
     }
 #if defined(BOARD_HOST_P4)
-    // P4 LED5/LED6 are on GPIO46/47: LEDC may attach but never toggle the pad.
-    // Drive those greens digitally (full on/off; brightness still applies to PWM LEDs).
-    if (gpioNumber >= 46) {
+    // P4: LED5/LED6 (GPIO46/47) never toggle under LEDC — keep digital.
+    // LED1–4 (GPIO2–5) use LEDC so blue/green brightness settings apply.
+    if (ledIndex >= kLed5Index) {
+        gpio_reset_pin(static_cast<gpio_num_t>(gpioNumber));
         pinMode(gpioNumber, OUTPUT);
         digitalWrite(gpioNumber, kLedOffLevel);
         pwmAttached[ledIndex] = false;

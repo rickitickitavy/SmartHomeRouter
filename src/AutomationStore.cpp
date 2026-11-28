@@ -476,7 +476,11 @@ bool AutomationStore::loadFromFile() {
         return false;
     }
     json.trim();
-    if (json.length() == 0 || json.charAt(0) != '[') {
+    if (json.length() == 0) {
+        // Empty file = no automations yet (fresh FS / truncated write).
+        return true;
+    }
+    if (json.charAt(0) != '[') {
         LOGGER.error("Automations file invalid (empty or not a JSON array)");
         return false;
     }

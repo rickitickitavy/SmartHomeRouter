@@ -9,10 +9,11 @@
       ],
       "influencePaths": [
         "include/SpiProtocol.h",
-        "src/InterChipHost.cpp",
+        "src/idf_slave/InterChipHostStub.cpp",
         "include/InterChipHost.h",
         "src/InterChipSlave.cpp",
-        "include/InterChipSlave.h"
+        "include/InterChipSlave.h",
+        "include/idf_compat/Update.h"
       ]
     },
     {
@@ -36,11 +37,13 @@
       "id": "smtp-send",
       "title": "Host outbound SMTP send algorithm",
       "hardPaths": [
-        "src/EmailSender.cpp",
-        "include/EmailSender.h"
+        "src/idf_host/HostSmtp.cpp",
+        "include/HostSmtp.h",
+        "src/idf_host/HostServices.cpp"
       ],
       "influencePaths": [
-        "platformio.ini"
+        "platformio.ini",
+        "include/HostServices.h"
       ]
     }
   ]

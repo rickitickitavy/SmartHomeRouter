@@ -3,14 +3,18 @@
 #if defined(BOARD_ROLE_HOST)
 
 #include "Defines.h"
+#include "GlobalSettings.h"
+#include "HostFs.h"
 #include "HostHttpServer.h"
+#include "HostInterconnectMain.h"
+#include "HostMqttProduct.h"
 #include "HostProductApi.h"
 #include "HostSmtp.h"
-#include "SpiProtocol.h"
-#include "pins.h"
+#include "FirmwareOta.h"
+#include "InterChipHost.h"
+#include "RouterInterconnect.h"
+#include "StatusRgb.h"
 
-#include "driver/gpio.h"
-#include "driver/spi_master.h"
 #include "esp_event.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -24,24 +28,22 @@
 #include "freertos/task.h"
 #include "lwip/sockets.h"
 #include "mbedtls/gcm.h"
-#include "mqtt_client.h"
 #include "SettingsManager.h"
 #include "nvs.h"
 #include "nvs_flash.h"
 
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 static const char *kLogTag = "host_svc";
 
 static constexpr uint16_t kDefaultLowMemKb = 16;
 static constexpr int kSmtpQueueMax = EMAIL_SEND_QUEUE_MAX;
-static constexpr int kSpiOutQueue = 32;
-static constexpr uint32_t kSpiReplyTimeoutMs = 3000;
-static constexpr int kInterconnectPort = INTERCONNECT_PORT_DEFAULT;
 static constexpr size_t kIcNonceLen = 12;
 static constexpr size_t kIcTagLen = 16;
 static constexpr size_t kIcHeaderLen = 1 + 1 + 2 + kIcNonceLen;
@@ -51,11 +53,6 @@ static uint16_t s_lowMemThresholdKb = kDefaultLowMemKb;
 static bool s_failsafeLatched = false;
 static bool s_psramAllocFailed = false;
 
-static esp_mqtt_client_handle_t s_mqttClient = nullptr;
-static bool s_mqttClientEnabled = false;
-static bool s_mqttBrokerEnabled = false;
-static bool s_mqttClientConnected = false;
-static int s_mqttBrokerListenFd = -1;
 
 struct SmtpJob {
     char receivers[192];
@@ -69,25 +66,13 @@ static QueueHandle_t s_smtpQueue = nullptr;
 static TaskHandle_t s_smtpTask = nullptr;
 static SemaphoreHandle_t s_smtpMutex = nullptr;
 static portMUX_TYPE s_smtpWorkerMux = portMUX_INITIALIZER_UNLOCKED;
+static uint32_t s_smtpEmailsSent = 0;
+static bool s_smtpAccountChecked = false;
+static bool s_smtpAccountOk = false;
+static uint32_t s_smtpAccountCheckMs = 0;
 static uint8_t s_smtpDepth = 0;
 static bool s_smtpConfigured = false;
 
-static spi_device_handle_t s_spiDevice = nullptr;
-static TaskHandle_t s_spiTask = nullptr;
-static bool s_spiLinkHealthy = false;
-static bool s_spiOutboundIdle = true;
-static bool s_spiOtaActive = false;
-static uint8_t s_spiOtaSeq = 1;
-
-struct SpiOutJob {
-    bool used;
-    SpiFrame frame;
-};
-static SpiOutJob s_spiOut[kSpiOutQueue];
-static portMUX_TYPE s_spiMux = portMUX_INITIALIZER_UNLOCKED;
-
-static TaskHandle_t s_interconnectTask = nullptr;
-static bool s_interconnectListening = false;
 static bool s_pairingWaitActive = false;
 static uint32_t s_pairingWaitDeadlineMs = 0;
 static uint64_t s_icNonceCounter = 1;
@@ -140,116 +125,44 @@ void hostFailsafeCheck(void) {
         (unsigned)s_lowMemThresholdKb
     );
     hostHttpEnd();
-    FILE *marker = fopen("/history_failsafe_marker", "w");
-    if (marker != nullptr) {
-        fputs("snapshot-attempted\n", marker);
-        fclose(marker);
+    char markerPath[96];
+    if (hostFsResolvePath("/history_failsafe_marker", markerPath, sizeof(markerPath))) {
+        FILE *marker = fopen(markerPath, "w");
+        if (marker != nullptr) {
+            fputs("snapshot-attempted\n", marker);
+            fclose(marker);
+        }
     }
     vTaskDelay(pdMS_TO_TICKS(100));
     esp_restart();
 }
 
-static void mqttEventHandler(void * /*handlerArgs*/, esp_event_base_t /*base*/, int32_t eventId, void *eventData) {
-    esp_mqtt_event_handle_t event = static_cast<esp_mqtt_event_handle_t>(eventData);
-    switch (eventId) {
-    case MQTT_EVENT_CONNECTED:
-        s_mqttClientConnected = true;
-        ESP_LOGI(kLogTag, "MQTT client connected");
-        break;
-    case MQTT_EVENT_DISCONNECTED:
-        s_mqttClientConnected = false;
-        ESP_LOGW(kLogTag, "MQTT client disconnected");
-        break;
-    default:
-        break;
-    }
-    (void)event;
-}
-
-static void startMqttFromFile(void) {
-    FILE *file = fopen("/mqtt.txt", "r");
-    char uri[128] = "mqtt://127.0.0.1:1883";
-    int enableClient = 0;
-    int enableBroker = 0;
-    if (file != nullptr) {
-        char line[128];
-        if (fgets(line, sizeof(line), file) != nullptr) {
-            line[strcspn(line, "\r\n")] = '\0';
-            if (line[0] != '\0') {
-                strncpy(uri, line, sizeof(uri) - 1);
-            }
-        }
-        if (fgets(line, sizeof(line), file) != nullptr) {
-            enableClient = atoi(line);
-        }
-        if (fgets(line, sizeof(line), file) != nullptr) {
-            enableBroker = atoi(line);
-        }
-        fclose(file);
-    }
-    s_mqttClientEnabled = enableClient != 0;
-    s_mqttBrokerEnabled = enableBroker != 0;
-
-    if (s_mqttBrokerEnabled) {
-        s_mqttBrokerListenFd = socket(AF_INET, SOCK_STREAM, IPPROTO_IP);
-        if (s_mqttBrokerListenFd >= 0) {
-            int yes = 1;
-            setsockopt(s_mqttBrokerListenFd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
-            sockaddr_in addr = {};
-            addr.sin_family = AF_INET;
-            addr.sin_port = htons(1883);
-            addr.sin_addr.s_addr = htonl(INADDR_ANY);
-            if (bind(s_mqttBrokerListenFd, (sockaddr *)&addr, sizeof(addr)) == 0
-                && listen(s_mqttBrokerListenFd, 4) == 0) {
-                fcntl(s_mqttBrokerListenFd, F_SETFL, O_NONBLOCK);
-                ESP_LOGI(kLogTag, "Local MQTT broker listen socket on :1883 (accept-only scaffold)");
-            } else {
-                close(s_mqttBrokerListenFd);
-                s_mqttBrokerListenFd = -1;
-                s_mqttBrokerEnabled = false;
-            }
-        }
-    }
-
-    if (!s_mqttClientEnabled) {
-        return;
-    }
-    esp_mqtt_client_config_t config = {};
-    config.broker.address.uri = uri;
-    config.network.disable_auto_reconnect = false;
-    config.session.keepalive = 30;
-    s_mqttClient = esp_mqtt_client_init(&config);
-    if (s_mqttClient == nullptr) {
-        ESP_LOGE(kLogTag, "MQTT client init failed");
-        s_mqttClientEnabled = false;
-        return;
-    }
-    esp_mqtt_client_register_event(s_mqttClient, MQTT_EVENT_ANY, mqttEventHandler, nullptr);
-    esp_mqtt_client_start(s_mqttClient);
-    ESP_LOGI(kLogTag, "MQTT client started uri=%s", uri);
-}
-
 bool hostMqttClientEnabled(void) {
-    return s_mqttClientEnabled;
+    return hostMqttProductClientEnabled();
 }
 
 bool hostMqttBrokerEnabled(void) {
-    return s_mqttBrokerEnabled;
+    return hostMqttProductBrokerEnabled();
 }
 
 bool hostMqttClientConnected(void) {
-    return s_mqttClientConnected;
+    return hostMqttProductClientConnected();
 }
 
 static bool smokeOneStore(const char *path, const char *payload) {
-    FILE *out = fopen(path, "w");
+    char resolved[192];
+    if (!hostFsResolvePath(path, resolved, sizeof(resolved))) {
+        ESP_LOGW(kLogTag, "store smoke path resolve failed: %s", path);
+        return false;
+    }
+    FILE *out = fopen(resolved, "w");
     if (out == nullptr) {
-        ESP_LOGW(kLogTag, "store smoke write failed: %s", path);
+        ESP_LOGW(kLogTag, "store smoke write failed: %s -> %s", path, resolved);
         return false;
     }
     fputs(payload, out);
     fclose(out);
-    FILE *in = fopen(path, "r");
+    FILE *in = fopen(resolved, "r");
     if (in == nullptr) {
         return false;
     }
@@ -263,14 +176,8 @@ static bool smokeOneStore(const char *path, const char *payload) {
 }
 
 bool hostStoresSmoke(void) {
-    // Round-trip store paths used by product export/restore (Wi-Fi excluded).
-    const bool ok =
-        smokeOneStore("/consoles.json", "{\"consoles\":[]}")
-        && smokeOneStore("/automations.json", "{\"automations\":[]}")
-        && smokeOneStore("/scenes.json", "{\"scenes\":[]}")
-        && smokeOneStore("/cameras.json", "{\"cameras\":[]}")
-        && smokeOneStore("/devices.json", "{\"devices\":[]}")
-        && smokeOneStore("/interconnect.json", "{\"role\":\"main\",\"peers\":[]}");
+    // Probe a disposable path only — never overwrite product JSON (devices/consoles/…).
+    const bool ok = smokeOneStore("/idf_store_smoke.txt", "ok");
     ESP_LOGI(kLogTag, "Store path smoke %s", ok ? "ok" : "FAILED");
     return ok;
 }
@@ -297,15 +204,17 @@ static void smtpWorkerTask(void * /*arg*/) {
         if (xSemaphoreTake(s_smtpMutex, portMAX_DELAY) == pdTRUE) {
             const EmailSettings *email = hostProductEmailSettings();
             if (email != nullptr) {
-                hostSmtpSendConfigured(
-                    *email,
-                    job.receivers,
-                    job.subject,
-                    job.body,
-                    job.jpegData,
-                    job.jpegSize,
-                    job.jpegCount
-                );
+                if (hostSmtpSendConfigured(
+                        *email,
+                        job.receivers,
+                        job.subject,
+                        job.body,
+                        job.jpegData,
+                        job.jpegSize,
+                        job.jpegCount
+                    )) {
+                    s_smtpEmailsSent++;
+                }
             } else {
                 ESP_LOGW(kLogTag, "SMTP worker: email settings unavailable");
             }
@@ -370,7 +279,11 @@ static void loadSmtpConfig(void) {
         }
     }
     // Optional bring-up override: /email.txt host line.
-    FILE *file = fopen("/email.txt", "r");
+    char emailPath[96];
+    FILE *file = nullptr;
+    if (hostFsResolvePath("/email.txt", emailPath, sizeof(emailPath))) {
+        file = fopen(emailPath, "r");
+    }
     if (file == nullptr) {
         s_smtpConfigured = false;
         return;
@@ -452,8 +365,37 @@ bool hostSmtpRequestAccountCheck(void) {
         return false;
     }
     const bool ok = hostSmtpAccountCheck(*email, error, sizeof(error));
+    s_smtpAccountChecked = true;
+    s_smtpAccountOk = ok;
+    s_smtpAccountCheckMs = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
     xSemaphoreGive(s_smtpMutex);
     return ok;
+}
+
+const char *hostSmtpAccountStatusText(void) {
+    if (!hostSmtpIsConfigured()) {
+        return "not configured";
+    }
+    if (!s_smtpAccountChecked) {
+        return "configured";
+    }
+    return s_smtpAccountOk ? "configured" : "configured/fails";
+}
+
+bool hostSmtpHasAccountCheckResult(void) {
+    return s_smtpAccountChecked;
+}
+
+uint32_t hostSmtpSecondsSinceLastCheck(void) {
+    if (!s_smtpAccountChecked) {
+        return 0;
+    }
+    const uint32_t now = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+    return (now - s_smtpAccountCheckMs) / 1000u;
+}
+
+uint32_t hostSmtpEmailsSent(void) {
+    return s_smtpEmailsSent;
 }
 
 uint8_t hostSmtpQueueDepth(void) {
@@ -531,252 +473,32 @@ bool hostOtaHostedC6Needed(const char *packageVersion, const char *runningVersio
     return strcmp(packageVersion, runningVersion) != 0;
 }
 
-static bool spiTransferFrame(const uint8_t *tx, size_t length, uint8_t *rx) {
-    if (s_spiDevice == nullptr || tx == nullptr || length == 0) {
-        return false;
-    }
-    spi_transaction_t transaction = {};
-    transaction.length = length * 8;
-    transaction.tx_buffer = tx;
-    transaction.rx_buffer = rx;
-    gpio_set_level(static_cast<gpio_num_t>(PIN_SPI_CS), 0);
-    const esp_err_t err = spi_device_transmit(s_spiDevice, &transaction);
-    gpio_set_level(static_cast<gpio_num_t>(PIN_SPI_CS), 1);
-    return err == ESP_OK;
-}
-
-static bool spiEnqueueLocked(uint8_t cmd, const uint8_t *payload, uint16_t length) {
-    for (int i = 0; i < kSpiOutQueue; ++i) {
-        if (!s_spiOut[i].used) {
-            s_spiOut[i].used = true;
-            s_spiOut[i].frame.cmd = cmd;
-            s_spiOut[i].frame.seq = s_spiOtaSeq++;
-            if (s_spiOtaSeq == 0) {
-                s_spiOtaSeq = 1;
-            }
-            s_spiOut[i].frame.length = length;
-            if (payload != nullptr && length > 0) {
-                memcpy(s_spiOut[i].frame.payload, payload, length);
-            }
-            s_spiOutboundIdle = false;
-            return true;
-        }
-    }
-    return false;
-}
-
-static bool spiHasPendingOtaLocked(void) {
-    for (int i = 0; i < kSpiOutQueue; ++i) {
-        if (s_spiOut[i].used && s_spiOut[i].frame.cmd == SpiCmdFirmwareOta) {
-            return true;
-        }
-    }
-    return false;
-}
-
-static void spiTask(void * /*arg*/) {
-    uint8_t txBuf[SPI_MAX_FRAME];
-    uint8_t rxBuf[SPI_MAX_FRAME];
-    while (true) {
-        SpiFrame outbound = {};
-        bool haveOutbound = false;
-        portENTER_CRITICAL(&s_spiMux);
-        for (int i = 0; i < kSpiOutQueue; ++i) {
-            if (s_spiOut[i].used) {
-                outbound = s_spiOut[i].frame;
-                s_spiOut[i].used = false;
-                haveOutbound = true;
-                break;
-            }
-        }
-        s_spiOutboundIdle = true;
-        for (int i = 0; i < kSpiOutQueue; ++i) {
-            if (s_spiOut[i].used) {
-                s_spiOutboundIdle = false;
-                break;
-            }
-        }
-        portEXIT_CRITICAL(&s_spiMux);
-
-        if (haveOutbound) {
-            const size_t encoded = spiEncodeFrame(outbound, txBuf, sizeof(txBuf));
-            if (encoded > 0) {
-                memset(rxBuf, 0, sizeof(rxBuf));
-                if (spiTransferFrame(txBuf, encoded, rxBuf)) {
-                    SpiFrame reply = {};
-                    if (spiDecodeFrame(rxBuf, encoded, reply)) {
-                        s_spiLinkHealthy = true;
-                        if (reply.cmd == SpiCmdFirmwareOta) {
-                            ESP_LOGI(kLogTag, "SPI OTA reply seq=%u len=%u", reply.seq, reply.length);
-                        }
-                    }
-                } else if (outbound.cmd == SpiCmdFirmwareOta) {
-                    ESP_LOGW(kLogTag, "SPI OTA transfer failed; will retry via queue");
-                }
-            }
-        } else if (gpio_get_level(static_cast<gpio_num_t>(PIN_SPI_IRQ)) != 0) {
-            memset(txBuf, 0, sizeof(txBuf));
-            memset(rxBuf, 0, sizeof(rxBuf));
-            SpiFrame readEvent = {};
-            readEvent.cmd = SpiCmdReadEvent;
-            readEvent.seq = 1;
-            readEvent.length = 0;
-            const size_t encoded = spiEncodeFrame(readEvent, txBuf, sizeof(txBuf));
-            if (encoded > 0 && spiTransferFrame(txBuf, encoded, rxBuf)) {
-                SpiFrame eventFrame = {};
-                if (spiDecodeFrame(rxBuf, encoded, eventFrame)) {
-                    s_spiLinkHealthy = true;
-                }
-            }
-        }
-        vTaskDelay(pdMS_TO_TICKS(20));
-        (void)kSpiReplyTimeoutMs;
-    }
-}
-
 bool hostSpiTryEnqueue(uint8_t cmd, const uint8_t *payload, uint16_t length) {
-    if (length > SPI_MAX_PAYLOAD) {
-        return false;
-    }
-    portENTER_CRITICAL(&s_spiMux);
-    if (s_spiOtaActive && cmd != SpiCmdFirmwareOta) {
-        portEXIT_CRITICAL(&s_spiMux);
-        return false;
-    }
-    if (cmd == SpiCmdFirmwareOta && spiHasPendingOtaLocked()) {
-        // Exclusive in-flight: one FirmwareOta frame at a time.
-        portEXIT_CRITICAL(&s_spiMux);
-        return false;
-    }
-    const bool ok = spiEnqueueLocked(cmd, payload, length);
-    portEXIT_CRITICAL(&s_spiMux);
-    return ok;
+    return INTER_CHIP_HOST.tryEnqueue(cmd, payload, length);
 }
 
 bool hostSpiIsLinkHealthy(void) {
-    return s_spiLinkHealthy;
+    return INTER_CHIP_HOST.isLinkHealthy();
 }
 
 bool hostSpiIsOutboundIdle(void) {
-    return s_spiOutboundIdle;
+    return INTER_CHIP_HOST.isOutboundIdle();
 }
 
 bool hostSpiOtaIsActive(void) {
-    return s_spiOtaActive;
+    return FIRMWARE_OTA.isUpdatingSlave() || FIRMWARE_OTA.isVerifyingSlave();
 }
 
-bool hostSpiOtaBegin(uint32_t imageSize) {
-    uint8_t sizeBytes[4] = {
-        (uint8_t)(imageSize & 0xFF),
-        (uint8_t)((imageSize >> 8) & 0xFF),
-        (uint8_t)((imageSize >> 16) & 0xFF),
-        (uint8_t)((imageSize >> 24) & 0xFF)
-    };
-    uint8_t payload[SPI_OTA_BEGIN_LEN];
-    const uint16_t packed = spiPackFirmwareOta(payload, sizeof(payload), SPI_OTA_BEGIN, sizeBytes, 4);
-    if (packed == 0) {
-        return false;
-    }
-    portENTER_CRITICAL(&s_spiMux);
-    if (s_spiOtaActive || spiHasPendingOtaLocked()) {
-        portEXIT_CRITICAL(&s_spiMux);
-        return false;
-    }
-    s_spiOtaActive = true;
-    const bool ok = spiEnqueueLocked(SpiCmdFirmwareOta, payload, packed);
-    if (!ok) {
-        s_spiOtaActive = false;
-    }
-    portEXIT_CRITICAL(&s_spiMux);
-    return ok;
+bool hostSpiOtaBegin(uint32_t /*imageSize*/) {
+    return false;
 }
 
-bool hostSpiOtaChunk(const uint8_t *data, uint16_t length) {
-    if (!s_spiOtaActive || data == nullptr || length == 0) {
-        return false;
-    }
-    uint8_t payload[SPI_MAX_PAYLOAD];
-    const uint16_t packed = spiPackFirmwareOta(payload, sizeof(payload), 0, data, length);
-    if (packed == 0) {
-        return false;
-    }
-    return hostSpiTryEnqueue(SpiCmdFirmwareOta, payload, packed);
+bool hostSpiOtaChunk(const uint8_t * /*data*/, uint16_t /*length*/) {
+    return false;
 }
 
-bool hostSpiOtaEnd(bool emptyLastFrame) {
-    if (!s_spiOtaActive) {
-        return false;
-    }
-    uint8_t payload[SPI_MAX_PAYLOAD];
-    uint16_t packed = 0;
-    if (emptyLastFrame) {
-        // Empty-last-frame retry rule: END flag with zero data bytes.
-        packed = spiPackFirmwareOta(payload, sizeof(payload), SPI_OTA_END, nullptr, 0);
-    } else {
-        packed = spiPackFirmwareOta(payload, sizeof(payload), SPI_OTA_END, nullptr, 0);
-    }
-    if (packed == 0) {
-        return false;
-    }
-    const bool ok = hostSpiTryEnqueue(SpiCmdFirmwareOta, payload, packed);
-    if (ok) {
-        portENTER_CRITICAL(&s_spiMux);
-        s_spiOtaActive = false;
-        portEXIT_CRITICAL(&s_spiMux);
-    }
-    return ok;
-}
-
-static void startSpiMaster(void) {
-    gpio_config_t csConfig = {};
-    csConfig.pin_bit_mask = (1ULL << PIN_SPI_CS);
-    csConfig.mode = GPIO_MODE_OUTPUT;
-    csConfig.pull_up_en = GPIO_PULLUP_DISABLE;
-    csConfig.pull_down_en = GPIO_PULLDOWN_DISABLE;
-    csConfig.intr_type = GPIO_INTR_DISABLE;
-    gpio_config(&csConfig);
-    gpio_set_level(static_cast<gpio_num_t>(PIN_SPI_CS), 1);
-
-    gpio_config_t irqConfig = {};
-    irqConfig.pin_bit_mask = (1ULL << PIN_SPI_IRQ);
-    irqConfig.mode = GPIO_MODE_INPUT;
-    irqConfig.pull_up_en = GPIO_PULLUP_DISABLE;
-    irqConfig.pull_down_en = GPIO_PULLDOWN_ENABLE;
-    irqConfig.intr_type = GPIO_INTR_DISABLE;
-    gpio_config(&irqConfig);
-
-    spi_bus_config_t busConfig = {};
-    busConfig.mosi_io_num = PIN_SPI_MOSI;
-    busConfig.miso_io_num = PIN_SPI_MISO;
-    busConfig.sclk_io_num = PIN_SPI_SCK;
-    busConfig.quadwp_io_num = -1;
-    busConfig.quadhd_io_num = -1;
-    busConfig.max_transfer_sz = SPI_MAX_FRAME;
-
-    esp_err_t err = spi_bus_initialize(SPI2_HOST, &busConfig, SPI_DMA_CH_AUTO);
-    if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {
-        ESP_LOGE(kLogTag, "SPI bus init failed: %s", esp_err_to_name(err));
-        return;
-    }
-
-    spi_device_interface_config_t deviceConfig = {};
-    deviceConfig.clock_speed_hz = DEFAULT_SPI_SPEED_HZ;
-    deviceConfig.mode = 0;
-    deviceConfig.spics_io_num = -1;
-    deviceConfig.queue_size = 4;
-    err = spi_bus_add_device(SPI2_HOST, &deviceConfig, &s_spiDevice);
-    if (err != ESP_OK) {
-        ESP_LOGE(kLogTag, "SPI add device failed: %s", esp_err_to_name(err));
-        return;
-    }
-
-    memset(s_spiOut, 0, sizeof(s_spiOut));
-    xTaskCreate(spiTask, "hostSpi", 6144, nullptr, 6, &s_spiTask);
-
-    uint8_t settingsPayload[2] = {15, 0};
-    hostSpiTryEnqueue(SpiCmdSetSettings, settingsPayload, sizeof(settingsPayload));
-    hostSpiTryEnqueue(SpiCmdPing, nullptr, 0);
-    ESP_LOGI(kLogTag, "SPI master task started");
+bool hostSpiOtaEnd(bool /*emptyLastFrame*/) {
+    return false;
 }
 
 static void u16Be(uint8_t *out, uint16_t value) {
@@ -926,120 +648,39 @@ bool hostInterconnectPairingWaitActive(void) {
     return s_pairingWaitActive;
 }
 
-bool hostInterconnectStartPairingWait(void) {
-    s_pairingWaitActive = true;
-    s_pairingWaitDeadlineMs = nowMs() + kPairWaitMs;
-    ESP_LOGI(kLogTag, "Interconnect pairing wait started (%u s)", (unsigned)INTERCONNECT_PAIR_WAIT_SEC);
-    return true;
+uint32_t hostInterconnectPairingWaitRemainingMs(void) {
+    if (!s_pairingWaitActive) {
+        return 0;
+    }
+    const int32_t remaining = (int32_t)(s_pairingWaitDeadlineMs - nowMs());
+    return remaining > 0 ? (uint32_t)remaining : 0;
 }
 
 void hostInterconnectCancelPairingWait(void) {
     s_pairingWaitActive = false;
     s_pairingWaitDeadlineMs = 0;
-}
-
-static bool writeAll(int fd, const uint8_t *data, size_t length) {
-    size_t sent = 0;
-    while (sent < length) {
-        const int n = send(fd, data + sent, length - sent, 0);
-        if (n <= 0) {
-            return false;
-        }
-        sent += (size_t)n;
-    }
-    return true;
-}
-
-static bool readExact(int fd, uint8_t *data, size_t length, uint32_t timeoutMs) {
-    size_t got = 0;
-    const uint32_t start = nowMs();
-    while (got < length) {
-        const int n = recv(fd, data + got, length - got, 0);
-        if (n > 0) {
-            got += (size_t)n;
-            continue;
-        }
-        if ((uint32_t)(nowMs() - start) >= timeoutMs) {
-            return false;
-        }
-        vTaskDelay(pdMS_TO_TICKS(10));
-    }
-    return true;
-}
-
-static void interconnectTask(void * /*arg*/) {
-    const int listenFd = socket(AF_INET, SOCK_STREAM, IPPROTO_IP);
-    if (listenFd < 0) {
-        vTaskDelete(nullptr);
-        return;
-    }
-    int yes = 1;
-    setsockopt(listenFd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
-    sockaddr_in addr = {};
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons(kInterconnectPort);
-    addr.sin_addr.s_addr = htonl(INADDR_ANY);
-    if (bind(listenFd, (sockaddr *)&addr, sizeof(addr)) != 0 || listen(listenFd, 4) != 0) {
-        close(listenFd);
-        vTaskDelete(nullptr);
-        return;
-    }
-    s_interconnectListening = true;
-    ESP_LOGI(kLogTag, "Interconnect listening on %d", kInterconnectPort);
-
-    // Self-test AEAD seal/open round-trip once at boot.
-    uint8_t secret[INTERCONNECT_SECRET_LEN];
-    memset(secret, 0x5A, sizeof(secret));
-    uint8_t mac[6] = {0x02, 0x00, 0x00, 0x00, 0x00, 0x01};
-    const char *probe = "ping";
-    uint8_t sealed[kIcHeaderLen + INTERCONNECT_AEAD_MAX_PAYLOAD + kIcTagLen];
-    size_t sealedLen = 0;
-    if (hostInterconnectAeadSeal(
-            secret, mac, 3, (const uint8_t *)probe, (uint16_t)strlen(probe), sealed, sizeof(sealed), &sealedLen
-        )) {
-        uint8_t type = 0;
-        uint8_t plain[32];
-        uint16_t plainLen = 0;
-        if (hostInterconnectAeadOpen(secret, mac, sealed, sealedLen, &type, plain, sizeof(plain), &plainLen)
-            && type == 3 && plainLen == strlen(probe)
-            && memcmp(plain, probe, plainLen) == 0) {
-            ESP_LOGI(kLogTag, "Interconnect AEAD self-test ok");
-        } else {
-            ESP_LOGE(kLogTag, "Interconnect AEAD self-test open failed");
-        }
-    } else {
-        ESP_LOGE(kLogTag, "Interconnect AEAD self-test seal failed");
-    }
-
-    while (true) {
-        if (s_pairingWaitActive && (int32_t)(nowMs() - s_pairingWaitDeadlineMs) >= 0) {
-            s_pairingWaitActive = false;
-            ESP_LOGI(kLogTag, "Interconnect pairing wait timed out");
-        }
-        sockaddr_in client = {};
-        socklen_t clientLen = sizeof(client);
-        const int clientFd = accept(listenFd, (sockaddr *)&client, &clientLen);
-        if (clientFd < 0) {
-            vTaskDelay(pdMS_TO_TICKS(50));
-            continue;
-        }
-        // Pairing handshake: ImHere -> copy (same as product RouterInterconnect).
-        uint8_t hello[6];
-        if (readExact(clientFd, hello, 6, 3000) && memcmp(hello, "ImHere", 6) == 0) {
-            writeAll(clientFd, (const uint8_t *)"copy", 4);
-            if (s_pairingWaitActive) {
-                ESP_LOGI(kLogTag, "Interconnect pairing handshake accepted");
-                s_pairingWaitActive = false;
-            }
-            uint8_t ok[2] = {'O', 'K'};
-            writeAll(clientFd, ok, 2);
-        }
-        close(clientFd);
+    RouterInterconnect *router = hostInterconnectMainRouter();
+    if (router != nullptr) {
+        router->cancelPairingWait();
     }
 }
 
 bool hostInterconnectIsListening(void) {
-    return s_interconnectListening;
+    RouterInterconnect *router = hostInterconnectMainRouter();
+    return router != nullptr && router->store() != nullptr;
+}
+
+bool hostInterconnectStartPairingWait(void) {
+    RouterInterconnect *router = hostInterconnectMainRouter();
+    if (router != nullptr && router->startPairingWait()) {
+        s_pairingWaitActive = true;
+        s_pairingWaitDeadlineMs = nowMs() + kPairWaitMs;
+        return true;
+    }
+    s_pairingWaitActive = true;
+    s_pairingWaitDeadlineMs = nowMs() + kPairWaitMs;
+    ESP_LOGI(kLogTag, "Interconnect pairing wait started (%u s)", (unsigned)INTERCONNECT_PAIR_WAIT_SEC);
+    return true;
 }
 
 void hostServicesBegin(void) {
@@ -1051,22 +692,24 @@ void hostServicesBegin(void) {
     if (s_smtpQueue == nullptr) {
         s_smtpQueue = xQueueCreate(kSmtpQueueMax, sizeof(SmtpJob));
     }
-    startMqttFromFile();
-    startSpiMaster();
-    hostStoresSmoke();
-    xTaskCreate(interconnectTask, "icListen", 6144, nullptr, 3, &s_interconnectTask);
+    hostMqttProductBegin();
+    // SPI master: InterChipHost only. Interconnect: RouterInterconnect.
     ESP_LOGI(kLogTag, "Host services started");
 }
 
 void hostServicesUpdate(void) {
     hostFailsafeCheck();
-    if (s_mqttBrokerListenFd >= 0) {
-        sockaddr_in client = {};
-        socklen_t len = sizeof(client);
-        const int clientFd = accept(s_mqttBrokerListenFd, (sockaddr *)&client, &len);
-        if (clientFd >= 0) {
-            close(clientFd);
+    hostMqttProductTick();
+    RouterInterconnect *router = hostInterconnectMainRouter();
+    if (router != nullptr) {
+        router->loop();
+        if (s_pairingWaitActive && !router->pairingWaitActive()) {
+            s_pairingWaitActive = false;
+            STATUS_RGB.setInterconnectPairingBlink(false);
         }
+    } else if (s_pairingWaitActive && (int32_t)(nowMs() - s_pairingWaitDeadlineMs) >= 0) {
+        s_pairingWaitActive = false;
+        STATUS_RGB.setInterconnectPairingBlink(false);
     }
 }
 

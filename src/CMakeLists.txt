@@ -16,6 +16,7 @@ if(CONFIG_IDF_TARGET_ESP32C6)
         "FirmwareOta.cpp"
         "JoinedFirmwareZip.cpp"
         "StatusRgb.cpp"
+        "LedcArduinoShim.cpp"
     )
     set(ROLE_REQUIRES
         driver
@@ -46,20 +47,48 @@ else()
         "idf_host/HostHttpServer.cpp"
         "idf_host/HostServices.cpp"
         "idf_host/HostProductApi.cpp"
+        "idf_host/HostProductCrud.cpp"
+        "idf_host/HostDeviceSearch.cpp"
+        "idf_host/HostDeviceCommand.cpp"
+        "idf_host/SdMmcArduino.cpp"
+        "idf_host/HostInterconnectMain.cpp"
+        "idf_host/HostMqttProduct.cpp"
         "idf_host/HostSmtp.cpp"
-        "idf_host/HostOnvifStub.cpp"
+        "idf_host/EmailSenderIdf.cpp"
+        "idf_host/HostFullRestore.cpp"
+        "idf_host/HostFirmwareUpload.cpp"
+        "idf_host/EspHostedHalShim.cpp"
+        "idf_host/InterChipSlaveHostStub.cpp"
+        "FirmwareOta.cpp"
+        "JoinedFirmwareZip.cpp"
         "SpiProtocol.cpp"
+        "InterChipHost.cpp"
         "Logger.cpp"
         "SettingsManager.cpp"
         "DeviceStore.cpp"
         "DeviceTopicMap.cpp"
+        "FoundDeviceList.cpp"
         "UserStore.cpp"
         "ConsoleStore.cpp"
         "AutomationStore.cpp"
+        "AutomationEngine.cpp"
+        "ActionCommandQueue.cpp"
         "SceneStore.cpp"
         "CameraStore.cpp"
         "InterconnectStore.cpp"
+        "HistoryStore.cpp"
+        "ZigbeeSpiProxy.cpp"
+        "MqttClient.cpp"
+        "MqttBroker.cpp"
+        "RouterInterconnect.cpp"
+        "OnvifClient.cpp"
+        "StoreZip.cpp"
+        "FullBackup.cpp"
+        "BackupSecretCrypto.cpp"
         "SdCardStorage.cpp"
+        "CpuUsageSampler.cpp"
+        "StatusRgb.cpp"
+        "LedcArduinoShim.cpp"
     )
 
     set(HOST_IDF_REQUIRES
@@ -69,11 +98,14 @@ else()
         esp_netif
         esp_event
         esp_http_server
+        esp_http_client
         mqtt
         app_update
         spi_flash
         esp_timer
         mbedtls
+        fatfs
+        sdmmc
     )
 
     if(CONFIG_IDF_TARGET_ESP32S3)

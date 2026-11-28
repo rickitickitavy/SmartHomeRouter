@@ -31,7 +31,7 @@ void *allocatePsram(size_t bytes) {
     }
     void *block = heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (block == nullptr) {
-        block = ps_malloc(bytes);
+        block = malloc(bytes);
     }
     return block;
 }

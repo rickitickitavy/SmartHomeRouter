@@ -6,10 +6,24 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// Minimal bring-up auth (factory admin/admin) until UserStore is ported to IDF.
+// Cookie sessions for the IDF host HTTP console. Login checks UserStore hashes.
 void hostAuthBegin(void);
-bool hostAuthLogin(const char *userName, const char *password, bool rememberMe, char *tokenHexOut, size_t tokenHexOutSize, uint32_t *maxAgeSecOut);
+bool hostAuthLogin(
+    const char *userName,
+    const char *password,
+    bool rememberMe,
+    char *tokenHexOut,
+    size_t tokenHexOutSize,
+    uint32_t *maxAgeSecOut
+);
 void hostAuthLogout(const char *tokenHex);
-bool hostAuthSessionUser(const char *cookieHeader, char *userNameOut, size_t userNameOutSize, bool *isAdminOut);
+bool hostAuthSessionUser(
+    const char *cookieHeader,
+    char *userNameOut,
+    size_t userNameOutSize,
+    bool *isAdminOut,
+    bool touchActivity = false
+);
+void hostAuthClearSessionsForUser(const char *userName);
 
 #endif

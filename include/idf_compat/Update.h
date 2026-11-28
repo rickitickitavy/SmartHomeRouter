@@ -17,7 +17,7 @@
 class UpdateClass {
 public:
     bool begin(size_t size, int /*command*/ = U_FLASH) {
-        abort();
+        this->abort();
         if (size == 0) {
             return false;
         }
@@ -25,6 +25,7 @@ public:
         if (update == nullptr) {
             return false;
         }
+        // OTA_SIZE_UNKNOWN also works; size keeps parity with Arduino Update.begin(size).
         esp_err_t err = esp_ota_begin(update, size, &handle_);
         if (err != ESP_OK) {
             handle_ = 0;
@@ -38,7 +39,14 @@ public:
     }
 
     size_t write(const uint8_t *data, size_t length) {
-        if (!active_ || handle_ == 0 || data == nullptr || length == 0) {
+        if (!active_ || handle_ == 0) {
+            return 0;
+        }
+        // Empty chunk allowed (SPI OTA empty-last-frame path never writes, but stay safe).
+        if (length == 0) {
+            return 0;
+        }
+        if (data == nullptr) {
             return 0;
         }
         if (esp_ota_write(handle_, data, length) != ESP_OK) {

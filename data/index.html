@@ -8892,6 +8892,8 @@
                     renderInterconnectQueueStatus(data);
                     if (data.pairingWaitActive) {
                         openInterconnectPairWaitDialog(data.pairingWaitRemainingMs || 0);
+                    } else {
+                        closeInterconnectPairWaitDialog();
                     }
                 })
                 .catch(function (error) {

@@ -3,9 +3,16 @@
 #if defined(BOARD_ROLE_HOST)
 
 #include "Defines.h"
+#include "DeviceTopicMap.h"
 #include "HostAuth.h"
+#include "HostDeviceCommand.h"
 #include "HostProductApi.h"
 #include "HostServices.h"
+#include "PsramJsonBuffer.h"
+#include "SettingsManager.h"
+#include "StatusRgb.h"
+#include "UserStore.h"
+#include "InterconnectStore.h"
 #include "generated/EmbeddedWebAssetsIdf.h"
 
 #include "esp_http_server.h"
@@ -21,6 +28,93 @@ static const char *kLogTag = "host_http";
 static httpd_handle_t s_server = nullptr;
 static constexpr int kListenPort = 80;
 static constexpr int kBindRetries = 5;
+static constexpr int kDeviceWsClientMax = 8;
+
+static int s_deviceWsFds[kDeviceWsClientMax];
+static int s_deviceWsCount = 0;
+static int s_consoleWsFds[kDeviceWsClientMax];
+static int s_consoleWsCount = 0;
+static int s_interconnectWsFds[kDeviceWsClientMax];
+static int s_interconnectWsCount = 0;
+
+static void clearDeviceWsClients(void) {
+    s_deviceWsCount = 0;
+    memset(s_deviceWsFds, 0, sizeof(s_deviceWsFds));
+    s_consoleWsCount = 0;
+    memset(s_consoleWsFds, 0, sizeof(s_consoleWsFds));
+    s_interconnectWsCount = 0;
+    memset(s_interconnectWsFds, 0, sizeof(s_interconnectWsFds));
+}
+
+static void rememberWsClient(int *fds, int *count, int fd) {
+    if (fd < 0 || fds == nullptr || count == nullptr) {
+        return;
+    }
+    for (int i = 0; i < *count; i++) {
+        if (fds[i] == fd) {
+            return;
+        }
+    }
+    if (*count >= kDeviceWsClientMax) {
+        memmove(&fds[0], &fds[1], sizeof(fds[0]) * (size_t)(kDeviceWsClientMax - 1));
+        *count = kDeviceWsClientMax - 1;
+    }
+    fds[(*count)++] = fd;
+}
+
+static void forgetWsClient(int *fds, int *count, int fd) {
+    if (fds == nullptr || count == nullptr) {
+        return;
+    }
+    for (int i = 0; i < *count; i++) {
+        if (fds[i] != fd) {
+            continue;
+        }
+        for (int j = i + 1; j < *count; j++) {
+            fds[j - 1] = fds[j];
+        }
+        (*count)--;
+        return;
+    }
+}
+
+static void broadcastTextToWs(int *fds, int *count, const char *message) {
+    if (s_server == nullptr || fds == nullptr || count == nullptr || message == nullptr || *count <= 0) {
+        return;
+    }
+    httpd_ws_frame_t frame = {};
+    frame.final = true;
+    frame.fragmented = false;
+    frame.type = HTTPD_WS_TYPE_TEXT;
+    frame.payload = reinterpret_cast<uint8_t *>(const_cast<char *>(message));
+    frame.len = strlen(message);
+    int kept = 0;
+    for (int i = 0; i < *count; i++) {
+        const int fd = fds[i];
+        if (httpd_ws_get_fd_info(s_server, fd) != HTTPD_WS_CLIENT_WEBSOCKET) {
+            continue;
+        }
+        if (httpd_ws_send_data(s_server, fd, &frame) != ESP_OK) {
+            continue;
+        }
+        fds[kept++] = fd;
+    }
+    *count = kept;
+}
+
+
+
+static bool devicesOnlineFn(const uint8_t ieee[8]) {
+    return hostDeviceIsOnline(ieee);
+}
+
+static bool devicesLastRssiFn(const uint8_t ieee[8], int8_t *rssiDbm) {
+    return hostDeviceLastRssiDbm(ieee, rssiDbm);
+}
+
+static void devicesTelemetryFn(const uint8_t ieee[8], PsramJsonBuffer &json) {
+    hostDeviceAppendListTelemetry(ieee, json);
+}
 
 static esp_err_t sendGzipAsset(
     httpd_req_t *request,
@@ -59,6 +153,51 @@ static esp_err_t handleCssGet(httpd_req_t *request) {
         kEmbeddedAllCssGzLen,
         kEmbeddedAllCssGzMime
     );
+}
+
+static esp_err_t handleSceneJsGet(httpd_req_t *request) {
+    return sendGzipAsset(
+        request,
+        kEmbeddedSceneJsGz,
+        kEmbeddedSceneJsGzLen,
+        kEmbeddedSceneJsGzMime
+    );
+}
+
+static esp_err_t handleThreeMinJsGet(httpd_req_t *request) {
+    return sendGzipAsset(
+        request,
+        kEmbeddedThreeMinJsGz,
+        kEmbeddedThreeMinJsGzLen,
+        kEmbeddedThreeMinJsGzMime
+    );
+}
+
+static esp_err_t handleFaviconGet(httpd_req_t *request) {
+    httpd_resp_set_status(request, "204 No Content");
+    return httpd_resp_send(request, nullptr, 0);
+}
+
+static esp_err_t handleAuthTouchPost(httpd_req_t *request) {
+    size_t cookieLen = httpd_req_get_hdr_value_len(request, "Cookie") + 1;
+    char *cookieHeader = nullptr;
+    if (cookieLen > 1) {
+        cookieHeader = static_cast<char *>(malloc(cookieLen));
+        if (cookieHeader != nullptr
+            && httpd_req_get_hdr_value_str(request, "Cookie", cookieHeader, cookieLen) != ESP_OK) {
+            free(cookieHeader);
+            cookieHeader = nullptr;
+        }
+    }
+    char userName[USER_NAME_MAX] = {};
+    bool isAdmin = false;
+    const bool ok = hostAuthSessionUser(cookieHeader, userName, sizeof(userName), &isAdmin, true);
+    free(cookieHeader);
+    if (!ok) {
+        httpd_resp_set_status(request, "401 Unauthorized");
+        return httpd_resp_send(request, "Unauthorized", HTTPD_RESP_USE_STRLEN);
+    }
+    return httpd_resp_send(request, "Touched", HTTPD_RESP_USE_STRLEN);
 }
 
 static bool extractJsonString(const char *json, const char *key, char *out, size_t outSize) {
@@ -146,15 +285,27 @@ static esp_err_t handleAuthLoginPost(httpd_req_t *request) {
         return httpd_resp_send(request, "Invalid user name or password", HTTPD_RESP_USE_STRLEN);
     }
 
-    char cookie[192];
-    snprintf(
-        cookie,
-        sizeof(cookie),
-        "%s=%s; Path=/; HttpOnly; Max-Age=%u",
-        AUTH_COOKIE_NAME,
-        tokenHex,
-        (unsigned)maxAgeSec
-    );
+    // Match WebConsole::sendAuthCookie: session cookies omit Max-Age.
+    // Max-Age=0 would expire the cookie immediately (admin / non-remember login).
+    char cookie[256];
+    if (maxAgeSec > 0) {
+        snprintf(
+            cookie,
+            sizeof(cookie),
+            "%s=%s; Path=/; HttpOnly; SameSite=Lax; Max-Age=%u",
+            AUTH_COOKIE_NAME,
+            tokenHex,
+            (unsigned)maxAgeSec
+        );
+    } else {
+        snprintf(
+            cookie,
+            sizeof(cookie),
+            "%s=%s; Path=/; HttpOnly; SameSite=Lax",
+            AUTH_COOKIE_NAME,
+            tokenHex
+        );
+    }
     httpd_resp_set_type(request, "application/json");
     httpd_resp_set_hdr(request, "Set-Cookie", cookie);
     return httpd_resp_send(request, "{\"ok\":true}", HTTPD_RESP_USE_STRLEN);
@@ -175,26 +326,30 @@ static esp_err_t handleAuthMeGet(httpd_req_t *request) {
 
     char userName[USER_NAME_MAX] = {};
     bool isAdmin = false;
-    const bool ok = hostAuthSessionUser(cookieHeader, userName, sizeof(userName), &isAdmin);
+    const bool ok = hostAuthSessionUser(cookieHeader, userName, sizeof(userName), &isAdmin, false);
     free(cookieHeader);
     if (!ok) {
         httpd_resp_set_status(request, "401 Unauthorized");
         return httpd_resp_send(request, "Unauthorized", HTTPD_RESP_USE_STRLEN);
     }
 
-    char json[256];
-    snprintf(
-        json,
-        sizeof(json),
-        "{\"userName\":\"%s\",\"addedAt\":0,\"isAdmin\":%s,\"editDevices\":false,"
-        "\"addDevices\":false,\"removeDevices\":false,\"editUsers\":false,"
-        "\"editConsoles\":false,\"editScenes\":false,\"monitor\":false,"
-        "\"controlDevices\":false,\"isBlocked\":false,\"theme\":\"dark\",\"consoles\":[]}",
-        userName,
-        isAdmin ? "true" : "false"
-    );
+    UserStore *users = hostProductUserStore();
+    const UserRecord *user = users != nullptr ? users->findByName(userName) : nullptr;
+    if (user == nullptr && isAdmin && users != nullptr) {
+        user = users->findByName("admin");
+    }
+    if (user == nullptr) {
+        httpd_resp_set_status(request, "401 Unauthorized");
+        return httpd_resp_send(request, "Unauthorized", HTTPD_RESP_USE_STRLEN);
+    }
+    PsramJsonBuffer json;
+    users->appendUserPublicJson(json, user);
+    if (!json.ok()) {
+        httpd_resp_set_status(request, "507 Insufficient Storage");
+        return httpd_resp_send(request, "Out of memory", HTTPD_RESP_USE_STRLEN);
+    }
     httpd_resp_set_type(request, "application/json");
-    return httpd_resp_send(request, json, HTTPD_RESP_USE_STRLEN);
+    return httpd_resp_send(request, json.c_str(), json.length());
 }
 
 static esp_err_t handleAuthLogoutPost(httpd_req_t *request) {
@@ -224,68 +379,104 @@ static esp_err_t handleAuthLogoutPost(httpd_req_t *request) {
     return httpd_resp_send(request, "Signed out", HTTPD_RESP_USE_STRLEN);
 }
 
-static esp_err_t handleLargeStatusGet(httpd_req_t *request) {
-    const size_t bytes = 8192;
-    char *json = static_cast<char *>(hostPsramAlloc(bytes));
-    if (json == nullptr) {
+static esp_err_t handleGatewayStatusGet(httpd_req_t *request) {
+    PsramJsonBuffer json;
+    if (!hostProductBuildGatewayStatusJson(&json) || !json.ok()) {
         httpd_resp_set_status(request, "507 Insufficient Storage");
         return httpd_resp_send(request, "Out of memory", HTTPD_RESP_USE_STRLEN);
     }
-    snprintf(
-        json,
-        bytes,
-        "{\"version\":\"%s\",\"mqttClient\":%s,\"mqttBroker\":%s,\"mqttConnected\":%s,"
-        "\"spiHealthy\":%s,\"spiIdle\":%s,\"smtpDepth\":%u,\"interconnect\":%s,\"pad\":\"",
-        FIRMWARE_VERSION,
-        hostMqttClientEnabled() ? "true" : "false",
-        hostMqttBrokerEnabled() ? "true" : "false",
-        hostMqttClientConnected() ? "true" : "false",
-        hostSpiIsLinkHealthy() ? "true" : "false",
-        hostSpiIsOutboundIdle() ? "true" : "false",
-        (unsigned)hostSmtpQueueDepth(),
-        hostInterconnectIsListening() ? "true" : "false"
-    );
-    const size_t prefixLen = strlen(json);
-    for (size_t i = prefixLen; i + 2 < bytes; ++i) {
-        json[i] = 'x';
-    }
-    json[bytes - 2] = '"';
-    json[bytes - 1] = '}';
-    // Ensure null within buffer for logging; send exact length.
     httpd_resp_set_type(request, "application/json");
-    const esp_err_t err = httpd_resp_send(request, json, bytes);
-    hostPsramFree(json);
-    return err;
+    httpd_resp_set_hdr(request, "Cache-Control", "no-store");
+    return httpd_resp_send(request, json.c_str(), json.length());
 }
 
-static esp_err_t handleGatewayStatusGet(httpd_req_t *request) {
-    char json[384];
-    snprintf(
-        json,
-        sizeof(json),
-        "{\"version\":\"%s\",\"mqttClient\":%s,\"mqttBroker\":%s,\"mqttConnected\":%s,"
-        "\"spiHealthy\":%s,\"spiIdle\":%s,\"smtpDepth\":%u,\"interconnect\":%s}",
-        FIRMWARE_VERSION,
-        hostMqttClientEnabled() ? "true" : "false",
-        hostMqttBrokerEnabled() ? "true" : "false",
-        hostMqttClientConnected() ? "true" : "false",
-        hostSpiIsLinkHealthy() ? "true" : "false",
-        hostSpiIsOutboundIdle() ? "true" : "false",
-        (unsigned)hostSmtpQueueDepth(),
-        hostInterconnectIsListening() ? "true" : "false"
-    );
-    httpd_resp_set_type(request, "application/json");
-    return httpd_resp_send(request, json, HTTPD_RESP_USE_STRLEN);
+static esp_err_t ledWrappedUriHandler(httpd_req_t *request) {
+    auto *inner = reinterpret_cast<esp_err_t (*)(httpd_req_t *)>(request->user_ctx);
+    STATUS_RGB.beginWebRequest();
+    const esp_err_t err = inner != nullptr ? inner(request) : ESP_FAIL;
+    STATUS_RGB.endWebRequest();
+    return err;
 }
 
 static void registerUri(httpd_handle_t server, const char *uri, httpd_method_t method, esp_err_t (*handler)(httpd_req_t *)) {
     httpd_uri_t route = {};
     route.uri = uri;
     route.method = method;
-    route.handler = handler;
-    route.user_ctx = nullptr;
+    route.handler = ledWrappedUriHandler;
+    route.user_ctx = reinterpret_cast<void *>(handler);
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &route));
 }
+
+#if CONFIG_HTTPD_WS_SUPPORT
+enum LiveWsKind : uintptr_t {
+    LiveWsDevices = 1,
+    LiveWsConsoles = 2,
+    LiveWsInterconnect = 3,
+};
+
+// Live sockets: UI sends {"op":"ping"}; reply {"op":"pong"}. /ws/devices also gets upserts.
+static esp_err_t handleLiveWebSocket(httpd_req_t *request) {
+    const LiveWsKind kind = static_cast<LiveWsKind>(reinterpret_cast<uintptr_t>(request->user_ctx));
+    if (request->method == HTTP_GET) {
+        const int fd = httpd_req_to_sockfd(request);
+        if (kind == LiveWsDevices) {
+            rememberWsClient(s_deviceWsFds, &s_deviceWsCount, fd);
+        } else if (kind == LiveWsConsoles) {
+            rememberWsClient(s_consoleWsFds, &s_consoleWsCount, fd);
+        } else if (kind == LiveWsInterconnect) {
+            rememberWsClient(s_interconnectWsFds, &s_interconnectWsCount, fd);
+        }
+        return ESP_OK;
+    }
+
+    httpd_ws_frame_t frame = {};
+    uint8_t buffer[128] = {};
+    frame.payload = buffer;
+    esp_err_t err = httpd_ws_recv_frame(request, &frame, sizeof(buffer) - 1);
+    if (err != ESP_OK) {
+        const int fd = httpd_req_to_sockfd(request);
+        if (kind == LiveWsDevices) {
+            forgetWsClient(s_deviceWsFds, &s_deviceWsCount, fd);
+        } else if (kind == LiveWsConsoles) {
+            forgetWsClient(s_consoleWsFds, &s_consoleWsCount, fd);
+        } else if (kind == LiveWsInterconnect) {
+            forgetWsClient(s_interconnectWsFds, &s_interconnectWsCount, fd);
+        }
+        ESP_LOGW(kLogTag, "ws recv failed: %s", esp_err_to_name(err));
+        return err;
+    }
+    if (frame.type != HTTPD_WS_TYPE_TEXT || frame.len == 0) {
+        return ESP_OK;
+    }
+    buffer[frame.len < sizeof(buffer) ? frame.len : sizeof(buffer) - 1] = '\0';
+    if (strstr(reinterpret_cast<char *>(buffer), "\"ping\"") == nullptr) {
+        return ESP_OK;
+    }
+
+    static const char kPong[] = "{\"op\":\"pong\"}";
+    httpd_ws_frame_t reply = {};
+    reply.final = true;
+    reply.fragmented = false;
+    reply.type = HTTPD_WS_TYPE_TEXT;
+    reply.payload = reinterpret_cast<uint8_t *>(const_cast<char *>(kPong));
+    reply.len = sizeof(kPong) - 1;
+    err = httpd_ws_send_frame(request, &reply);
+    if (err != ESP_OK) {
+        ESP_LOGW(kLogTag, "ws pong send failed: %s", esp_err_to_name(err));
+    }
+    return err;
+}
+
+static void registerWebSocket(httpd_handle_t server, const char *uri, LiveWsKind kind) {
+    httpd_uri_t route = {};
+    route.uri = uri;
+    route.method = HTTP_GET;
+    route.handler = handleLiveWebSocket;
+    route.user_ctx = reinterpret_cast<void *>(static_cast<uintptr_t>(kind));
+    route.is_websocket = true;
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &route));
+}
+#endif
 
 static bool startServerOnce(void) {
     if (s_server != nullptr) {
@@ -294,7 +485,13 @@ static bool startServerOnce(void) {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.server_port = kListenPort;
     config.lru_purge_enable = true;
-    config.max_uri_handlers = 48;
+    // Master WebConsole surface is ~100+ method/path registrations (settings + CRUD + WS).
+    config.max_uri_handlers = 160;
+    config.max_open_sockets = 12;
+    config.stack_size = 12288;
+    config.send_wait_timeout = 30;
+    // Joined firmware ZIP upload can take minutes on slow SoftAP links.
+    config.recv_wait_timeout = 300;
     // Keep HTTP workers off CPU1 (SMTP core isolation intent from smtp-send).
     config.core_id = 0;
 
@@ -309,12 +506,21 @@ static bool startServerOnce(void) {
     registerUri(s_server, "/index.html", HTTP_GET, handleRootGet);
     registerUri(s_server, "/user.html", HTTP_GET, handleUserGet);
     registerUri(s_server, "/css/all.css", HTTP_GET, handleCssGet);
+    registerUri(s_server, "/js/scene.js", HTTP_GET, handleSceneJsGet);
+    registerUri(s_server, "/js/three.min.js", HTTP_GET, handleThreeMinJsGet);
+    registerUri(s_server, "/favicon.ico", HTTP_GET, handleFaviconGet);
     registerUri(s_server, "/api/auth/login", HTTP_POST, handleAuthLoginPost);
     registerUri(s_server, "/api/auth/me", HTTP_GET, handleAuthMeGet);
     registerUri(s_server, "/api/auth/logout", HTTP_POST, handleAuthLogoutPost);
-    registerUri(s_server, "/api/status/large", HTTP_GET, handleLargeStatusGet);
+    registerUri(s_server, "/api/auth/touch", HTTP_POST, handleAuthTouchPost);
+    registerUri(s_server, "/api/status", HTTP_GET, handleGatewayStatusGet);
     registerUri(s_server, "/api/gateway/status", HTTP_GET, handleGatewayStatusGet);
     hostProductRegisterRoutes(s_server);
+#if CONFIG_HTTPD_WS_SUPPORT
+    registerWebSocket(s_server, "/ws/devices", LiveWsDevices);
+    registerWebSocket(s_server, "/ws/consoles", LiveWsConsoles);
+    registerWebSocket(s_server, "/ws/interconnect", LiveWsInterconnect);
+#endif
 
     ESP_LOGI(kLogTag, "HTTP console listening on port %d", kListenPort);
     return true;
@@ -329,9 +535,117 @@ void hostHttpEnd(void) {
     if (s_server == nullptr) {
         return;
     }
+    clearDeviceWsClients();
     httpd_stop(s_server);
     s_server = nullptr;
     ESP_LOGI(kLogTag, "HTTP console stopped");
+}
+
+void hostHttpNotifyDeviceLiveChanged(const uint8_t ieee[8]) {
+#if CONFIG_HTTPD_WS_SUPPORT
+    if (s_server == nullptr || ieee == nullptr || s_deviceWsCount <= 0) {
+        return;
+    }
+    SettingsManager *settings = hostProductSettingsManager();
+    if (settings == nullptr || settings->deviceMap() == nullptr) {
+        return;
+    }
+    PsramJsonBuffer deviceJson = settings->deviceMap()->entryJson(
+        ieee,
+        devicesOnlineFn,
+        devicesLastRssiFn,
+        devicesTelemetryFn
+    );
+    if (!deviceJson.ok() || deviceJson.length() == 0) {
+        return;
+    }
+    PsramJsonBuffer message;
+    message += "{\"op\":\"upsert\",\"device\":";
+    message += deviceJson.c_str();
+    message += "}";
+    if (!message.ok() || message.length() == 0) {
+        return;
+    }
+
+    httpd_ws_frame_t frame = {};
+    frame.final = true;
+    frame.fragmented = false;
+    frame.type = HTTPD_WS_TYPE_TEXT;
+    frame.payload = reinterpret_cast<uint8_t *>(const_cast<char *>(message.c_str()));
+    frame.len = message.length();
+
+    int kept = 0;
+    for (int i = 0; i < s_deviceWsCount; i++) {
+        const int fd = s_deviceWsFds[i];
+        if (httpd_ws_get_fd_info(s_server, fd) != HTTPD_WS_CLIENT_WEBSOCKET) {
+            continue;
+        }
+        const esp_err_t err = httpd_ws_send_data(s_server, fd, &frame);
+        if (err != ESP_OK) {
+            ESP_LOGD(kLogTag, "device ws upsert fd=%d failed: %s", fd, esp_err_to_name(err));
+            continue;
+        }
+        s_deviceWsFds[kept++] = fd;
+    }
+    s_deviceWsCount = kept;
+#else
+    (void)ieee;
+#endif
+}
+
+
+void hostHttpBroadcastDevicesReload(void) {
+#if CONFIG_HTTPD_WS_SUPPORT
+    broadcastTextToWs(s_deviceWsFds, &s_deviceWsCount, "{\"op\":\"reload\"}");
+#endif
+}
+
+void hostHttpBroadcastConsolesReload(void) {
+#if CONFIG_HTTPD_WS_SUPPORT
+    broadcastTextToWs(s_consoleWsFds, &s_consoleWsCount, "{\"op\":\"reload\"}");
+#endif
+}
+
+void hostHttpBroadcastDeviceRemoved(const uint8_t ieee[8]) {
+#if CONFIG_HTTPD_WS_SUPPORT
+    if (ieee == nullptr) {
+        return;
+    }
+    SettingsManager *settings = hostProductSettingsManager();
+    if (settings == nullptr || settings->deviceMap() == nullptr) {
+        return;
+    }
+    String message = "{\"op\":\"remove\",\"ieee\":\"";
+    message += settings->deviceMap()->formatIeee(ieee);
+    message += "\"}";
+    broadcastTextToWs(s_deviceWsFds, &s_deviceWsCount, message.c_str());
+#else
+    (void)ieee;
+#endif
+}
+
+void hostHttpBroadcastInterconnectLive(void) {
+#if CONFIG_HTTPD_WS_SUPPORT
+    InterconnectStore *store = hostProductInterconnectStore();
+    if (store == nullptr) {
+        return;
+    }
+    PsramJsonBuffer status = store->statusJson(hostInterconnectPairingWaitRemainingMs());
+    if (!status.ok()) {
+        return;
+    }
+    PsramJsonBuffer message;
+    message += "{\"op\":\"update\",\"interconnect\":";
+    message += status.c_str();
+    message += "}";
+    if (message.ok()) {
+        broadcastTextToWs(s_interconnectWsFds, &s_interconnectWsCount, message.c_str());
+    }
+#endif
+}
+
+int hostHttpActiveWebSocketCount(void) {
+    return s_deviceWsCount + s_consoleWsCount + s_interconnectWsCount;
 }
 
 bool hostHttpRebind(void) {
