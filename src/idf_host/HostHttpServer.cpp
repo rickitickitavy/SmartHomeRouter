@@ -46,6 +46,62 @@ static void clearDeviceWsClients(void) {
     memset(s_interconnectWsFds, 0, sizeof(s_interconnectWsFds));
 }
 
+static int hexNibbleValue(char character) {
+    if (character >= '0' && character <= '9') {
+        return character - '0';
+    }
+    if (character >= 'a' && character <= 'f') {
+        return character - 'a' + 10;
+    }
+    if (character >= 'A' && character <= 'F') {
+        return character - 'A' + 10;
+    }
+    return -1;
+}
+
+static void urlDecodeInPlace(char *text) {
+    if (text == nullptr) {
+        return;
+    }
+    char *read = text;
+    char *write = text;
+    while (*read != '\0') {
+        if (*read == '+') {
+            *write++ = ' ';
+            read++;
+            continue;
+        }
+        if (*read == '%' && read[1] != '\0' && read[2] != '\0') {
+            const int high = hexNibbleValue(read[1]);
+            const int low = hexNibbleValue(read[2]);
+            if (high >= 0 && low >= 0) {
+                *write++ = (char)((high << 4) | low);
+                read += 3;
+                continue;
+            }
+        }
+        *write++ = *read++;
+    }
+    *write = '\0';
+}
+
+bool hostHttpQueryParam(httpd_req_t *request, const char *key, char *out, size_t outSize) {
+    if (request == nullptr || key == nullptr || out == nullptr || outSize == 0) {
+        return false;
+    }
+    out[0] = '\0';
+    char query[768];
+    if (httpd_req_get_url_query_str(request, query, sizeof(query)) != ESP_OK) {
+        return false;
+    }
+    if (httpd_query_key_value(query, key, out, outSize) != ESP_OK) {
+        out[0] = '\0';
+        return false;
+    }
+    urlDecodeInPlace(out);
+    return true;
+}
+
 static void rememberWsClient(int *fds, int *count, int fd) {
     if (fd < 0 || fds == nullptr || count == nullptr) {
         return;
@@ -487,8 +543,9 @@ static bool startServerOnce(void) {
     config.lru_purge_enable = true;
     // Master WebConsole surface is ~100+ method/path registrations (settings + CRUD + WS).
     config.max_uri_handlers = 160;
-    config.max_open_sockets = 12;
-    config.stack_size = 12288;
+    // Extra sockets so status/WS stay alive while a long /update or full-restore holds one.
+    config.max_open_sockets = 16;
+    config.stack_size = 16384;
     config.send_wait_timeout = 30;
     // Joined firmware ZIP upload can take minutes on slow SoftAP links.
     config.recv_wait_timeout = 300;

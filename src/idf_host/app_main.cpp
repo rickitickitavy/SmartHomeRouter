@@ -176,7 +176,16 @@ static void hostServiceTask(void * /*argument*/) {
 #endif
         hostServicesUpdate();
         hostProductTick();
-        vTaskDelay(pdMS_TO_TICKS(200));
+        // Arduino loop() pumps OTA every iteration. A fixed 200 ms tick made host
+        // apply ~1 KiB/200 ms (~5 KB/s) — unusable. Burst-pump while busy.
+        if (FIRMWARE_OTA.busy()) {
+            for (int i = 0; i < 64 && FIRMWARE_OTA.busy(); i++) {
+                FIRMWARE_OTA.pump();
+            }
+            vTaskDelay(pdMS_TO_TICKS(1));
+        } else {
+            vTaskDelay(pdMS_TO_TICKS(200));
+        }
     }
 }
 

@@ -33,6 +33,7 @@
 #include "UserStore.h"
 #include "ZigbeeDeviceType.h"
 
+#include "esp_heap_caps.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
 #include "esp_random.h"
@@ -169,31 +170,38 @@ static bool readBodyPsram(httpd_req_t *request, PsramJsonBuffer *out) {
         return false;
     }
     size_t received = 0;
+    uint8_t *chunk = (uint8_t *)heap_caps_malloc(16 * 1024, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (chunk == nullptr) {
+        chunk = (uint8_t *)malloc(16 * 1024);
+    }
+    if (chunk == nullptr) {
+        sendText(request, "507 Insufficient Storage", "text/plain", "Out of memory");
+        return false;
+    }
+    constexpr size_t kChunkCap = 16 * 1024;
     while (received < total) {
-        char chunk[512];
-        const size_t want = (total - received) < sizeof(chunk) ? (total - received) : sizeof(chunk);
-        const int got = httpd_req_recv(request, chunk, want);
+        const size_t want = (total - received) < kChunkCap ? (total - received) : kChunkCap;
+        const int got = httpd_req_recv(request, (char *)chunk, want);
         if (got <= 0) {
+            free(chunk);
             sendText(request, "400 Bad Request", "text/plain", "Bad body");
             return false;
         }
         if (!out->appendBytes(chunk, (size_t)got)) {
+            free(chunk);
             sendText(request, "507 Insufficient Storage", "text/plain", "Out of memory");
             return false;
         }
         received += (size_t)got;
     }
+    free(chunk);
     return true;
 }
 
 static bool queryParam(httpd_req_t *request, const char *key, String &out) {
     out = "";
-    char query[384];
-    if (httpd_req_get_url_query_str(request, query, sizeof(query)) != ESP_OK) {
-        return false;
-    }
     char value[256];
-    if (httpd_query_key_value(query, key, value, sizeof(value)) != ESP_OK) {
+    if (!hostHttpQueryParam(request, key, value, sizeof(value))) {
         return false;
     }
     out = value;

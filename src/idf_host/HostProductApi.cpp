@@ -441,20 +441,31 @@ static bool readBodyPsram(httpd_req_t *request, PsramJsonBuffer *out) {
         return false;
     }
     size_t received = 0;
+    uint8_t *chunk = (uint8_t *)heap_caps_malloc(16 * 1024, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (chunk == nullptr) {
+        chunk = (uint8_t *)malloc(16 * 1024);
+    }
+    if (chunk == nullptr) {
+        sendText(request, "507 Insufficient Storage", "text/plain", "Out of memory");
+        return false;
+    }
+    constexpr size_t kChunkCap = 16 * 1024;
     while (received < total) {
-        char chunk[512];
-        const size_t want = (total - received) < sizeof(chunk) ? (total - received) : sizeof(chunk);
-        const int got = httpd_req_recv(request, chunk, want);
+        const size_t want = (total - received) < kChunkCap ? (total - received) : kChunkCap;
+        const int got = httpd_req_recv(request, (char *)chunk, want);
         if (got <= 0) {
+            free(chunk);
             sendText(request, "400 Bad Request", "text/plain", "Bad body");
             return false;
         }
         if (!out->appendBytes(chunk, (size_t)got)) {
+            free(chunk);
             sendText(request, "507 Insufficient Storage", "text/plain", "Out of memory");
             return false;
         }
         received += (size_t)got;
     }
+    free(chunk);
     return true;
 }
 
@@ -876,12 +887,8 @@ static esp_err_t handleDevicesStoreGet(httpd_req_t *request) {
 
 static bool queryParam(httpd_req_t *request, const char *key, String &out) {
     out = "";
-    char query[384];
-    if (httpd_req_get_url_query_str(request, query, sizeof(query)) != ESP_OK) {
-        return false;
-    }
     char value[256];
-    if (httpd_query_key_value(query, key, value, sizeof(value)) != ESP_OK) {
+    if (!hostHttpQueryParam(request, key, value, sizeof(value))) {
         return false;
     }
     out = value;
@@ -2279,10 +2286,37 @@ bool hostProductBegin(void) {
             s_settings->historyPersistFlash(),
             s_settings->historyFlashBackupIntervalMin()
         );
-        s_history->syncSeriesFromDevices(s_settings->deviceMap());
         ZIGBEE_SPI_PROXY.setHistoryStore(s_history);
+        // Arduino: persistSnapshot in setPreRestartHandler before ESP.restart.
+        // Without this, full-restore imports RAM-only then reboot wipes history.
+        s_settings->setPreRestartHandler([]() {
+            if (s_history == nullptr || !s_history->available()) {
+                return;
+            }
+            if (!s_history->persistSnapshot()) {
+                LOGGER.warning("History snapshot flush skipped or failed");
+            } else {
+                LOGGER.info(
+                    s_history->persistOnSd()
+                        ? "History snapshot saved to SD before restart"
+                        : "History snapshot saved to LittleFS before restart"
+                );
+            }
+        });
+#if !defined(BOARD_HOST_P4)
+        // S3: LittleFS/flash persist — restore now. P4 waits for SD probe.
+        if (s_history->snapshotFilePresent()) {
+            if (s_history->restoreSnapshot()) {
+                LOGGER.info("History snapshot restored from LittleFS");
+            } else {
+                LOGGER.warning("History snapshot restore failed; discarding");
+                s_history->discardSnapshotFile();
+            }
+        }
+        s_history->syncSeriesFromDevices(s_settings->deviceMap());
         ZIGBEE_SPI_PROXY.retainRegisteredTelemetry(s_settings->deviceMap());
         ZIGBEE_SPI_PROXY.seedLiveCacheFromHistory(s_history);
+#endif
     }
 
     s_emailSender = new EmailSender(s_settings);
@@ -2350,6 +2384,35 @@ bool hostProductBegin(void) {
 void hostProductProbeSdAfterWifi(void) {
 #if defined(BOARD_HOST_P4)
     s_sdCard.beginBootProbe();
+    if (s_sdCard.usable() && s_settings != nullptr && s_settings->historyPersistFlash()) {
+        s_settings->setHistoryPersistFlash(false);
+        s_settings->saveMain(false);
+        LOGGER.info("History flash persist forced off because SD card is present");
+    }
+    if (s_history != nullptr && s_history->available() && s_settings != nullptr) {
+        s_history->setSdBackend(&s_sdCard);
+        s_history->setSdBackupIntervalMin(s_settings->historySdBackupIntervalMin());
+        s_history->setFlashPersist(
+            s_settings->historyPersistFlash(),
+            s_settings->historyFlashBackupIntervalMin()
+        );
+        // Arduino main.cpp: restoreSnapshot after SD boot probe, before seed.
+        if (s_history->snapshotFilePresent()) {
+            if (s_history->restoreSnapshot()) {
+                LOGGER.info(
+                    s_history->persistOnSd()
+                        ? "History snapshot restored from SD"
+                        : "History snapshot restored from LittleFS"
+                );
+            } else {
+                LOGGER.warning("History snapshot restore failed; discarding");
+                s_history->discardSnapshotFile();
+            }
+        }
+        s_history->syncSeriesFromDevices(s_settings->deviceMap());
+        ZIGBEE_SPI_PROXY.retainRegisteredTelemetry(s_settings->deviceMap());
+        ZIGBEE_SPI_PROXY.seedLiveCacheFromHistory(s_history);
+    }
 #endif
 }
 

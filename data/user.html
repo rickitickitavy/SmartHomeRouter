@@ -828,7 +828,9 @@
         }
 
         function refreshConnectionOverlay() {
-            if (!signedInUser || firmwareRebootWaitActive) {
+            if (!signedInUser
+                || firmwareRebootWaitActive
+                || document.visibilityState === "hidden") {
                 hideConnectionOverlay();
                 return;
             }
@@ -870,7 +872,9 @@
             }
             connectionOverlayGraceTimer = window.setTimeout(function () {
                 connectionOverlayGraceTimer = null;
-                if (!signedInUser || firmwareRebootWaitActive) {
+                if (!signedInUser
+                    || firmwareRebootWaitActive
+                    || document.visibilityState === "hidden") {
                     hideConnectionOverlay();
                     return;
                 }
@@ -878,7 +882,18 @@
             }, CONNECTION_OVERLAY_GRACE_MS);
         }
 
+        document.addEventListener("visibilitychange", function () {
+            if (document.visibilityState === "visible") {
+                refreshConnectionOverlay();
+            } else {
+                hideConnectionOverlay();
+            }
+        });
+
         function noteConnectionHttpOk(ok) {
+            if (document.visibilityState === "hidden" && !ok) {
+                return;
+            }
             connectionHttpOk = !!ok;
             refreshConnectionOverlay();
         }

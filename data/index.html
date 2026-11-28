@@ -684,6 +684,63 @@
         var sessionWatchTimer = null;
         var sessionIdleTouchMs = 0;
         var firmwareRebootWaitActive = false;
+        // Long uploads (/update, full-restore) or a background browser tab must not
+        // trip the disconnect overlay when status/WS polls stall.
+        var heavyUploadUiActive = false;
+        function liveSocketsPaused() {
+            return !!(firmwareRebootWaitActive || heavyUploadUiActive);
+        }
+        function pauseLiveSocketsForHeavyUpload() {
+            // Keep *Wanted flags; only drop open sockets/timers so httpd upload
+            // is not competing with WS reconnect storms.
+            if (typeof devicesLiveLiveness !== "undefined" && devicesLiveLiveness) {
+                devicesLiveLiveness.stop();
+            }
+            if (typeof devicesLiveReconnectTimer !== "undefined" && devicesLiveReconnectTimer != null) {
+                window.clearTimeout(devicesLiveReconnectTimer);
+                devicesLiveReconnectTimer = null;
+            }
+            if (typeof devicesLiveSocket !== "undefined" && devicesLiveSocket != null) {
+                devicesLiveSocket.onclose = null;
+                try {
+                    devicesLiveSocket.close();
+                } catch (e) {
+                }
+                devicesLiveSocket = null;
+            }
+            if (typeof consolesLiveLiveness !== "undefined" && consolesLiveLiveness) {
+                consolesLiveLiveness.stop();
+            }
+            if (typeof consolesLiveReconnectTimer !== "undefined" && consolesLiveReconnectTimer != null) {
+                window.clearTimeout(consolesLiveReconnectTimer);
+                consolesLiveReconnectTimer = null;
+            }
+            if (typeof consolesLiveSocket !== "undefined" && consolesLiveSocket != null) {
+                consolesLiveSocket.onclose = null;
+                try {
+                    consolesLiveSocket.close();
+                } catch (e) {
+                }
+                consolesLiveSocket = null;
+            }
+            if (typeof interconnectLiveLiveness !== "undefined" && interconnectLiveLiveness) {
+                interconnectLiveLiveness.stop();
+            }
+            if (typeof interconnectLiveReconnectTimer !== "undefined"
+                && interconnectLiveReconnectTimer != null) {
+                window.clearTimeout(interconnectLiveReconnectTimer);
+                interconnectLiveReconnectTimer = null;
+            }
+            if (typeof interconnectLiveSocket !== "undefined" && interconnectLiveSocket != null) {
+                interconnectLiveSocket.onclose = null;
+                try {
+                    interconnectLiveSocket.close();
+                } catch (e) {
+                }
+                interconnectLiveSocket = null;
+            }
+            hideConnectionOverlay();
+        }
         var connectionHttpOk = true;
         var connectionOverlayGraceTimer = null;
         var connectionOverlayMode = "";
@@ -764,7 +821,9 @@
         }
 
         function refreshConnectionOverlay() {
-            if (!signedInUser || firmwareRebootWaitActive) {
+            if (!signedInUser
+                || liveSocketsPaused()
+                || document.visibilityState === "hidden") {
                 hideConnectionOverlay();
                 return;
             }
@@ -816,7 +875,9 @@
             }
             connectionOverlayGraceTimer = window.setTimeout(function () {
                 connectionOverlayGraceTimer = null;
-                if (!signedInUser || firmwareRebootWaitActive) {
+                if (!signedInUser
+                    || liveSocketsPaused()
+                    || document.visibilityState === "hidden") {
                     hideConnectionOverlay();
                     return;
                 }
@@ -825,6 +886,12 @@
         }
 
         function noteConnectionHttpOk(ok) {
+            if (document.visibilityState === "hidden" && !ok) {
+                return;
+            }
+            if (liveSocketsPaused() && !ok) {
+                return;
+            }
             connectionHttpOk = !!ok;
             refreshConnectionOverlay();
         }
@@ -3478,6 +3545,8 @@
             if (passphrase) {
                 headers["X-Full-Backup-Passphrase"] = passphrase;
             }
+            heavyUploadUiActive = true;
+            hideConnectionOverlay();
             fetch("/api/full-restore?" + query, {
                 method: "POST",
                 headers: headers,
@@ -3485,6 +3554,7 @@
             }).then(function (response) {
                 return response.text().then(function (text) {
                     if (response.status === 409 && String(text || "").indexOf("bad_passphrase") >= 0) {
+                        heavyUploadUiActive = false;
                         document.getElementById("fullRestoreBadPassphraseDialog").hidden = false;
                         return;
                     }
@@ -3495,6 +3565,7 @@
                     setFullBackupSuccess("Restore applied. Host is rebooting…");
                 });
             }).catch(function (error) {
+                heavyUploadUiActive = false;
                 if (dialogError && !continueWithoutSecrets) {
                     document.getElementById("fullRestoreDialog").hidden = false;
                     dialogError.hidden = false;
@@ -4151,6 +4222,8 @@
             xhr.open("POST", "/update", true);
             firmwareUpdateReachedHost = false;
             firmwareUpdateCanClose = false;
+            heavyUploadUiActive = true;
+            pauseLiveSocketsForHeavyUpload();
             openFirmwareUpdateProgress();
             setFirmwarePhasePercent("firmwareUploadProgress", "firmwareUploadPercent", 0);
             setFirmwarePhasePercent("firmwareSlaveProgress", "firmwareSlavePercent", 0);
@@ -4506,13 +4579,31 @@
             stopFirmwareRebootWait();
             stopFirmwareStatusPoll();
             firmwareRebootWaitActive = false;
+            heavyUploadUiActive = false;
             var progressBlock = document.getElementById("firmwareUpdateProgress");
             if (progressBlock) {
                 progressBlock.hidden = true;
             }
             setFirmwareStartControlsEnabled(true);
+            if (devicesLiveWanted) {
+                openDevicesLiveSocket();
+            }
+            if (consolesLiveWanted) {
+                openConsolesLiveSocket();
+            }
+            if (interconnectLiveWanted) {
+                openInterconnectLiveSocket();
+            }
             checkSession();
         }
+
+        document.addEventListener("visibilitychange", function () {
+            if (document.visibilityState === "visible") {
+                refreshConnectionOverlay();
+            } else {
+                hideConnectionOverlay();
+            }
+        });
 
         function startFirmwareStatusPoll() {
             stopFirmwareStatusPoll();
@@ -4637,7 +4728,7 @@
         var devicesLiveWanted = false;
         var devicesLiveReconnectTimer = null;
         var devicesLiveLiveness = createLiveSocketLiveness(function () {
-            return devicesLiveWanted && !firmwareRebootWaitActive;
+            return devicesLiveWanted && !liveSocketsPaused();
         });
         var selectedFoundIeee = "";
         var selectedRegisteredIeee = "";
@@ -6482,7 +6573,7 @@
         }
 
         function openDevicesLiveSocket() {
-            if (!devicesLiveWanted || firmwareRebootWaitActive) {
+            if (!devicesLiveWanted || liveSocketsPaused()) {
                 return;
             }
             if (devicesLiveSocket != null
@@ -6506,7 +6597,7 @@
             socket.onclose = function () {
                 devicesLiveLiveness.stop();
                 devicesLiveSocket = null;
-                if (!devicesLiveWanted || firmwareRebootWaitActive) {
+                if (!devicesLiveWanted || liveSocketsPaused()) {
                     refreshConnectionOverlay();
                     return;
                 }
@@ -6529,7 +6620,7 @@
         var consolesLiveSocket = null;
         var consolesLiveReconnectTimer = null;
         var consolesLiveLiveness = createLiveSocketLiveness(function () {
-            return consolesLiveWanted && !firmwareRebootWaitActive;
+            return consolesLiveWanted && !liveSocketsPaused();
         });
 
         function applyConsolesLiveMessage(text) {
@@ -6578,7 +6669,7 @@
         }
 
         function openConsolesLiveSocket() {
-            if (!consolesLiveWanted || firmwareRebootWaitActive) {
+            if (!consolesLiveWanted || liveSocketsPaused()) {
                 return;
             }
             if (consolesLiveSocket != null
@@ -6602,7 +6693,7 @@
             socket.onclose = function () {
                 consolesLiveLiveness.stop();
                 consolesLiveSocket = null;
-                if (!consolesLiveWanted || firmwareRebootWaitActive) {
+                if (!consolesLiveWanted || liveSocketsPaused()) {
                     refreshConnectionOverlay();
                     return;
                 }
@@ -8347,7 +8438,7 @@
         var interconnectLiveSocket = null;
         var interconnectLiveReconnectTimer = null;
         var interconnectLiveLiveness = createLiveSocketLiveness(function () {
-            return interconnectLiveWanted && !firmwareRebootWaitActive;
+            return interconnectLiveWanted && !liveSocketsPaused();
         });
 
         function applyInterconnectLiveMessage(text) {
@@ -8408,7 +8499,7 @@
         }
 
         function openInterconnectLiveSocket() {
-            if (!interconnectLiveWanted || firmwareRebootWaitActive) {
+            if (!interconnectLiveWanted || liveSocketsPaused()) {
                 return;
             }
             if (interconnectLiveSocket != null
@@ -8432,7 +8523,7 @@
             socket.onclose = function () {
                 interconnectLiveLiveness.stop();
                 interconnectLiveSocket = null;
-                if (!interconnectLiveWanted || firmwareRebootWaitActive) {
+                if (!interconnectLiveWanted || liveSocketsPaused()) {
                     refreshConnectionOverlay();
                     return;
                 }
