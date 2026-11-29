@@ -389,14 +389,44 @@ String DeviceTopicMap::commandPublishTopic(const DeviceTopicEntry *entry, uint8_
 }
 
 String DeviceTopicMap::statePublishPayload(const DeviceTopicEntry *entry, uint8_t endpoint, const char *message) {
-    const char *body = message != nullptr ? message : "";
+    if (message == nullptr || message[0] == '\0') {
+        return String();
+    }
+    String body = String(message);
+    body.trim();
+    if (body.length() == 0) {
+        return String();
+    }
+
+    // Never publish plain availability text on device state topics.
+    String lower = body;
+    lower.toLowerCase();
+    if (lower == "online" || lower == "offline") {
+        return String();
+    }
+
+    // ON/OFF on state must be Zigbee On/Off attribute reports (not plain text).
+    const uint8_t usable = isUsableEndpoint(endpoint) ? endpoint : 1;
+    if (lower == "on" || lower == "off") {
+        char encoded[96];
+        snprintf(
+            encoded,
+            sizeof(encoded),
+            "cl=0x%04X,attr=0x0000,val=0x%X,ep=%u",
+            (unsigned)kZigbeeClusterOnOff,
+            lower == "on" ? 1u : 0u,
+            (unsigned)usable
+        );
+        body = String(encoded);
+    }
+
     if (entry != nullptr
         && !deviceUsesExactMqttTopics(entry)
         && usesPayloadParse(entry->channelCount)
         && isUsableEndpoint(endpoint)) {
         return String("ch-") + String(endpoint) + "##" + body;
     }
-    return String(body);
+    return body;
 }
 
 bool DeviceTopicMap::parseChannelPayload(const char *payload, uint8_t *endpoint, String *action) {

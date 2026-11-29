@@ -359,7 +359,6 @@ void MqttClient::attachLocalBroker() {
     lastDevicesJson = "";
     localAttached = true;
     LOGGER.info("MQTT connected to local broker");
-    publishStatus("online");
 }
 
 void MqttClient::connectTaskEntry(void *arg) {
@@ -384,7 +383,6 @@ void MqttClient::finishRemoteSessionAttach() {
     LOGGER.info("MQTT connected");
     rebuildTopics();
     subscribeBridgeTopics();
-    publishStatus("online");
     beginSubscriptionReconcile();
 }
 
@@ -570,6 +568,9 @@ void MqttClient::publishDeviceState(const DeviceTopicEntry *entry, const char *m
     }
     const String topic = DeviceTopicMap::statePublishTopic(entry, endpoint);
     const String payload = DeviceTopicMap::statePublishPayload(entry, endpoint, message);
+    if (payload.length() == 0) {
+        return;
+    }
     if (publishMessage(topic.c_str(), payload.c_str(), true, entry->debug != 0)) {
         STATUS_RGB.pulseMqttPublished();
     }
@@ -594,6 +595,9 @@ bool MqttClient::publishDeviceCommand(const DeviceTopicEntry *entry, const char 
         }
         publishBody = DeviceTopicMap::statePublishPayload(entry, publishEndpoint, message);
         publishEndpoint = 0;
+        if (publishBody.length() == 0) {
+            return false;
+        }
     } else if (DeviceTopicMap::usesTopicSuffix(entry->channelCount)
         && !DeviceTopicMap::isUsableEndpoint(publishEndpoint)) {
         publishEndpoint = 1;
