@@ -2946,6 +2946,14 @@
                             : 16
                     );
                 }
+                var wsRateLimitInput = document.getElementById("wsBroadcastRateLimitMs");
+                if (wsRateLimitInput) {
+                    wsRateLimitInput.value = String(
+                        hardwareSettings.wsBroadcastRateLimitMs != null
+                            ? hardwareSettings.wsBroadcastRateLimitMs
+                            : 500
+                    );
+                }
                 var timeZoneSelect = document.getElementById("timeZoneUtcOffsetMin");
                 if (timeZoneSelect) {
                     var offsetMin = hardwareSettings.timeZoneUtcOffsetMin != null
@@ -3069,6 +3077,10 @@
             var lowMemoryInput = document.getElementById("lowMemoryThresholdKb");
             if (lowMemoryInput) {
                 body.lowMemoryThresholdKb = parseInt(lowMemoryInput.value, 10);
+            }
+            var wsRateLimitInput = document.getElementById("wsBroadcastRateLimitMs");
+            if (wsRateLimitInput) {
+                body.wsBroadcastRateLimitMs = parseInt(wsRateLimitInput.value, 10);
             }
             var timeZoneSelect = document.getElementById("timeZoneUtcOffsetMin");
             if (timeZoneSelect && interconnectNetworkRole !== "Repeater") {
@@ -25042,6 +25054,11 @@
                             <label for="lowMemoryThresholdKb">Low memory threshold</label>
                             <input id="lowMemoryThresholdKb" type="number" min="10" max="32" step="1" value="16">
                             <p class="field-hint">Free internal heap at or below this many kB trips the low-memory fail-safe (stop web, save history, reboot). Range 10–32. Default 16.</p>
+                        </div>
+                        <div class="field">
+                            <label for="wsBroadcastRateLimitMs">WS live broadcast rate limit (ms)</label>
+                            <input id="wsBroadcastRateLimitMs" type="number" min="11" max="3000" step="1" value="500">
+                            <p class="field-hint">Minimum interval between live WebSocket broadcasts with coalesced pending changes. Range 11–3000. Default 500.</p>
                         </div>
                         <div class="field" id="timeZoneUtcOffsetField">
                             <label for="timeZoneUtcOffsetMin">Time zone</label>

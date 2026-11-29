@@ -703,6 +703,20 @@ static bool applyHardwareJson(const char *json, String *errorText) {
         s_settings->setLowMemoryThresholdKb((uint16_t)clampedLowMemory);
         hostFailsafeSetThresholdKb((uint16_t)clampedLowMemory);
     }
+    int wsBroadcastRateLimitMs = s_settings->wsBroadcastRateLimitMs();
+    if (extractJsonInt(json, "wsBroadcastRateLimitMs", wsBroadcastRateLimitMs)) {
+        const int clampedWsBroadcastRateLimitMs = clampSignedToRange(
+            wsBroadcastRateLimitMs,
+            WS_BROADCAST_RATE_LIMIT_MS_MIN,
+            WS_BROADCAST_RATE_LIMIT_MS_MAX
+        );
+        logHardwareFieldClamp(
+            "wsBroadcastRateLimitMs",
+            wsBroadcastRateLimitMs,
+            clampedWsBroadcastRateLimitMs
+        );
+        s_settings->setWsBroadcastRateLimitMs((uint16_t)clampedWsBroadcastRateLimitMs);
+    }
     int timeZoneUtcOffsetMin = s_settings->timeZoneUtcOffsetMin();
     if (extractJsonInt(json, "timeZoneUtcOffsetMin", timeZoneUtcOffsetMin)) {
         const int16_t clampedTimeZone =
@@ -1169,6 +1183,9 @@ static esp_err_t handleSettingsExportGet(httpd_req_t *request) {
     json += number;
     json += ",\"lowMemoryThresholdKb\":";
     snprintf(number, sizeof(number), "%u", (unsigned)s_settings->lowMemoryThresholdKb());
+    json += number;
+    json += ",\"wsBroadcastRateLimitMs\":";
+    snprintf(number, sizeof(number), "%u", (unsigned)s_settings->wsBroadcastRateLimitMs());
     json += number;
     json += ",\"timeZoneUtcOffsetMin\":";
     snprintf(number, sizeof(number), "%d", (int)s_settings->timeZoneUtcOffsetMin());
@@ -1928,6 +1945,9 @@ static esp_err_t handleHardwareGet(httpd_req_t *request) {
     json += ",\"lowMemoryThresholdKb\":";
     snprintf(digits, sizeof(digits), "%u", (unsigned)s_settings->lowMemoryThresholdKb());
     json += digits;
+    json += ",\"wsBroadcastRateLimitMs\":";
+    snprintf(digits, sizeof(digits), "%u", (unsigned)s_settings->wsBroadcastRateLimitMs());
+    json += digits;
     json += ",\"timeZoneUtcOffsetMin\":";
     snprintf(digits, sizeof(digits), "%d", (int)s_settings->timeZoneUtcOffsetMin());
     json += digits;
@@ -1986,6 +2006,7 @@ static esp_err_t handleHardwarePost(httpd_req_t *request) {
     int historyEntrySize = s_settings->historyEntrySize();
     int historySdBackupIntervalMin = s_settings->historySdBackupIntervalMin();
     int lowMemoryThresholdKb = s_settings->lowMemoryThresholdKb();
+    int wsBroadcastRateLimitMs = s_settings->wsBroadcastRateLimitMs();
     const bool haveHistoryDays = extractJsonInt(body.c_str(), "historyMaxStoreDays", historyMaxStoreDays);
     const bool haveHistorySweep =
         extractJsonInt(body.c_str(), "historySweepIntervalMin", historySweepIntervalMin);
@@ -2001,6 +2022,8 @@ static esp_err_t handleHardwarePost(httpd_req_t *request) {
         extractJsonInt(body.c_str(), "historyFlashBackupIntervalMin", historyFlashBackupIntervalMin);
     const bool haveLowMemoryThreshold =
         extractJsonInt(body.c_str(), "lowMemoryThresholdKb", lowMemoryThresholdKb);
+    const bool haveWsBroadcastRateLimitMs =
+        extractJsonInt(body.c_str(), "wsBroadcastRateLimitMs", wsBroadcastRateLimitMs);
     int timeZoneUtcOffsetMin = s_settings->timeZoneUtcOffsetMin();
     const bool isRepeaterRole =
         s_interconnect != nullptr && s_interconnect->settings().role == InterconnectRoleRepeater;
@@ -2052,6 +2075,16 @@ static esp_err_t handleHardwarePost(httpd_req_t *request) {
             || lowMemoryThresholdKb > LOW_MEMORY_THRESHOLD_KB_MAX)) {
         return sendText(request, "400 Bad Request", "text/plain", "lowMemoryThresholdKb must be 10-32");
     }
+    if (haveWsBroadcastRateLimitMs
+        && (wsBroadcastRateLimitMs < WS_BROADCAST_RATE_LIMIT_MS_MIN
+            || wsBroadcastRateLimitMs > WS_BROADCAST_RATE_LIMIT_MS_MAX)) {
+        return sendText(
+            request,
+            "400 Bad Request",
+            "text/plain",
+            "wsBroadcastRateLimitMs must be 11-3000"
+        );
+    }
 
     s_settings->setSpiSpeedHz(clamped);
     s_settings->setRfUpdateSpiSpeedHz(rfUpdateClamped);
@@ -2085,6 +2118,9 @@ static esp_err_t handleHardwarePost(httpd_req_t *request) {
     if (haveLowMemoryThreshold) {
         s_settings->setLowMemoryThresholdKb((uint16_t)lowMemoryThresholdKb);
         hostFailsafeSetThresholdKb((uint16_t)lowMemoryThresholdKb);
+    }
+    if (haveWsBroadcastRateLimitMs) {
+        s_settings->setWsBroadcastRateLimitMs((uint16_t)wsBroadcastRateLimitMs);
     }
     if (haveTimeZoneUtcOffsetMin) {
         s_settings->setTimeZoneUtcOffsetMin(

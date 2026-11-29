@@ -51,6 +51,9 @@ public:
     int16_t timeZoneUtcOffsetMin() const;
     void setTimeZoneUtcOffsetMin(int16_t offsetMin);
     static int16_t clampTimeZoneUtcOffsetMin(int offsetMin);
+    uint16_t wsBroadcastRateLimitMs() const;
+    void setWsBroadcastRateLimitMs(uint16_t intervalMs);
+    static uint16_t clampWsBroadcastRateLimitMs(uint16_t intervalMs);
     static bool isValidHistoryEntrySize(uint16_t entrySize);
     static uint8_t clampHistoryMaxStoreDays(uint8_t days);
     static uint8_t clampHistorySweepIntervalMin(uint8_t minutes);

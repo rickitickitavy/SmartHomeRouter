@@ -125,6 +125,7 @@ void SettingsManager::applyDefaults() {
     setHistoryEntrySize(DEFAULT_HISTORY_ENTRY_SIZE);
     setHistorySdBackupIntervalMin(DEFAULT_HISTORY_SD_BACKUP_INTERVAL_MIN);
     setLowMemoryThresholdKb(DEFAULT_LOW_MEMORY_THRESHOLD_KB);
+    setWsBroadcastRateLimitMs(DEFAULT_WS_BROADCAST_RATE_LIMIT_MS);
 }
 
 void SettingsManager::applyEmailDefaults() {
@@ -707,6 +708,35 @@ void SettingsManager::setTimeZoneUtcOffsetMin(int16_t offsetMin) {
         settings.reserved + TIME_ZONE_UTC_OFFSET_MIN_RESERVED_OFFSET,
         &offsetMin,
         sizeof(offsetMin)
+    );
+}
+
+uint16_t SettingsManager::clampWsBroadcastRateLimitMs(uint16_t intervalMs) {
+    if (intervalMs < WS_BROADCAST_RATE_LIMIT_MS_MIN || intervalMs > WS_BROADCAST_RATE_LIMIT_MS_MAX) {
+        return DEFAULT_WS_BROADCAST_RATE_LIMIT_MS;
+    }
+    return intervalMs;
+}
+
+uint16_t SettingsManager::wsBroadcastRateLimitMs() const {
+    uint16_t intervalMs = 0;
+    memcpy(
+        &intervalMs,
+        settings.reserved + WS_BROADCAST_RATE_LIMIT_MS_RESERVED_OFFSET,
+        sizeof(intervalMs)
+    );
+    if (intervalMs == 0 || intervalMs == 0xFFFFu) {
+        return DEFAULT_WS_BROADCAST_RATE_LIMIT_MS;
+    }
+    return clampWsBroadcastRateLimitMs(intervalMs);
+}
+
+void SettingsManager::setWsBroadcastRateLimitMs(uint16_t intervalMs) {
+    intervalMs = clampWsBroadcastRateLimitMs(intervalMs);
+    memcpy(
+        settings.reserved + WS_BROADCAST_RATE_LIMIT_MS_RESERVED_OFFSET,
+        &intervalMs,
+        sizeof(intervalMs)
     );
 }
 
