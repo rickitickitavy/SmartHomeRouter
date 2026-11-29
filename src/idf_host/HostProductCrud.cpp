@@ -916,11 +916,19 @@ static esp_err_t handleDevicesPost(httpd_req_t *request) {
     String availability;
     const bool haveIeee = extractJsonString(body.c_str(), "ieee", ieeeText);
     const bool haveTransport = extractJsonString(body.c_str(), "transport", transportText);
-    extractJsonString(body.c_str(), "stateTopic", stateTopic);
-    extractJsonString(body.c_str(), "commandTopic", commandTopic);
+    extractJsonString(body.c_str(), "name", friendlyName);
+    extractJsonString(body.c_str(), "friendlyName", friendlyName);
+    // UI sends state/command; accept stateTopic/commandTopic as aliases.
+    if (!extractJsonString(body.c_str(), "state", stateTopic)) {
+        extractJsonString(body.c_str(), "stateTopic", stateTopic);
+    }
+    if (!extractJsonString(body.c_str(), "command", commandTopic)) {
+        extractJsonString(body.c_str(), "commandTopic", commandTopic);
+    }
     extractJsonString(body.c_str(), "availability", availability);
-    if (!extractJsonString(body.c_str(), "friendlyName", friendlyName)) {
-        extractJsonString(body.c_str(), "name", friendlyName);
+    int parsedChannels = DEVICE_CHANNEL_COUNT_DEFAULT;
+    if (!extractJsonInt(body.c_str(), "channels", parsedChannels)) {
+        parsedChannels = DEVICE_CHANNEL_COUNT_DEFAULT;
     }
     if (friendlyName.length() == 0) {
         return sendText(request, "400 Bad Request", "text/plain", "Need friendly name");
@@ -961,18 +969,29 @@ static esp_err_t handleDevicesPost(httpd_req_t *request) {
     } else if (!haveIeee || ieeeText.length() == 0) {
         return sendText(request, "400 Bad Request", "text/plain", "Need ieee");
     }
+    const uint8_t storedType = isEdit ? existing->zigbeeType : ZigbeeDeviceTypeUnknown;
     DeviceTopicEntry *entry = deviceMap->upsert(
         ieee,
         friendlyName.c_str(),
         stateTopic.c_str(),
         commandTopic.c_str(),
         availability.c_str(),
-        DEVICE_CHANNEL_COUNT_DEFAULT
+        DeviceTopicMap::normalizeChannelCount(parsedChannels)
     );
     if (entry == nullptr) {
         return sendText(request, "400 Bad Request", "text/plain", "Device map full");
     }
     entry->transport = transport;
+    bool parsedFullControl = false;
+    if (extractJsonBool(body.c_str(), "fullControl", parsedFullControl)) {
+        entry->fullControl = parsedFullControl ? 1 : 0;
+    }
+    bool parsedDebug = false;
+    if (extractJsonBool(body.c_str(), "debug", parsedDebug)) {
+        entry->debug = parsedDebug ? 1 : 0;
+    } else if (!isEdit) {
+        entry->debug = 0;
+    }
     if (transport == DeviceTransportMqtt) {
         bool parsedZigbeeProtocol = false;
         if (extractJsonBool(body.c_str(), "zigbeeProtocol", parsedZigbeeProtocol)) {
@@ -980,15 +999,133 @@ static esp_err_t handleDevicesPost(httpd_req_t *request) {
         } else if (!isEdit) {
             entry->zigbeeProtocol = 0;
         }
+    } else {
+        entry->zigbeeProtocol = 0;
+        bool parsedPublishToMqtt = false;
+        if (extractJsonBool(body.c_str(), "publishToMqtt", parsedPublishToMqtt)) {
+            entry->publishToMqtt = parsedPublishToMqtt ? 1 : 0;
+        } else if (!isEdit) {
+            entry->publishToMqtt = 0;
+        }
     }
     String typeText;
-    if (extractJsonString(body.c_str(), "type", typeText)) {
+    const bool haveType = extractJsonString(body.c_str(), "type", typeText);
+    if (transport == DeviceTransportMqtt) {
+        if (haveType) {
+            entry->zigbeeType = zigbeeDeviceTypeFromJsonId(typeText.c_str());
+        } else if (isEdit) {
+            entry->zigbeeType = storedType;
+        } else {
+            entry->zigbeeType = ZigbeeDeviceTypeUnknown;
+        }
+    } else if (haveType) {
         entry->zigbeeType = zigbeeDeviceTypeFromJsonId(typeText.c_str());
+        if (entry->zigbeeType == ZigbeeDeviceTypeUnknown && storedType != ZigbeeDeviceTypeUnknown) {
+            entry->zigbeeType = storedType;
+        }
+    } else if (storedType != ZigbeeDeviceTypeUnknown) {
+        entry->zigbeeType = storedType;
+    }
+    const uint8_t storedManufacturer =
+        isEdit ? existing->manufacturer : DeviceManufacturerUnknown;
+    if (isEdit && storedManufacturer != DeviceManufacturerUnknown) {
+        entry->manufacturer = storedManufacturer;
+    } else {
+        String manufacturerText;
+        if (extractJsonString(body.c_str(), "manufacturer", manufacturerText)
+            && manufacturerText.length() > 0) {
+            entry->manufacturer = deviceManufacturerFromJsonId(manufacturerText.c_str());
+        } else {
+            entry->manufacturer = DeviceManufacturerUnknown;
+        }
+    }
+    userDataClearFieldDefs(&entry->userDataFields, &entry->userDataFieldCount);
+    if (zigbeeDeviceTypeIsUserData(entry->zigbeeType)) {
+        String fieldsSlice;
+        if (extractJsonKeyedSlice(body.c_str(), "userDataFields", '[', fieldsSlice)
+            && fieldsSlice.length() > 0) {
+            userDataAssignFieldsFromJson(
+                &entry->userDataFields,
+                &entry->userDataFieldCount,
+                fieldsSlice.c_str()
+            );
+        }
+    }
+    deviceCustomCommandClear(&entry->customCommands, &entry->customCommandCount);
+    String customCommandsSlice;
+    if (extractJsonKeyedSlice(body.c_str(), "customCommands", '[', customCommandsSlice)) {
+        bool customValid = true;
+        if (customCommandsSlice.length() > 0) {
+            if (!deviceCustomCommandAssignFromJson(
+                    &entry->customCommands,
+                    &entry->customCommandCount,
+                    customCommandsSlice.c_str(),
+                    &customValid
+                )
+                || !customValid) {
+                return sendText(request, "400 Bad Request", "text/plain", "Invalid customCommands");
+            }
+        }
+    }
+    reportableDataClear(&entry->reportableData, &entry->reportableDataCount);
+    String reportableSlice;
+    const bool haveReportable =
+        extractJsonKeyedSlice(body.c_str(), "reportableData", '[', reportableSlice);
+    if (haveReportable) {
+        if (reportableSlice.length() > 0) {
+            reportableDataAssignFromJson(
+                &entry->reportableData,
+                &entry->reportableDataCount,
+                reportableSlice.c_str()
+            );
+        }
+    } else if (!isEdit) {
+        reportableDataAssignSeeded(
+            &entry->reportableData,
+            &entry->reportableDataCount,
+            entry->manufacturer,
+            entry->zigbeeType
+        );
+    } else if (existing != nullptr && existing->reportableDataCount > 0) {
+        reportableDataCopy(
+            &entry->reportableData,
+            &entry->reportableDataCount,
+            existing->reportableData,
+            existing->reportableDataCount
+        );
+    }
+    double historyEpsilonValue = -1.0;
+    if (extractJsonDouble(body.c_str(), "historyEpsilon", historyEpsilonValue)) {
+        entry->historyEpsilon = (float)historyEpsilonValue;
+    } else if (!isEdit) {
+        entry->historyEpsilon = -1.0f;
+    } else if (existing != nullptr) {
+        entry->historyEpsilon = existing->historyEpsilon;
+    }
+    int parsedRouterId = 0;
+    if (extractJsonInt(body.c_str(), "routerId", parsedRouterId) && parsedRouterId >= 0) {
+        entry->routerId = (uint32_t)parsedRouterId;
+    } else if (isEdit && existing != nullptr) {
+        entry->routerId = existing->routerId;
+    } else {
+        entry->routerId = 0;
+    }
+    if (transport != DeviceTransportMqtt) {
+        int parsedNwk = 0;
+        if (extractJsonInt(body.c_str(), "nwk", parsedNwk)
+            && parsedNwk > 0
+            && parsedNwk <= 0xFFFF) {
+            deviceMap->applyLastKnownShort(ieee, (uint16_t)parsedNwk);
+        }
     }
     settings->saveDevicesJson();
     hostMqttProductSubscribeDeviceCommands();
     if (transport != DeviceTransportMqtt) {
         hostDeviceRegistryUpsert(ieee);
+    }
+    HistoryStore *historyStore = hostProductHistoryStore();
+    if (historyStore != nullptr) {
+        historyStore->syncSeriesFromDevices(deviceMap);
     }
     hostHttpNotifyDeviceLiveChanged(ieee);
     return sendText(request, "200 OK", "text/plain", "Saved");
