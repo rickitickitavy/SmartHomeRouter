@@ -3066,6 +3066,23 @@
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(body)
+            }).then(function (response) {
+                // Keep simple-user PLACE/STATUS controls aligned with operator behavior:
+                // if direct command is forbidden for this user, run the same device action via
+                // console action runner so assigned console controls still work.
+                if (response && response.status === 403) {
+                    return fetch("/api/consoles/run-action", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            target: "device",
+                            ieee: ieee,
+                            channel: channel,
+                            payload: payload
+                        })
+                    });
+                }
+                return null;
             }).catch(function () {
             });
         }

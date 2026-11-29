@@ -562,8 +562,9 @@ static bool startServerOnce(void) {
     config.lru_purge_enable = true;
     // Master WebConsole surface is ~100+ method/path registrations (settings + CRUD + WS).
     config.max_uri_handlers = 160;
-    // Extra sockets so status/WS stay alive while a long /update or full-restore holds one.
-    config.max_open_sockets = 128;
+    // IDF httpd reserves 3 sockets internally; with CONFIG_LWIP_MAX_SOCKETS=58
+    // the hard max is 55 (log: "max allowed 55").
+    config.max_open_sockets = 55;
     config.stack_size = 16384;
     config.send_wait_timeout = 30;
     // Joined firmware ZIP upload can take minutes on slow SoftAP links.

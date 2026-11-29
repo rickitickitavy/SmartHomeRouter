@@ -13,6 +13,7 @@
 #include "SettingsManager.h"
 #include "SpiProtocol.h"
 #include "StatusRgb.h"
+#include "RouterInterconnect.h"
 #include "ZigbeeSpiProxy.h"
 #include "pins.h"
 
@@ -33,6 +34,7 @@ static void onConsoleRebind(void) {
 
 static bool s_ledBrightnessPushed = false;
 static bool s_deviceRegistryPushed = false;
+static uint32_t s_hostSpiInjectRouterId = 0;
 
 static void pushLedBrightnessToSlave(void) {
     SettingsManager *settings = hostProductSettingsManager();
@@ -70,6 +72,10 @@ static void onHostSpiEvent(const SpiFrame &frame) {
             hostDeviceRegistryPushAll();
             s_deviceRegistryPushed = true;
         }
+    }
+    RouterInterconnect *router = hostInterconnectMainRouter();
+    if (s_hostSpiInjectRouterId == 0 && router != nullptr) {
+        router->maybeForwardLocalSpiEvent(frame);
     }
 }
 
@@ -222,6 +228,17 @@ extern "C" void app_main(void) {
     // Arduino main.cpp: routerInterconnect->begin() after webConsole->begin(),
     // once Wi-Fi/lwIP is up. Socket listen before esp_netif_init → Invalid mbox.
     hostInterconnectMainBegin();
+    if (RouterInterconnect *router = hostInterconnectMainRouter()) {
+        router->setZigbeeInjectHandler([](const SpiFrame &frame, uint32_t routerId) {
+            if (frame.cmd < 0x80) {
+                INTER_CHIP_HOST.tryEnqueue(frame.cmd, frame.payload, frame.length);
+                return;
+            }
+            s_hostSpiInjectRouterId = routerId;
+            onHostSpiEvent(frame);
+            s_hostSpiInjectRouterId = 0;
+        });
+    }
 
     STATUS_RGB.setBootHeld(false);
     STATUS_RGB.setReadyGreen(true);
