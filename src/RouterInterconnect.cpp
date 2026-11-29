@@ -52,7 +52,21 @@ bool RouterInterconnect::localWifiMac(uint8_t macOut[6]) {
             return true;
         }
     }
-    return esp_wifi_get_mac(WIFI_IF_STA, macOut) == ESP_OK;
+    if (esp_wifi_get_mac(WIFI_IF_STA, macOut) == ESP_OK) {
+        for (int i = 0; i < 6; i++) {
+            if (macOut[i] != 0) {
+                return true;
+            }
+        }
+    }
+    if (esp_wifi_get_mac(WIFI_IF_AP, macOut) == ESP_OK) {
+        for (int i = 0; i < 6; i++) {
+            if (macOut[i] != 0) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 void RouterInterconnect::ensureWorkerStarted() {
