@@ -18,8 +18,6 @@
 #include "esp_http_server.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
-#include "freertos/semphr.h"
-#include "freertos/task.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -135,41 +133,14 @@ static void forgetWsClient(int *fds, int *count, int fd) {
     }
 }
 
-struct WsBatchBroadcastJob {
-    httpd_handle_t server;
-    bool devicesReload;
-    bool consolesReload;
-    bool interconnectUpdate;
-};
-
-static SemaphoreHandle_t s_wsBroadcastMutex = nullptr;
-static bool s_pendingDevicesReload = false;
-static bool s_pendingConsolesReload = false;
-static bool s_pendingInterconnectUpdate = false;
-static bool s_flushTimerScheduled = false;
-static unsigned long s_lastWsFlushMs = 0;
-
-static void wsEnsureMutex(void) {
-    if (s_wsBroadcastMutex == nullptr) {
-        s_wsBroadcastMutex = xSemaphoreCreateMutex();
-    }
-}
-
-static uint16_t wsBroadcastRateLimitMs(void) {
-    SettingsManager *settings = hostProductSettingsManager();
-    if (settings == nullptr) {
-        return DEFAULT_WS_BROADCAST_RATE_LIMIT_MS;
-    }
-    return settings->wsBroadcastRateLimitMs();
-}
-
-static void broadcastTextNow(httpd_handle_t server, const char *message, size_t length) {
-    if (server == nullptr || message == nullptr || length == 0) {
-        return;
-    }
-    int clientFds[16];
-    size_t clientCount = sizeof(clientFds) / sizeof(clientFds[0]);
-    if (httpd_get_client_list(server, &clientCount, clientFds) != ESP_OK) {
+static void broadcastToTrackedWs(
+    httpd_handle_t server,
+    int *fds,
+    int *count,
+    const char *message,
+    size_t length
+) {
+    if (server == nullptr || fds == nullptr || count == nullptr || message == nullptr || length == 0) {
         return;
     }
     httpd_ws_frame_t frame = {};
@@ -178,156 +149,20 @@ static void broadcastTextNow(httpd_handle_t server, const char *message, size_t 
     frame.type = HTTPD_WS_TYPE_TEXT;
     frame.payload = reinterpret_cast<uint8_t *>(const_cast<char *>(message));
     frame.len = length;
-    for (size_t i = 0; i < clientCount; i++) {
-        const int fd = clientFds[i];
+    for (int i = 0; i < *count;) {
+        const int fd = fds[i];
         if (httpd_ws_get_fd_info(server, fd) != HTTPD_WS_CLIENT_WEBSOCKET) {
+            forgetWsClient(fds, count, fd);
             continue;
         }
         const esp_err_t err = httpd_ws_send_frame_async(server, fd, &frame);
         if (err != ESP_OK) {
             ESP_LOGD(kLogTag, "ws async send fd=%d failed: %s", fd, esp_err_to_name(err));
+            forgetWsClient(fds, count, fd);
+            continue;
         }
+        i++;
     }
-}
-
-static void wsBatchBroadcastWork(void *arg) {
-    WsBatchBroadcastJob *job = static_cast<WsBatchBroadcastJob *>(arg);
-    if (job == nullptr) {
-        return;
-    }
-    if (job->server != nullptr) {
-        if (job->devicesReload) {
-            static const char kReload[] = "{\"op\":\"reload\"}";
-            broadcastTextNow(job->server, kReload, sizeof(kReload) - 1);
-        }
-        if (job->consolesReload) {
-            static const char kReload[] = "{\"op\":\"reload\"}";
-            broadcastTextNow(job->server, kReload, sizeof(kReload) - 1);
-        }
-        if (job->interconnectUpdate) {
-            InterconnectStore *store = hostProductInterconnectStore();
-            if (store != nullptr) {
-                PsramJsonBuffer status = store->statusJson(hostInterconnectPairingWaitRemainingMs());
-                if (status.ok()) {
-                    PsramJsonBuffer message;
-                    message += "{\"op\":\"update\",\"interconnect\":";
-                    message += status.c_str();
-                    message += "}";
-                    if (message.ok()) {
-                        broadcastTextNow(job->server, message.c_str(), message.length());
-                    }
-                }
-            }
-        }
-    }
-    free(job);
-}
-
-static void scheduleWsBatchFlushLocked(void);
-
-static void wsBatchFlushDelayTask(void *param) {
-    uint32_t delayMs = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(param));
-    if (delayMs > 0) {
-        vTaskDelay(pdMS_TO_TICKS(delayMs));
-    }
-    wsEnsureMutex();
-    if (s_wsBroadcastMutex == nullptr) {
-        vTaskDelete(nullptr);
-        return;
-    }
-    bool devicesReload = false;
-    bool consolesReload = false;
-    bool interconnectUpdate = false;
-    if (xSemaphoreTake(s_wsBroadcastMutex, portMAX_DELAY) == pdTRUE) {
-        devicesReload = s_pendingDevicesReload;
-        consolesReload = s_pendingConsolesReload;
-        interconnectUpdate = s_pendingInterconnectUpdate;
-        s_pendingDevicesReload = false;
-        s_pendingConsolesReload = false;
-        s_pendingInterconnectUpdate = false;
-        s_flushTimerScheduled = false;
-        xSemaphoreGive(s_wsBroadcastMutex);
-    }
-    if (!(devicesReload || consolesReload || interconnectUpdate) || s_server == nullptr) {
-        vTaskDelete(nullptr);
-        return;
-    }
-    WsBatchBroadcastJob *job = static_cast<WsBatchBroadcastJob *>(calloc(1, sizeof(WsBatchBroadcastJob)));
-    if (job == nullptr) {
-        if (xSemaphoreTake(s_wsBroadcastMutex, portMAX_DELAY) == pdTRUE) {
-            s_pendingDevicesReload = s_pendingDevicesReload || devicesReload;
-            s_pendingConsolesReload = s_pendingConsolesReload || consolesReload;
-            s_pendingInterconnectUpdate = s_pendingInterconnectUpdate || interconnectUpdate;
-            scheduleWsBatchFlushLocked();
-            xSemaphoreGive(s_wsBroadcastMutex);
-        }
-        vTaskDelete(nullptr);
-        return;
-    }
-    job->server = s_server;
-    job->devicesReload = devicesReload;
-    job->consolesReload = consolesReload;
-    job->interconnectUpdate = interconnectUpdate;
-    if (httpd_queue_work(s_server, wsBatchBroadcastWork, job) != ESP_OK) {
-        free(job);
-        if (xSemaphoreTake(s_wsBroadcastMutex, portMAX_DELAY) == pdTRUE) {
-            s_pendingDevicesReload = s_pendingDevicesReload || devicesReload;
-            s_pendingConsolesReload = s_pendingConsolesReload || consolesReload;
-            s_pendingInterconnectUpdate = s_pendingInterconnectUpdate || interconnectUpdate;
-            scheduleWsBatchFlushLocked();
-            xSemaphoreGive(s_wsBroadcastMutex);
-        }
-        vTaskDelete(nullptr);
-        return;
-    }
-    s_lastWsFlushMs = millis();
-    vTaskDelete(nullptr);
-}
-
-static void scheduleWsBatchFlushLocked(void) {
-    if (s_flushTimerScheduled) {
-        return;
-    }
-    if (!(s_pendingDevicesReload || s_pendingConsolesReload || s_pendingInterconnectUpdate)) {
-        return;
-    }
-    const uint16_t limitMs = wsBroadcastRateLimitMs();
-    const unsigned long elapsedMs = millis() - s_lastWsFlushMs;
-    uint32_t delayMs = 0;
-    if (elapsedMs < limitMs) {
-        delayMs = (uint32_t)(limitMs - elapsedMs);
-    }
-    s_flushTimerScheduled = true;
-    BaseType_t created = xTaskCreatePinnedToCore(
-        wsBatchFlushDelayTask,
-        "ws_flush",
-        4096 / sizeof(StackType_t),
-        reinterpret_cast<void *>(static_cast<uintptr_t>(delayMs)),
-        1,
-        nullptr,
-        0
-    );
-    if (created != pdPASS) {
-        s_flushTimerScheduled = false;
-    }
-}
-
-static void markWsBatchPending(bool devicesReload, bool consolesReload, bool interconnectUpdate) {
-    if (s_server == nullptr) {
-        return;
-    }
-    wsEnsureMutex();
-    if (s_wsBroadcastMutex == nullptr) {
-        return;
-    }
-    if (xSemaphoreTake(s_wsBroadcastMutex, portMAX_DELAY) != pdTRUE) {
-        return;
-    }
-    s_pendingDevicesReload = s_pendingDevicesReload || devicesReload;
-    s_pendingConsolesReload = s_pendingConsolesReload || consolesReload;
-    s_pendingInterconnectUpdate = s_pendingInterconnectUpdate || interconnectUpdate;
-    scheduleWsBatchFlushLocked();
-    xSemaphoreGive(s_wsBroadcastMutex);
 }
 
 static esp_err_t sendGzipAsset(
@@ -777,13 +612,6 @@ void hostHttpEnd(void) {
         return;
     }
     clearDeviceWsClients();
-    if (s_wsBroadcastMutex != nullptr && xSemaphoreTake(s_wsBroadcastMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
-        s_pendingDevicesReload = false;
-        s_pendingConsolesReload = false;
-        s_pendingInterconnectUpdate = false;
-        s_flushTimerScheduled = false;
-        xSemaphoreGive(s_wsBroadcastMutex);
-    }
     httpd_stop(s_server);
     s_server = nullptr;
     ESP_LOGI(kLogTag, "HTTP console stopped");
@@ -791,10 +619,30 @@ void hostHttpEnd(void) {
 
 void hostHttpNotifyDeviceLiveChanged(const uint8_t ieee[8]) {
 #if CONFIG_HTTPD_WS_SUPPORT
-    if (ieee == nullptr) {
+    if (s_server == nullptr || ieee == nullptr) {
         return;
     }
-    markWsBatchPending(true, false, false);
+    SettingsManager *settings = hostProductSettingsManager();
+    if (settings == nullptr || settings->deviceMap() == nullptr) {
+        return;
+    }
+    PsramJsonBuffer deviceJson = settings->deviceMap()->entryJson(
+        ieee,
+        hostDeviceIsOnline,
+        hostDeviceLastRssiDbm,
+        hostDeviceAppendListTelemetry
+    );
+    if (!deviceJson.ok() || deviceJson.length() == 0) {
+        return;
+    }
+    PsramJsonBuffer message;
+    message += "{\"op\":\"upsert\",\"device\":";
+    message += deviceJson.c_str();
+    message += "}";
+    if (!message.ok() || message.length() == 0) {
+        return;
+    }
+    broadcastToTrackedWs(s_server, s_deviceWsFds, &s_deviceWsCount, message.c_str(), message.length());
 #else
     (void)ieee;
 #endif
@@ -803,20 +651,31 @@ void hostHttpNotifyDeviceLiveChanged(const uint8_t ieee[8]) {
 
 void hostHttpBroadcastDevicesReload(void) {
 #if CONFIG_HTTPD_WS_SUPPORT
-    markWsBatchPending(true, false, false);
+    static const char kReload[] = "{\"op\":\"reload\"}";
+    broadcastToTrackedWs(s_server, s_deviceWsFds, &s_deviceWsCount, kReload, sizeof(kReload) - 1);
 #endif
 }
 
 void hostHttpBroadcastConsolesReload(void) {
 #if CONFIG_HTTPD_WS_SUPPORT
-    markWsBatchPending(false, true, false);
+    static const char kReload[] = "{\"op\":\"reload\"}";
+    broadcastToTrackedWs(s_server, s_consoleWsFds, &s_consoleWsCount, kReload, sizeof(kReload) - 1);
 #endif
 }
 
 void hostHttpBroadcastDeviceRemoved(const uint8_t ieee[8]) {
 #if CONFIG_HTTPD_WS_SUPPORT
-    (void)ieee;
-    markWsBatchPending(true, false, false);
+    if (s_server == nullptr || ieee == nullptr) {
+        return;
+    }
+    SettingsManager *settings = hostProductSettingsManager();
+    if (settings == nullptr || settings->deviceMap() == nullptr) {
+        return;
+    }
+    String message = "{\"op\":\"remove\",\"ieee\":\"";
+    message += settings->deviceMap()->formatIeee(ieee);
+    message += "\"}";
+    broadcastToTrackedWs(s_server, s_deviceWsFds, &s_deviceWsCount, message.c_str(), message.length());
 #else
     (void)ieee;
 #endif
@@ -824,7 +683,31 @@ void hostHttpBroadcastDeviceRemoved(const uint8_t ieee[8]) {
 
 void hostHttpBroadcastInterconnectLive(void) {
 #if CONFIG_HTTPD_WS_SUPPORT
-    markWsBatchPending(false, false, true);
+    if (s_server == nullptr) {
+        return;
+    }
+    InterconnectStore *store = hostProductInterconnectStore();
+    if (store == nullptr) {
+        return;
+    }
+    PsramJsonBuffer status = store->statusJson(hostInterconnectPairingWaitRemainingMs());
+    if (!status.ok()) {
+        return;
+    }
+    PsramJsonBuffer message;
+    message += "{\"op\":\"update\",\"interconnect\":";
+    message += status.c_str();
+    message += "}";
+    if (!message.ok()) {
+        return;
+    }
+    broadcastToTrackedWs(
+        s_server,
+        s_interconnectWsFds,
+        &s_interconnectWsCount,
+        message.c_str(),
+        message.length()
+    );
 #endif
 }
 

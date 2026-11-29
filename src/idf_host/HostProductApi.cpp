@@ -1465,11 +1465,13 @@ static esp_err_t handleInterconnectPost(httpd_req_t *request) {
                 return sendText(request, "500 Internal Server Error", "text/plain", "Failed to start pair wait");
             }
             STATUS_RGB.setInterconnectPairingBlink(true);
+            hostHttpBroadcastInterconnectLive();
             return sendText(request, "200 OK", "application/json", "{\"ok\":true}");
         }
         if (action == "cancelPairWait") {
             hostInterconnectCancelPairingWait();
             STATUS_RGB.setInterconnectPairingBlink(false);
+            hostHttpBroadcastInterconnectLive();
             return sendText(request, "200 OK", "application/json", "{\"ok\":true}");
         }
         if (action == "pairTo") {
@@ -1493,6 +1495,7 @@ static esp_err_t handleInterconnectPost(httpd_req_t *request) {
                     )) {
                     return sendText(request, "503 Service Unavailable", "text/plain", "Replace pair busy or rejected");
                 }
+                hostHttpBroadcastInterconnectLive();
                 return sendText(
                     request,
                     "200 OK",
@@ -1504,25 +1507,30 @@ static esp_err_t handleInterconnectPost(httpd_req_t *request) {
                 if (!hostInterconnectStartSubnetScan((uint16_t)port)) {
                     return sendText(request, "503 Service Unavailable", "text/plain", "Scan could not start");
                 }
+                hostHttpBroadcastInterconnectLive();
                 return sendText(request, "200 OK", "application/json", "{\"ok\":true,\"scanning\":true}");
             }
             if (!hostInterconnectStartPairTo(ip.c_str(), (uint16_t)port)) {
                 return sendText(request, "503 Service Unavailable", "text/plain", "Pair queue full or rejected");
             }
+            hostHttpBroadcastInterconnectLive();
             return sendText(request, "200 OK", "application/json", "{\"ok\":true,\"queued\":true}");
         }
         if (action == "cancelScan") {
             hostInterconnectCancelSubnetScan();
+            hostHttpBroadcastInterconnectLive();
             return sendText(request, "200 OK", "application/json", "{\"ok\":true}");
         }
         if (action == "acceptScanCandidate") {
             if (!hostInterconnectAcceptScanCandidate()) {
                 return sendText(request, "400 Bad Request", "text/plain", "No scan candidate");
             }
+            hostHttpBroadcastInterconnectLive();
             return sendText(request, "200 OK", "application/json", "{\"ok\":true,\"queued\":true}");
         }
         if (action == "rejectScanCandidate") {
             hostInterconnectRejectScanCandidate();
+            hostHttpBroadcastInterconnectLive();
             return sendText(request, "200 OK", "application/json", "{\"ok\":true}");
         }
         if (action == "deletePeer") {
@@ -1561,6 +1569,7 @@ static esp_err_t handleInterconnectPost(httpd_req_t *request) {
             if (!hostInterconnectStartRePair(mac)) {
                 return sendText(request, "503 Service Unavailable", "text/plain", "Re-pair busy or rejected");
             }
+            hostHttpBroadcastInterconnectLive();
             return sendText(request, "200 OK", "application/json", "{\"ok\":true,\"queued\":true}");
         }
         if (action == "rePairWithNew") {
@@ -1594,6 +1603,7 @@ static esp_err_t handleInterconnectPost(httpd_req_t *request) {
                     "Re-pair with new busy or rejected"
                 );
             }
+            hostHttpBroadcastInterconnectLive();
             return sendText(
                 request,
                 "200 OK",
@@ -1630,6 +1640,7 @@ static esp_err_t handleInterconnectPost(httpd_req_t *request) {
         return sendText(request, "400 Bad Request", "text/plain", "checkAliveSec out of range");
     }
     const bool roleChanged = role != s_interconnect->settings().role;
+    const uint16_t previousPort = s_interconnect->settings().port;
     if (roleChanged) {
         s_interconnect->clearPeers();
         hostInterconnectCancelPairingWait();
@@ -1641,6 +1652,13 @@ static esp_err_t handleInterconnectPost(httpd_req_t *request) {
         return sendText(request, "400 Bad Request", "text/plain", "Invalid interconnect settings");
     }
     s_interconnect->requestPersist();
+    if ((uint16_t)port != previousPort && s_routerIc != nullptr) {
+        s_routerIc->begin();
+    }
+    if (role == InterconnectRoleMain && s_routerIc != nullptr) {
+        s_routerIc->pushSharedVariablesToAllPeers();
+    }
+    hostHttpBroadcastInterconnectLive();
     if (roleChanged) {
         s_settings->requestRestart();
         return sendText(request, "200 OK", "text/plain", "Saved. Device will restart to apply router role.");
@@ -2282,6 +2300,9 @@ bool hostProductBegin(void) {
     s_interconnect->begin(true);
     s_routerIc = new RouterInterconnect(s_interconnect);
     hostInterconnectMainSetRouter(s_routerIc);
+    s_routerIc->setLiveChangedHandler([]() {
+        hostHttpBroadcastInterconnectLive();
+    });
 
     hostFailsafeSetThresholdKb(s_settings->lowMemoryThresholdKb());
 

@@ -113,6 +113,10 @@ public:
                 i++;
                 continue;
             }
+            if (!slotMatchesTopic(slot, topic)) {
+                i++;
+                continue;
+            }
             if (!sendAll(slot.fd, packet, idx)) {
                 closeSlotLocked(i);
                 continue;
@@ -166,6 +170,7 @@ private:
         uint32_t keepAliveMs = 0;
         uint8_t *rx = nullptr;
         size_t rxLen = 0;
+        std::vector<char *> subscriptions;
     };
 
     // Parallel slot storage; `clients` (fd list) stays in sync for AuthServer::auth.
@@ -272,6 +277,10 @@ private:
         free(slot.rx);
         slot.rx = nullptr;
         slot.rxLen = 0;
+        for (char *subscription : slot.subscriptions) {
+            free(subscription);
+        }
+        slot.subscriptions.clear();
     }
 
     void closeSlotLocked(size_t index) {
@@ -374,6 +383,45 @@ private:
         return false;
     }
 
+    static bool topicMatchesFilter(const char *filter, const char *topic) {
+        if (filter == nullptr || topic == nullptr) {
+            return false;
+        }
+        size_t filterIndex = 0;
+        size_t topicIndex = 0;
+        while (true) {
+            const char filterChar = filter[filterIndex];
+            const char topicChar = topic[topicIndex];
+            if (filterChar == '\0') {
+                return topicChar == '\0';
+            }
+            if (filterChar == '#') {
+                return filter[filterIndex + 1] == '\0';
+            }
+            if (filterChar == '+') {
+                while (topic[topicIndex] != '\0' && topic[topicIndex] != '/') {
+                    topicIndex++;
+                }
+                filterIndex++;
+                continue;
+            }
+            if (topicChar == '\0' || filterChar != topicChar) {
+                return false;
+            }
+            filterIndex++;
+            topicIndex++;
+        }
+    }
+
+    static bool slotMatchesTopic(const ClientSlot &slot, const char *topic) {
+        for (char *subscription : slot.subscriptions) {
+            if (subscription != nullptr && topicMatchesFilter(subscription, topic)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // Returns: 1 = processed one packet, 0 = need more data, -1 = drop client.
     int processOnePacket(ClientSlot &slot) {
         if (slot.rxLen < 2) {
@@ -414,9 +462,8 @@ private:
             drop = true;
         } else if (type == 3) {
             deliverPublish(packet, packetLen, slot.fd);
-        } else if (type == 8 && packetLen >= 5) {
-            const uint8_t suback[5] = {0x90, 0x03, packet[1], packet[2], 0x00};
-            if (!sendAll(slot.fd, suback, sizeof(suback))) {
+        } else if (type == 8) {
+            if (!handleSubscribe(slot, packet, packetLen)) {
                 drop = true;
             }
         }
@@ -424,6 +471,66 @@ private:
         memmove(slot.rx, slot.rx + packetLen, slot.rxLen - packetLen);
         slot.rxLen -= packetLen;
         return drop ? -1 : 1;
+    }
+
+    bool handleSubscribe(ClientSlot &slot, const uint8_t *packet, size_t packetLen) {
+        if (packet == nullptr || packetLen < 7) {
+            return false;
+        }
+        size_t idx = 1;
+        while (idx < packetLen && (packet[idx] & 0x80) != 0) {
+            idx++;
+        }
+        if (idx >= packetLen) {
+            return false;
+        }
+        idx++;
+        if (idx + 2 > packetLen) {
+            return false;
+        }
+        const uint8_t packetIdMsb = packet[idx++];
+        const uint8_t packetIdLsb = packet[idx++];
+        size_t filterCount = 0;
+        while (idx + 3 <= packetLen) {
+            const uint16_t filterLen = (uint16_t)((packet[idx] << 8) | packet[idx + 1]);
+            idx += 2;
+            if (filterLen == 0 || idx + filterLen + 1 > packetLen) {
+                return false;
+            }
+            char *filter = (char *)malloc((size_t)filterLen + 1);
+            if (filter == nullptr) {
+                return false;
+            }
+            memcpy(filter, packet + idx, filterLen);
+            filter[filterLen] = '\0';
+            idx += filterLen;
+            idx++;  // requested qos
+            bool exists = false;
+            for (char *subscription : slot.subscriptions) {
+                if (subscription != nullptr && strcmp(subscription, filter) == 0) {
+                    exists = true;
+                    break;
+                }
+            }
+            if (!exists) {
+                slot.subscriptions.push_back(filter);
+            } else {
+                free(filter);
+            }
+            filterCount++;
+        }
+        if (filterCount == 0 || filterCount > MQTT_BROKER_CLIENT_MAX) {
+            return false;
+        }
+        uint8_t suback[4 + MQTT_BROKER_CLIENT_MAX];
+        suback[0] = 0x90;
+        suback[1] = (uint8_t)(2 + filterCount);
+        suback[2] = packetIdMsb;
+        suback[3] = packetIdLsb;
+        for (size_t i = 0; i < filterCount; i++) {
+            suback[4 + i] = 0x00;
+        }
+        return sendAll(slot.fd, suback, 4 + filterCount);
     }
 
     bool handleConnect(ClientSlot &slot, const uint8_t *packet, size_t packetLen) {
@@ -534,6 +641,10 @@ private:
         for (size_t i = 0; i < slots.size();) {
             ClientSlot &other = slots[i];
             if (!other.authed || other.fd == exceptFd || other.fd < 0) {
+                i++;
+                continue;
+            }
+            if (!slotMatchesTopic(other, topic)) {
                 i++;
                 continue;
             }
