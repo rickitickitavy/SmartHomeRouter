@@ -186,7 +186,7 @@ private:
     Callback callback = nullptr;
     char serverHost[96] = "127.0.0.1";
     uint16_t serverPort = 1883;
-    uint16_t bufferSize = 1024;
+    uint16_t bufferSize = 386;
     uint16_t socketTimeoutSec = 15;
     volatile bool isConnectedFlag = false;
     int lastState = -1;

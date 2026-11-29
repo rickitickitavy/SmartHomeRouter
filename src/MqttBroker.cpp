@@ -14,7 +14,7 @@ PicoMQTT::ConnectReturnCode MqttBroker::AuthServer::auth(
     const char *password
 ) {
     (void)clientId;
-    if (clients.size() > MQTT_BROKER_CLIENT_MAX) {
+    if (clients.size() >= MQTT_BROKER_CLIENT_MAX) {
         return PicoMQTT::CRC_SERVER_UNAVAILABLE;
     }
     GlobalSettings *settings = settingsManager->getSettings();
