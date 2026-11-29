@@ -57,7 +57,7 @@ void MqttClient::begin(void (*rawCallback)(char *topic, byte *payload, unsigned 
     rebuildTopics();
     applyRemoteBrokerTarget();
     client->setCallback(rawCallback);
-    client->setBufferSize(1024);
+    client->setBufferSize(MQTT_PACKET_MAX_BYTES);
     client->setSocketTimeout(settings->mqtt.clientTimeoutMs / 1000 > 0 ? settings->mqtt.clientTimeoutMs / 1000 : 1);
     bootMs = millis();
     lastBornAnnounceMs = 0;
@@ -89,7 +89,7 @@ void MqttClient::reloadFromSettings() {
 void MqttClient::onMessage(char *topic, byte *payload, unsigned int length) {
     // PubSubClient can underflow the payload length on a truncated PUBLISH after a
     // TCP reset; walking that length into ROM (e.g. 0x40000000) panics the host.
-    static constexpr unsigned int kMaxPayloadBytes = 1024;
+    static constexpr unsigned int kMaxPayloadBytes = MQTT_PACKET_MAX_BYTES;
     if (topic == nullptr || topic[0] == '\0') {
         return;
     }

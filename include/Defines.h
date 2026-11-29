@@ -23,6 +23,8 @@
 #define DEFAULT_MQTT_CLIENT_ID "z2m-mqtt"
 
 #define MQTT_BROKER_CLIENT_MAX 24
+// Product MQTT application message / packet ceiling (broker + host client buffers).
+#define MQTT_PACKET_MAX_BYTES 384
 
 #define MQTT_CLIENT_TIMEOUT_MS_MIN 50
 #define MQTT_CLIENT_TIMEOUT_MS_MAX 1500
@@ -52,10 +54,10 @@
 
 // One host version string per SoC: bump the shared MAJOR.MINOR.BUILD in both.
 // Prefix is only S3- or P4- (no separate CORE macro).
-#define FIRMWARE_VERSION_HOST "S3-4.6.51"
+#define FIRMWARE_VERSION_HOST "S3-4.6.53"
 #if defined(BOARD_HOST_P4)
 #undef FIRMWARE_VERSION_HOST
-#define FIRMWARE_VERSION_HOST "P4-4.6.51"
+#define FIRMWARE_VERSION_HOST "P4-4.6.53"
 #endif
 #define FIRMWARE_VERSION_SLAVE "4.2.19"
 

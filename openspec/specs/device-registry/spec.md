@@ -290,7 +290,7 @@ Each registered device SHALL persist a main-state history epsilon. Epsilon `< 0`
 - **THEN** that device still has epsilon `0` and main-state history is on
 
 ### Requirement: Devices store reportableData
-Each registered device record (Zigbee or MQTT) SHALL store an optional `reportableData` array of at most 16 rows. Each row SHALL have `cluster` (uint16), `attribute` (uint16), `type` (`int` | `float` | `bool` | `string`), and `epsilon` of the same numeric kind as the value type except for `string`. For `int`/`float`/`bool`, epsilon `< 0` means history off and epsilon `>= 0` means history on with that deadband (`bool` uses the sign only: any change is stored when on). For `string`, epsilon is a flag only: `0` means history on, epsilon `< 0` means history off (no deadband). Default epsilon for new or omitted rows SHALL be `-1` (history off). Storage SHALL allocate memory only for the used row count. The field SHALL round-trip through `devices.json`, list JSON, single-device save/read, and export/import. Omitted on load SHALL mean an empty list. The slave SHALL NOT be required to persist this array (host-only, like `userDataFields`).
+Each registered device record (Zigbee or MQTT) SHALL store an optional `reportableData` array of at most 16 rows. Each row SHALL have `cluster` (uint16), `attribute` (uint16), `type` (`int` | `float` | `bool` | `string`), and `epsilon` of the same numeric kind as the value type except for `string`. For `int`/`float`/`bool`, epsilon `< 0` means history off and epsilon `>= 0` means history on with that deadband (`bool` uses the sign only: any change is stored when on). For `string`, epsilon is a flag only: `0` means history on, epsilon `< 0` means history off (no deadband). Default epsilon for new or omitted rows SHALL be `-1` (history off). Storage SHALL allocate memory only for the used row count. The field SHALL round-trip through `devices.json`, list JSON, single-device save/read, and export/import. Omitted on load SHALL mean an empty list. The slave SHALL NOT be required to persist this array (host-only, like `userDataFields`). MQTT-transport devices with Zigbee protocol enabled SHALL persist and reload `reportableData` with the same round-trip rules as Zigbee-transport devices.
 
 #### Scenario: Empty by default
 - **WHEN** the operator creates a device without `reportableData`
@@ -311,6 +311,10 @@ Each registered device record (Zigbee or MQTT) SHALL store an optional `reportab
 #### Scenario: String history flag
 - **WHEN** a string reportable row is saved with epsilon `0`
 - **THEN** after reload that row still has epsilon `0` and string history is on
+
+#### Scenario: MQTT Zigbee-protocol reportable round-trip
+- **WHEN** the operator saves an MQTT device with Zigbee protocol enabled and two `reportableData` rows (for example clusters `0x0402` and `0x0405`)
+- **THEN** after reopen/reload those two rows are still present on the stored device and in device list/API JSON
 
 ### Requirement: Manufacturer includes Zbeacon
 The device manufacturer catalog SHALL include `zbeacon` (label Zbeacon). Join identity strings containing `zbeacon` (case-insensitive) SHALL map to that manufacturer.
