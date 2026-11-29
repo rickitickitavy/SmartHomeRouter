@@ -563,7 +563,7 @@ static bool startServerOnce(void) {
     // Master WebConsole surface is ~100+ method/path registrations (settings + CRUD + WS).
     config.max_uri_handlers = 160;
     // Extra sockets so status/WS stay alive while a long /update or full-restore holds one.
-    config.max_open_sockets = 16;
+    config.max_open_sockets = 128;
     config.stack_size = 16384;
     config.send_wait_timeout = 30;
     // Joined firmware ZIP upload can take minutes on slow SoftAP links.

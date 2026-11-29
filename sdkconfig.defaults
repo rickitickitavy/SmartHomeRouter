@@ -1,6 +1,6 @@
 # Intentionally thin: host IDF envs also pass sdkconfig.host_idf_defaults via
 # board_build.cmake_extra_args. Do not reintroduce full generated dumps here.
-CONFIG_LWIP_MAX_ACTIVE_TCP=48
-CONFIG_LWIP_MAX_SOCKETS=48
-CONFIG_LWIP_MAX_LISTENING_TCP=48
+CONFIG_LWIP_MAX_ACTIVE_TCP=58
+CONFIG_LWIP_MAX_SOCKETS=58
+CONFIG_LWIP_MAX_LISTENING_TCP=58
 CONFIG_ESP_TASK_WDT_TIMEOUT_S=60
