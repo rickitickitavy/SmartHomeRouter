@@ -226,6 +226,17 @@ Any signed-in user who may open an assigned console MUST be able to view scene c
 - **WHEN** a simple user opens an assigned console that contains a scene cell
 - **THEN** the bake and pin overlays render and pin clicks use normal icon/gauge behavior
 
+### Requirement: Concurrent plan and custom bake loads are reliable
+When Place or the simple-user page opens a console with multiple Plan or Custom scene cells, each cell’s background image request to `/api/scenes/bake` SHALL succeed when that scene has a stored bake image. The host SHALL NOT return an intermittent 404 for an existing bake under parallel open. Plan and Custom bake responses SHALL be served from a buffered image read (file open, read into memory, then chunked HTTP), not a long-lived LittleFS file response for Plan. Camera scene cells SHALL keep their existing camera-snapshot path and are out of scope for this bake pacing rule.
+
+#### Scenario: Several plan cells on tab open
+- **WHEN** the operator or simple user opens a console that shows several Plan scene cells, each with a stored bake
+- **THEN** each bake image loads successfully without a random 404 for those existing bakes
+
+#### Scenario: Same bake URL works after a failed first attempt
+- **WHEN** a bake image request fails once under contention and the bake file still exists
+- **THEN** a subsequent request for the same scene id can return the image (including a single UI retry)
+
 ### Requirement: Scene kind Plan or Camera
 Each scene MUST have kind `plan`, `camera`, or `custom`. Missing kind on stored scenes MUST behave as `plan`. Camera scenes MUST use a registered camera as background and active zones. Plan scenes MUST keep bake-image and pin authoring. Custom background scenes (`custom`) MUST author pins like Plan and MUST use an operator-uploaded still image as the background instead of a geometry-generated bake. Camera scenes MUST NOT use icon/gauge pins in the operator or simple-user UI. Custom background scenes MUST NOT use Camera zones.
 
