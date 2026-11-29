@@ -2635,7 +2635,7 @@ The operator Place console tab strip SHALL NOT include a Full screen button. Sim
 ### Requirement: History chart smooth defaults without EMA
 On both the operator and simple-user history chart UIs, numeric smooth MUST use **Gaussian-weighted** window smoothing only (no flat average as the offered algorithm). EMA MUST NOT be offered or applied. When the history chart opens, Smooth MUST be unchecked by default and the samples field MUST default to **3**. The same defaults and EMA removal MUST ship on both pages.
 
-Let `U` be the operator-entered samples value (`U ≥ 1`). The real window length MUST be `N = 2U + 1`. Weights MUST be a Gaussian with the center sample at the middle of the window (`x = 0`) and the first and last samples at `x = ±2/3` (σ = 1: `w = exp(-0.5 · x²)`). Each charted point MUST be the weight-normalized sum of available neighbors in that window (edge truncation renormalizes).
+Let `U` be the operator-entered samples value (`U ≥ 1`). The real window length MUST be `N = 2U + 1`. Weights MUST be a Gaussian with the center sample at the middle of the window (`x = 0`) and the first and last samples at `x = ±1/10` (σ = 1: `w = exp(-0.5 · x²)`). Each charted point MUST be the weight-normalized sum of available neighbors in that window (edge truncation renormalizes).
 
 #### Scenario: Defaults on open
 - **WHEN** a user opens history for a numeric binding on either page

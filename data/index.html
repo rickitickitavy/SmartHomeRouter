@@ -2424,7 +2424,7 @@
             var weights = [];
             var weightIndex;
             for (weightIndex = 0; weightIndex <= userCount * 2; weightIndex++) {
-                var x = ((weightIndex - userCount) / userCount) * (2 / 3);
+                var x = ((weightIndex - userCount) / userCount) * (1 / 10);
                 weights.push(Math.exp(-0.5 * x * x));
             }
             var smoothed = [];
