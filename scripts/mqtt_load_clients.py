@@ -9,9 +9,12 @@ Modes:
   2) Devices mode (--devices):
        Loads an imported devices JSON list, keeps only transport=mqtt entries
        with a non-empty state topic, ignores --clients/--topic, and opens one
-       client per such device. Each client publishes type-appropriate random
-       payloads to that device's state topic on the same interval / status
-       triggers. On connect, also publishes "online" to availability when set.
+       client per such device. Payloads follow the device schema:
+         - userDataFields → {v0,v1,...} brace list in field order
+         - reportableData → Zigbee-shaped cl/attr/val/ep when zigbeeProtocol,
+           else a typed plain value
+         - otherwise type defaults (ON/OFF, floats, …)
+       On connect, also publishes "online" to availability when set.
 
 Requires paho-mqtt. On Debian/Ubuntu use a venv:
 
@@ -38,8 +41,8 @@ import signal
 import sys
 import threading
 import time
-from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Sequence
 
 try:
     import paho.mqtt.client as mqtt
@@ -49,6 +52,7 @@ except ImportError:
 
 STATUS_TOPIC = "homeassistant/status"
 PAYLOADS_ON_OFF = ("ON", "OFF")
+USER_DATA_STRING_SAMPLES = ("idle", "run", "heat", "ok", "fault")
 
 
 def _make_client(client_id: str) -> mqtt.Client:
@@ -66,6 +70,16 @@ def _safe_client_id_fragment(text: str, max_len: int = 24) -> str:
     return cleaned or "dev"
 
 
+def _normalize_fields(raw: Any) -> List[Dict[str, Any]]:
+    if not isinstance(raw, list):
+        return []
+    out: List[Dict[str, Any]] = []
+    for item in raw:
+        if isinstance(item, dict):
+            out.append(item)
+    return out
+
+
 @dataclass(frozen=True)
 class EmulatedDevice:
     index: int
@@ -74,6 +88,9 @@ class EmulatedDevice:
     state_topic: str
     availability_topic: str
     channels: int
+    zigbee_protocol: bool = False
+    user_data_fields: List[Dict[str, Any]] = field(default_factory=list)
+    reportable_data: List[Dict[str, Any]] = field(default_factory=list)
 
 
 def load_mqtt_devices(path: str) -> List[EmulatedDevice]:
@@ -109,26 +126,82 @@ def load_mqtt_devices(path: str) -> List[EmulatedDevice]:
                 state_topic=state_topic,
                 availability_topic=availability,
                 channels=channels,
+                zigbee_protocol=bool(item.get("zigbeeProtocol")),
+                user_data_fields=_normalize_fields(item.get("userDataFields")),
+                reportable_data=_normalize_fields(item.get("reportableData")),
             )
         )
     return devices
 
 
-def payload_for_device_type(device_type: str) -> str:
-    kind = (device_type or "").strip()
+def _typed_random_value(value_type: str) -> str:
+    kind = (value_type or "").strip().lower()
+    if kind == "bool":
+        return random.choice(("true", "false", "ON", "OFF"))
+    if kind == "int":
+        return str(random.randint(0, 1000))
+    if kind == "float":
+        return f"{random.uniform(-20.0, 100.0):.2f}"
+    if kind == "string":
+        return random.choice(USER_DATA_STRING_SAMPLES)
+    return f"{random.uniform(0.0, 100.0):.2f}"
+
+
+def payload_from_user_data_fields(fields: Sequence[Dict[str, Any]]) -> str:
+    # Spec: {v0,v1,...} in userDataFields order; empty/NULL allowed for null slots.
+    parts: List[str] = []
+    for field_def in fields:
+        if bool(field_def.get("nullable")) and random.random() < 0.1:
+            parts.append(random.choice(("", "NULL")))
+            continue
+        parts.append(_typed_random_value(str(field_def.get("type") or "string")))
+    return "{" + ",".join(parts) + "}"
+
+
+def payload_from_reportable_data(
+    rows: Sequence[Dict[str, Any]],
+    *,
+    zigbee_protocol: bool,
+) -> str:
+    row = random.choice(list(rows))
+    value = _typed_random_value(str(row.get("type") or "float"))
+    if not zigbee_protocol:
+        return value
+    cluster = str(row.get("cluster") or "0x0000").strip() or "0x0000"
+    attribute = str(row.get("attribute") or "0x0000").strip() or "0x0000"
+    return f"cl={cluster},attr={attribute},val={value},ep=1"
+
+
+def payload_for_device(device: EmulatedDevice) -> str:
+    if device.user_data_fields:
+        return payload_from_user_data_fields(device.user_data_fields)
+    if device.reportable_data:
+        return payload_from_reportable_data(
+            device.reportable_data,
+            zigbee_protocol=device.zigbee_protocol,
+        )
+    kind = (device.device_type or "").strip()
     if kind in ("onOff", "binaryInput", "iasZone"):
         return random.choice(PAYLOADS_ON_OFF)
     if kind == "temperatureMeasurement":
         return f"{random.uniform(-20.0, 40.0):.2f}"
     if kind == "pressureMeasurement":
         return f"{random.uniform(0.5, 6.0):.2f}"
-    if kind == "userData":
-        # Mixed payload shapes keep the router busy without needing field schema.
-        if random.random() < 0.5:
-            return random.choice(PAYLOADS_ON_OFF)
-        return json.dumps({"value": round(random.uniform(0.0, 100.0), 2)})
-    # Fallback for unknown MQTT device types: still send traffic.
     return random.choice(PAYLOADS_ON_OFF)
+
+
+def payload_for_device_type(device_type: str) -> str:
+    # Count-mode helper: no schema available.
+    return payload_for_device(
+        EmulatedDevice(
+            index=0,
+            name="count",
+            device_type=device_type,
+            state_topic="",
+            availability_topic="",
+            channels=1,
+        )
+    )
 
 
 class LoadClient:
@@ -144,6 +217,7 @@ class LoadClient:
         qos: int,
         *,
         client_id: Optional[str] = None,
+        device: Optional[EmulatedDevice] = None,
         device_type: str = "onOff",
         availability_topic: str = "",
         label: str = "",
@@ -154,9 +228,12 @@ class LoadClient:
         self.publish_topic = publish_topic
         self.interval_sec = interval_sec
         self.qos = qos
-        self.device_type = device_type
-        self.availability_topic = availability_topic
-        self.label = label or publish_topic
+        self.device = device
+        self.device_type = device.device_type if device is not None else device_type
+        self.availability_topic = (
+            device.availability_topic if device is not None else availability_topic
+        )
+        self.label = label or (device.name if device is not None else publish_topic)
         self.client_id = client_id or f"load-{index}-{int(time.time()) % 100000}"
         self._stop = threading.Event()
         self._publish_lock = threading.Lock()
@@ -169,6 +246,8 @@ class LoadClient:
         self._thread: Optional[threading.Thread] = None
 
     def _random_payload(self) -> str:
+        if self.device is not None:
+            return payload_for_device(self.device)
         return payload_for_device_type(self.device_type)
 
     def _log_publish_error(self, message: str) -> None:
@@ -209,9 +288,18 @@ class LoadClient:
         client.subscribe(STATUS_TOPIC, qos=self.qos)
         if self.availability_topic:
             self._publish(self.availability_topic, "online", "availability")
+        schema = "default"
+        if self.device is not None:
+            if self.device.user_data_fields:
+                schema = f"userDataFields[{len(self.device.user_data_fields)}]"
+            elif self.device.reportable_data:
+                schema = (
+                    f"reportableData[{len(self.device.reportable_data)}] "
+                    f"zigbeeProtocol={self.device.zigbee_protocol}"
+                )
         print(
             f"[{self.client_id}] connected; sub={STATUS_TOPIC}; "
-            f"state={self.publish_topic}; label={self.label!r}",
+            f"state={self.publish_topic}; label={self.label!r}; schema={schema}",
             flush=True,
         )
 
@@ -344,8 +432,7 @@ def _build_clients_from_devices(args: argparse.Namespace) -> List[LoadClient]:
                 password=args.password,
                 qos=args.qos,
                 client_id=f"emu-{device.index}-{fragment}-{int(time.time()) % 100000}",
-                device_type=device.device_type,
-                availability_topic=device.availability_topic,
+                device=device,
                 label=device.name,
             )
         )
