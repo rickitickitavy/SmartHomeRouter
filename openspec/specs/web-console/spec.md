@@ -2500,11 +2500,19 @@ In the Consoles composite cell editor, content options MUST include Scene. Choos
 - **THEN** the saved console JSON for that cell has content `scene` and scene id `Floor1`
 
 ### Requirement: Place and simple-user render scene cells alike
-Place view-mode and the simple-user control page MUST both render composite scene cells with bake, aspect preservation, pin overlays, and the same live icon/gauge interaction. A scene-cell behavior MUST NOT ship on only one of those pages.
+Place view-mode and the simple-user control page MUST both render composite scene cells with bake, aspect preservation, pin overlays, and the same live icon/gauge interaction. A scene-cell behavior MUST NOT ship on only one of those pages. For Plan and Custom scene cells, both pages MUST pace bake image requests (shared SceneKit queue) so tab/console open does not stampede `/api/scenes/bake`, and MUST retry a failed bake image load once after a short delay. Camera scene cells MUST keep their existing snapshot refresh behavior and MUST NOT use the bake load queue.
 
 #### Scenario: User page matches Place for scene cell
 - **WHEN** the same console with a scene cell is opened in Place and on the simple-user page
 - **THEN** bake, pin positions, and click behavior match between those surfaces
+
+#### Scenario: Bake loads are paced on both pages
+- **WHEN** either page mounts several Plan or Custom scene cells at once
+- **THEN** bake image requests are started with a short stagger between cells rather than all at the identical instant
+
+#### Scenario: One bake retry on error
+- **WHEN** a Plan or Custom bake image fails to load once
+- **THEN** that cell retries the bake image once after a short delay
 
 ### Requirement: Scene kind and camera selectors
 On the Scenes editor, a fixed dropdown for scene kind (**Plan** | **Camera** | **Custom background**) MUST appear before the **Edit scene** control. The kind selector MUST be wide enough for the Custom background label. **Edit scene** MUST be visible only when kind is **Plan** and MUST be hidden for **Camera** and **Custom background**. **Upload image** MUST be visible only for **Custom background**. When kind is **Camera**, a fixed dropdown of registered cameras MUST appear after the kind control. Changing kind MUST switch the authoring model (Plan → bake/pins; Camera → camera + zones; Custom background → uploaded image + pins) without inventing Plan geometry tools on Camera or Custom scenes. Selecting **Custom background** when no usable SD card is present MUST show a warning that an SD card must be installed and MUST restore the previous kind value.

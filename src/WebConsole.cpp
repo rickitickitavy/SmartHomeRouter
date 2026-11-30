@@ -2499,44 +2499,38 @@ void WebConsole::handleSceneBakeGet(AsyncWebServerRequest *request) {
         return;
     }
     // Any signed-in user with console access may load bake for Place/user scene cells.
-    if (SceneStore::isCustomKind(scene)) {
-        uint8_t *imageBytes = nullptr;
-        size_t imageLength = 0;
-        const char *contentType = "image/jpeg";
-        if (!sceneStore->readBakeImage(sceneId.c_str(), &imageBytes, &imageLength, &contentType)
-            || imageBytes == nullptr
-            || imageLength == 0) {
-            request->send(404, "text/plain", "Bake not found");
-            return;
-        }
-        AsyncWebServerResponse *response = request->beginResponse(
-            contentType,
-            imageLength,
-            [imageBytes, imageLength](uint8_t *buffer, size_t maxLen, size_t index) -> size_t {
-                if (index >= imageLength) {
-                    free(imageBytes);
-                    return 0;
-                }
-                size_t chunk = imageLength - index;
-                if (chunk > maxLen) {
-                    chunk = maxLen;
-                }
-                memcpy(buffer, imageBytes + index, chunk);
-                if (index + chunk >= imageLength) {
-                    free(imageBytes);
-                }
-                return chunk;
-            }
-        );
-        response->addHeader("Cache-Control", "no-store");
-        request->send(response);
-        return;
-    }
-    if (!LittleFS.exists(scene->bakePath)) {
+    // Plan and Custom both buffer via readBakeImage so concurrent Place cells do not keep
+    // live LittleFS file responses open (intermittent 404 under tab-open bursts).
+    uint8_t *imageBytes = nullptr;
+    size_t imageLength = 0;
+    const char *contentType = "image/jpeg";
+    if (!sceneStore->readBakeImage(sceneId.c_str(), &imageBytes, &imageLength, &contentType)
+        || imageBytes == nullptr
+        || imageLength == 0) {
         request->send(404, "text/plain", "Bake not found");
         return;
     }
-    request->send(LittleFS, scene->bakePath, "image/jpeg");
+    AsyncWebServerResponse *response = request->beginResponse(
+        contentType,
+        imageLength,
+        [imageBytes, imageLength](uint8_t *buffer, size_t maxLen, size_t index) -> size_t {
+            if (index >= imageLength) {
+                free(imageBytes);
+                return 0;
+            }
+            size_t chunk = imageLength - index;
+            if (chunk > maxLen) {
+                chunk = maxLen;
+            }
+            memcpy(buffer, imageBytes + index, chunk);
+            if (index + chunk >= imageLength) {
+                free(imageBytes);
+            }
+            return chunk;
+        }
+    );
+    response->addHeader("Cache-Control", "no-store");
+    request->send(response);
 }
 
 void WebConsole::handleSceneBakePost(AsyncWebServerRequest *request) {
