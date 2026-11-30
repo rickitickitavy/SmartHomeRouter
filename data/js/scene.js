@@ -3957,6 +3957,73 @@
             });
     }
 
+    // Pace plan/custom bake GETs so Place tab-open does not stampede LittleFS.
+    var bakeImageLoadQueue = [];
+    var bakeImageLoadTimer = null;
+    var bakeImageLoadGapMs = 80;
+    var bakeImageRetryDelayMs = 160;
+
+    function bakeImageStillInDom(img) {
+        return !!(img && (typeof img.isConnected === "boolean" ? img.isConnected : document.contains(img)));
+    }
+
+    function assignBakeImageSrc(img, bakeSrc, attempt) {
+        if (!bakeImageStillInDom(img) || !bakeSrc) {
+            return;
+        }
+        var tryIndex = attempt || 0;
+        img.onerror = function () {
+            img.onerror = null;
+            if (tryIndex >= 1 || !bakeImageStillInDom(img)) {
+                return;
+            }
+            setTimeout(function () {
+                assignBakeImageSrc(img, bakeSrc, tryIndex + 1);
+            }, bakeImageRetryDelayMs);
+        };
+        img.setAttribute("data-bake-src", bakeSrc);
+        if (tryIndex === 0) {
+            if (img.getAttribute("src") !== bakeSrc) {
+                img.src = bakeSrc;
+            }
+            return;
+        }
+        // Force a second request after a failed first load (same stable URL would be skipped).
+        img.src = bakeSrc + (bakeSrc.indexOf("?") >= 0 ? "&" : "?") + "_r=" + String(Date.now());
+    }
+
+    function pumpBakeImageLoadQueue() {
+        if (bakeImageLoadTimer != null) {
+            return;
+        }
+        while (bakeImageLoadQueue.length > 0) {
+            var job = bakeImageLoadQueue.shift();
+            if (!job || !bakeImageStillInDom(job.img)) {
+                continue;
+            }
+            if (job.img.getAttribute("data-bake-src") === job.bakeSrc
+                && job.img.getAttribute("src")
+                && job.img.complete
+                && job.img.naturalWidth > 0) {
+                continue;
+            }
+            assignBakeImageSrc(job.img, job.bakeSrc, 0);
+            bakeImageLoadTimer = setTimeout(function () {
+                bakeImageLoadTimer = null;
+                pumpBakeImageLoadQueue();
+            }, bakeImageLoadGapMs);
+            return;
+        }
+    }
+
+    function enqueueBakeImageLoad(img, bakeSrc) {
+        if (!img || !bakeSrc) {
+            return;
+        }
+        bakeImageLoadQueue.push({ img: img, bakeSrc: bakeSrc });
+        pumpBakeImageLoadQueue();
+    }
+
     function mountSceneCell(host, sceneId, options) {
         options = options || {};
         host.classList.add("scene-cell");
@@ -4014,8 +4081,11 @@
                 }
                 // Stable bake URL — avoid cache-bust remount flicker on every console refresh.
                 var bakeSrc = "/api/scenes/bake?id=" + encodeURIComponent(sceneId);
-                if (img.getAttribute("src") !== bakeSrc) {
-                    img.src = bakeSrc;
+                if (img.getAttribute("data-bake-src") !== bakeSrc
+                    || img.getAttribute("src") !== bakeSrc
+                    || !img.complete
+                    || img.naturalWidth === 0) {
+                    enqueueBakeImageLoad(img, bakeSrc);
                 }
                 bindSceneOverlayLayout(frame, img, overlays);
                 paintSceneCellPins(overlays, view.pins || [], options);
