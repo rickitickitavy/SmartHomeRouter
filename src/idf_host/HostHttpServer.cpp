@@ -13,10 +13,12 @@
 #include "StatusRgb.h"
 #include "UserStore.h"
 #include "InterconnectStore.h"
+#include "WsDeviceLiveRateLimit.h"
 #include "generated/EmbeddedWebAssetsIdf.h"
 
 #include "esp_http_server.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 
 #include <stdio.h>
@@ -35,6 +37,16 @@ static int s_consoleWsFds[kDeviceWsClientMax];
 static int s_consoleWsCount = 0;
 static int s_interconnectWsFds[kDeviceWsClientMax];
 static int s_interconnectWsCount = 0;
+static WsDeviceLiveRateLimit s_deviceLiveRateLimit;
+
+static void broadcastToTrackedWs(
+    httpd_handle_t server,
+    int *fds,
+    int *count,
+    const char *message,
+    size_t length
+);
+static void hostHttpFlushDeviceLiveIfDue(void);
 
 static void clearDeviceWsClients(void) {
     s_deviceWsCount = 0;
@@ -163,6 +175,57 @@ static void broadcastToTrackedWs(
         }
         i++;
     }
+}
+
+static uint32_t hostHttpNowMs(void) {
+    return (uint32_t)(esp_timer_get_time() / 1000ULL);
+}
+
+static void hostHttpSendDeviceUpsert(const uint8_t ieee[8]) {
+    if (s_server == nullptr || ieee == nullptr) {
+        return;
+    }
+    SettingsManager *settings = hostProductSettingsManager();
+    if (settings == nullptr || settings->deviceMap() == nullptr) {
+        return;
+    }
+    PsramJsonBuffer deviceJson = settings->deviceMap()->entryJson(
+        ieee,
+        hostDeviceIsOnline,
+        hostDeviceLastRssiDbm,
+        hostDeviceAppendListTelemetry
+    );
+    if (!deviceJson.ok() || deviceJson.length() == 0) {
+        return;
+    }
+    PsramJsonBuffer message;
+    message += "{\"op\":\"upsert\",\"device\":";
+    message += deviceJson.c_str();
+    message += "}";
+    if (!message.ok() || message.length() == 0) {
+        return;
+    }
+    broadcastToTrackedWs(s_server, s_deviceWsFds, &s_deviceWsCount, message.c_str(), message.length());
+}
+
+static void hostHttpFlushDeviceLiveIfDue(void) {
+#if CONFIG_HTTPD_WS_SUPPORT
+    if (s_server == nullptr || !s_deviceLiveRateLimit.anyPending()) {
+        return;
+    }
+    SettingsManager *settings = hostProductSettingsManager();
+    if (settings == nullptr) {
+        return;
+    }
+    const uint32_t nowMs = hostHttpNowMs();
+    const uint16_t intervalMs = settings->wsBroadcastRateLimitMs();
+    if (!s_deviceLiveRateLimit.ready(nowMs, intervalMs)) {
+        return;
+    }
+    s_deviceLiveRateLimit.flush(nowMs, [](const uint8_t pendingIeee[8]) {
+        hostHttpSendDeviceUpsert(pendingIeee);
+    });
+#endif
 }
 
 static esp_err_t sendGzipAsset(
@@ -620,38 +683,23 @@ void hostHttpEnd(void) {
 
 void hostHttpNotifyDeviceLiveChanged(const uint8_t ieee[8]) {
 #if CONFIG_HTTPD_WS_SUPPORT
-    if (s_server == nullptr || ieee == nullptr) {
+    if (s_server == nullptr || ieee == nullptr || s_deviceWsCount <= 0) {
         return;
     }
-    SettingsManager *settings = hostProductSettingsManager();
-    if (settings == nullptr || settings->deviceMap() == nullptr) {
-        return;
-    }
-    PsramJsonBuffer deviceJson = settings->deviceMap()->entryJson(
-        ieee,
-        hostDeviceIsOnline,
-        hostDeviceLastRssiDbm,
-        hostDeviceAppendListTelemetry
-    );
-    if (!deviceJson.ok() || deviceJson.length() == 0) {
-        return;
-    }
-    PsramJsonBuffer message;
-    message += "{\"op\":\"upsert\",\"device\":";
-    message += deviceJson.c_str();
-    message += "}";
-    if (!message.ok() || message.length() == 0) {
-        return;
-    }
-    broadcastToTrackedWs(s_server, s_deviceWsFds, &s_deviceWsCount, message.c_str(), message.length());
+    s_deviceLiveRateLimit.note(ieee);
+    hostHttpFlushDeviceLiveIfDue();
 #else
     (void)ieee;
 #endif
 }
 
+void hostHttpPumpDeviceLiveBroadcasts(void) {
+    hostHttpFlushDeviceLiveIfDue();
+}
 
 void hostHttpBroadcastDevicesReload(void) {
 #if CONFIG_HTTPD_WS_SUPPORT
+    s_deviceLiveRateLimit.clearAll();
     static const char kReload[] = "{\"op\":\"reload\"}";
     broadcastToTrackedWs(s_server, s_deviceWsFds, &s_deviceWsCount, kReload, sizeof(kReload) - 1);
 #endif
@@ -669,6 +717,7 @@ void hostHttpBroadcastDeviceRemoved(const uint8_t ieee[8]) {
     if (s_server == nullptr || ieee == nullptr) {
         return;
     }
+    s_deviceLiveRateLimit.clearIeee(ieee);
     SettingsManager *settings = hostProductSettingsManager();
     if (settings == nullptr || settings->deviceMap() == nullptr) {
         return;

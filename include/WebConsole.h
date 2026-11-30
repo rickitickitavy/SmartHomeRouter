@@ -12,6 +12,7 @@
 #include "CameraStore.h"
 #include "SceneStore.h"
 #include "PsramJsonBuffer.h"
+#include "WsDeviceLiveRateLimit.h"
 #if defined(BOARD_ROLE_HOST)
 #include "HistoryStore.h"
 #include "RouterInterconnect.h"
@@ -122,6 +123,7 @@ private:
     bool interconnectLiveDirty = false;
     uint32_t interconnectLiveLastBroadcastMs = 0;
 #endif
+    WsDeviceLiveRateLimit deviceLiveRateLimit;
     bool otaStarted = false;
     bool otaFailed = false;
     bool tornDown = false;
@@ -142,6 +144,7 @@ private:
         size_t len
     );
     void broadcastDeviceUpsert(const uint8_t ieee[8]);
+    void flushDeviceLiveBroadcastsIfDue();
     void handleRoot(AsyncWebServerRequest *request);
     void handleUserPage(AsyncWebServerRequest *request);
     void handleWifiGet(AsyncWebServerRequest *request);

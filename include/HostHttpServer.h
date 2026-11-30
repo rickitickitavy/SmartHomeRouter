@@ -20,6 +20,8 @@ bool hostHttpQueryParam(httpd_req_t *request, const char *key, char *out, size_t
 
 // Arduino WebConsole WS broadcast parity.
 void hostHttpNotifyDeviceLiveChanged(const uint8_t ieee[8]);
+// Flush coalesced /ws/devices upserts when wsBroadcastRateLimitMs allows.
+void hostHttpPumpDeviceLiveBroadcasts(void);
 void hostHttpBroadcastDevicesReload(void);
 void hostHttpBroadcastConsolesReload(void);
 void hostHttpBroadcastDeviceRemoved(const uint8_t ieee[8]);

@@ -3077,6 +3077,7 @@ void hostProductTick(void) {
     s_cpuUsage.sample();
     ZIGBEE_SPI_PROXY.pumpOnlineWindows();
     ZIGBEE_SPI_PROXY.pumpRegistrySync();
+    hostHttpPumpDeviceLiveBroadcasts();
     actionCommandQueue.tick();
     FIRMWARE_OTA.pump();
     if (FIRMWARE_OTA.consumeHostRestart()) {

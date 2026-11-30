@@ -1018,6 +1018,7 @@ void WebConsole::loop() {
     serviceWebRequestLeds();
     devicesSocket.cleanupClients();
     consolesSocket.cleanupClients();
+    flushDeviceLiveBroadcastsIfDue();
 #if defined(BOARD_ROLE_HOST)
     interconnectSocket.cleanupClients();
     if (interconnectLiveDirty) {
@@ -1189,11 +1190,32 @@ void WebConsole::broadcastDeviceUpsert(const uint8_t ieee[8]) {
     devicesSocket.textAll(message.c_str());
 }
 
+void WebConsole::flushDeviceLiveBroadcastsIfDue() {
+    if (tornDown || settingsManager == nullptr || !deviceLiveRateLimit.anyPending()) {
+        return;
+    }
+    const uint32_t nowMs = millis();
+    const uint16_t intervalMs = settingsManager->wsBroadcastRateLimitMs();
+    if (!deviceLiveRateLimit.ready(nowMs, intervalMs)) {
+        return;
+    }
+    deviceLiveRateLimit.flush(nowMs, [this](const uint8_t pendingIeee[8]) {
+        broadcastDeviceUpsert(pendingIeee);
+    });
+}
+
 void WebConsole::notifyDeviceLiveChanged(const uint8_t ieee[8]) {
-    broadcastDeviceUpsert(ieee);
+    if (ieee == nullptr || devicesSocket.count() == 0) {
+        return;
+    }
+    deviceLiveRateLimit.note(ieee);
+    flushDeviceLiveBroadcastsIfDue();
 }
 
 void WebConsole::broadcastDeviceRemoved(const uint8_t ieee[8]) {
+    if (ieee != nullptr) {
+        deviceLiveRateLimit.clearIeee(ieee);
+    }
     if (devicesSocket.count() == 0 || settingsManager == nullptr || ieee == nullptr) {
         return;
     }
@@ -1204,6 +1226,7 @@ void WebConsole::broadcastDeviceRemoved(const uint8_t ieee[8]) {
 }
 
 void WebConsole::broadcastDevicesReload() {
+    deviceLiveRateLimit.clearAll();
     if (devicesSocket.count() == 0) {
         return;
     }
