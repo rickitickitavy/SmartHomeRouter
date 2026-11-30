@@ -21,6 +21,9 @@
     "beforeSubmitPrompt": [
       {
         "command": ".cursor/hooks/inject-no-unilateral-behavior.py"
+      },
+      {
+        "command": ".cursor/hooks/inject-no-invented-conclusions.py"
       }
     ],
     "preToolUse": [

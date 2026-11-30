@@ -1,0 +1,28 @@
+---
+description: Do not touch build/sdkconfig/monitor configs without a real need; Serial baud means code init
+alwaysApply: true
+---
+
+# No config edits without a real need
+
+NEVER edit build or tooling config files unless the human **explicitly** asked for that file/kind of change, or there is a **proven** product failure that can only be fixed there.
+
+## Do not touch without explicit ask / proven need
+
+- `platformio.ini` (including `monitor_speed`, `upload_speed`, env flags)
+- `sdkconfig*`, `sdkconfig.defaults*`, `*_idf_defaults`
+- Sticky / generated build sdkconfigs under `.pio/build/**`
+- Other board/partition/cmake defaults the human did not name
+
+Changing baud, SPIRAM, sockets, or flash options in those files because you “think it helps” is forbidden.
+
+## “Serial speed” / “UART baud” means port initialization in code
+
+When the human says set Serial / UART / console speed (e.g. 921600):
+
+- Change **code** port init only: `Serial.begin(...)`, `Serial0.begin(...)`, or the shared `SERIAL_CONSOLE_BAUD` (or equivalent) used at begin.
+- Do **NOT** change `platformio.ini` `monitor_speed` or `CONFIG_ESP_CONSOLE_UART_BAUDRATE` / sdkconfig console baud unless the human explicitly names monitor/sdkconfig.
+
+## Allowed
+
+- Edit those configs when the human names them, or after you showed evidence the bug is **only** fixable there and the human approved that approach.

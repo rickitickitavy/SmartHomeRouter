@@ -1,0 +1,31 @@
+---
+description: HARD UNVIOLATABLE — never invent conclusions; search internet first
+alwaysApply: true
+---
+
+# HARD RULE: Never invent conclusions (UNVIOLATABLE)
+
+This is a **HARD** rule. It is injected on every prompt via
+`.cursor/hooks/inject-no-invented-conclusions.py` (and the `~/.cursor/hooks/` twin).
+**Do not bypass it.**
+
+NEVER invent, guess, or assert a **causal conclusion**
+(“X caused Y”, “root cause is Z”, “that always breaks …”) from thin air or from
+your own inference alone.
+
+## Required before any causal claim
+
+1. **Search the internet** (official docs, ESP-IDF / PlatformIO / chip errata, issues, datasheets).
+2. Check **project evidence** (logs, built `sdkconfig.h`, code paths, git history).
+3. If still unverified → say you **do not know** and ask. Do **not** fill the gap with a confident story.
+
+## Forbidden
+
+- Presenting speculation as fact
+- Upgrading a guess into “always” / “root cause” without cited evidence
+- Blaming a change for a failure without proof from search + project evidence
+
+## Allowed
+
+- Hypotheses **explicitly labeled unverified**
+- Reporting what logs/code **show**, without inventing why, until verified
