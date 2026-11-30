@@ -1,5 +1,9 @@
 #pragma once
 
+#include "Defines.h"
+#ifndef PICOMQTT_MAX_MESSAGE_SIZE
+#define PICOMQTT_MAX_MESSAGE_SIZE MQTT_PACKET_MAX_BYTES
+#endif
 #include <PicoMQTT.h>
 #include "SettingsManager.h"
 
