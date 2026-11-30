@@ -5146,21 +5146,36 @@
                 refreshConsoleControls();
                 return;
             }
-            if (message.op === "upsert" && message.device) {
-                var nextDevice = message.device;
-                var replaced = false;
-                var rowIndex;
-                for (rowIndex = 0; rowIndex < registeredDeviceRows.length; rowIndex++) {
-                    if ((registeredDeviceRows[rowIndex].ieee || "") === (nextDevice.ieee || "")) {
-                        registeredDeviceRows[rowIndex] = nextDevice;
-                        replaced = true;
-                        break;
+            if (message.op === "upsert") {
+                var upsertList = [];
+                if (Array.isArray(message.devices)) {
+                    upsertList = message.devices;
+                } else if (message.device) {
+                    upsertList = [message.device];
+                }
+                if (upsertList.length === 0) {
+                    return;
+                }
+                var upsertIndex;
+                for (upsertIndex = 0; upsertIndex < upsertList.length; upsertIndex++) {
+                    var nextDevice = upsertList[upsertIndex];
+                    if (!nextDevice) {
+                        continue;
                     }
+                    var replaced = false;
+                    var rowIndex;
+                    for (rowIndex = 0; rowIndex < registeredDeviceRows.length; rowIndex++) {
+                        if ((registeredDeviceRows[rowIndex].ieee || "") === (nextDevice.ieee || "")) {
+                            registeredDeviceRows[rowIndex] = nextDevice;
+                            replaced = true;
+                            break;
+                        }
+                    }
+                    if (!replaced) {
+                        registeredDeviceRows.push(nextDevice);
+                    }
+                    reconcileActuatorOptimisticFromDevice(nextDevice);
                 }
-                if (!replaced) {
-                    registeredDeviceRows.push(nextDevice);
-                }
-                reconcileActuatorOptimisticFromDevice(nextDevice);
                 refreshConsoleControls();
             }
         }

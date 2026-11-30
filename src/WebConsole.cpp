@@ -1172,19 +1172,36 @@ void WebConsole::broadcastConsolesReload() {
 }
 
 void WebConsole::broadcastDeviceUpsert(const uint8_t ieee[8]) {
-    if (devicesSocket.count() == 0 || settingsManager == nullptr || ieee == nullptr) {
+    if (ieee == nullptr) {
+        return;
+    }
+    uint8_t batch[1][8];
+    memcpy(batch[0], ieee, 8);
+    broadcastDeviceUpsertBatch(batch, 1);
+}
+
+void WebConsole::broadcastDeviceUpsertBatch(const uint8_t ieeeBatch[][8], int count) {
+    if (devicesSocket.count() == 0 || settingsManager == nullptr || ieeeBatch == nullptr || count <= 0) {
         return;
     }
     DeviceTopicMap *deviceMap = settingsManager->deviceMap();
-    PsramJsonBuffer deviceJson = deviceMap->entryJson(ieee, isDeviceOnline, lastDeviceRssi, appendDeviceTelemetry);
-    if (!deviceJson.ok() || deviceJson.length() == 0) {
-        return;
-    }
     PsramJsonBuffer message;
-    message += "{\"op\":\"upsert\",\"device\":";
-    message += deviceJson.c_str();
-    message += "}";
-    if (!message.ok()) {
+    message += "{\"op\":\"upsert\",\"devices\":[";
+    int written = 0;
+    for (int i = 0; i < count; i++) {
+        PsramJsonBuffer deviceJson =
+            deviceMap->entryJson(ieeeBatch[i], isDeviceOnline, lastDeviceRssi, appendDeviceTelemetry);
+        if (!deviceJson.ok() || deviceJson.length() == 0) {
+            continue;
+        }
+        if (written > 0) {
+            message += ",";
+        }
+        message += deviceJson.c_str();
+        written++;
+    }
+    message += "]}";
+    if (!message.ok() || written <= 0) {
         return;
     }
     devicesSocket.textAll(message.c_str());
@@ -1203,8 +1220,8 @@ void WebConsole::flushDeviceLiveBroadcastsIfDue() {
         batch,
         WsDeviceLiveRateLimit::kMaxPending
     );
-    for (int i = 0; i < count; i++) {
-        broadcastDeviceUpsert(batch[i]);
+    if (count > 0) {
+        broadcastDeviceUpsertBatch(batch, count);
     }
 }
 

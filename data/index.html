@@ -4744,6 +4744,7 @@
         var searchRunning = false;
         var pairingSessionActive = false;
         var searchAwaitingClose = false;
+        var searchStartInFlight = false;
         var parameterDialogTypeId = "unknown";
         var parameterDialogTransport = "zigbee";
         var parameterDialogManufacturerId = "unknown";
@@ -6541,26 +6542,41 @@
                 refreshPlaceConsolesIfActive();
                 return;
             }
-            if (message.op === "upsert" && message.device) {
-                var nextDevice = message.device;
-                var replaced = false;
-                var rowIndex;
-                for (rowIndex = 0; rowIndex < registeredDeviceRows.length; rowIndex++) {
-                    if ((registeredDeviceRows[rowIndex].ieee || "") === (nextDevice.ieee || "")) {
-                        registeredDeviceRows[rowIndex] = nextDevice;
-                        replaced = true;
-                        break;
+            if (message.op === "upsert") {
+                var upsertList = [];
+                if (Array.isArray(message.devices)) {
+                    upsertList = message.devices;
+                } else if (message.device) {
+                    upsertList = [message.device];
+                }
+                if (upsertList.length === 0) {
+                    return;
+                }
+                var upsertIndex;
+                for (upsertIndex = 0; upsertIndex < upsertList.length; upsertIndex++) {
+                    var nextDevice = upsertList[upsertIndex];
+                    if (!nextDevice) {
+                        continue;
+                    }
+                    var replaced = false;
+                    var rowIndex;
+                    for (rowIndex = 0; rowIndex < registeredDeviceRows.length; rowIndex++) {
+                        if ((registeredDeviceRows[rowIndex].ieee || "") === (nextDevice.ieee || "")) {
+                            registeredDeviceRows[rowIndex] = nextDevice;
+                            replaced = true;
+                            break;
+                        }
+                    }
+                    if (!replaced) {
+                        registeredDeviceRows.push(nextDevice);
+                    }
+                    reconcileActuatorOptimisticFromDevice(nextDevice);
+                    if (manualCommandIeee && (nextDevice.ieee || "") === manualCommandIeee) {
+                        appendManualAnswers(nextDevice);
                     }
                 }
-                if (!replaced) {
-                    registeredDeviceRows.push(nextDevice);
-                }
                 renderDeviceTable(registeredDeviceRows);
-                reconcileActuatorOptimisticFromDevice(nextDevice);
                 refreshPlaceConsolesIfActive();
-                if (manualCommandIeee && (nextDevice.ieee || "") === manualCommandIeee) {
-                    appendManualAnswers(nextDevice);
-                }
             }
         }
 
@@ -6963,6 +6979,11 @@
                 setSearchRunning(true);
                 return;
             }
+            // Do not clear Searching while /api/devices/search is still in flight —
+            // a status poll can arrive before pairingActive flips true.
+            if (searchStartInFlight) {
+                return;
+            }
             if (searchAwaitingClose) {
                 searchAwaitingClose = false;
                 setSearchRunning(false);
@@ -7011,6 +7032,7 @@
             document.getElementById("searchDialog").hidden = true;
             stopFoundPolling();
             stopPairingPolling();
+            searchStartInFlight = false;
             searchAwaitingClose = false;
             setSearchRunning(false);
             renderFoundTable([]);
@@ -7029,6 +7051,7 @@
             var errorLine = document.getElementById("searchDialogError");
             var statusLine = document.getElementById("searchDialogStatus");
             errorLine.hidden = true;
+            searchStartInFlight = true;
             searchAwaitingClose = true;
             setSearchRunning(true);
             selectedFoundIeee = "";
@@ -7046,6 +7069,9 @@
                     if (!response.ok) {
                         throw new Error(text || ("HTTP " + response.status));
                     }
+                    searchStartInFlight = false;
+                    searchAwaitingClose = true;
+                    setSearchRunning(true);
                     if (statusLine) {
                         statusLine.textContent = "Searching… put the device in join mode. Select a row to add.";
                     }
@@ -7053,6 +7079,7 @@
                     startPairingPolling();
                 });
             }).catch(function (error) {
+                searchStartInFlight = false;
                 searchAwaitingClose = false;
                 stopFoundPolling();
                 renderFoundTable([]);
@@ -25072,7 +25099,7 @@
                         <div class="field">
                             <label for="wsBroadcastRateLimitMs">WS live broadcast rate limit (ms)</label>
                             <input id="wsBroadcastRateLimitMs" type="number" min="11" max="3000" step="1" value="500">
-                            <p class="field-hint">Minimum interval between live WebSocket broadcasts. First change sends immediately; further changes coalesce and flush when this interval elapses — even if no new event arrives. Range 11–3000. Default 500.</p>
+                            <p class="field-hint">Minimum interval between live WebSocket broadcasts. First change sends immediately; further changes coalesce into one batched upsert when this interval elapses — even if no new event arrives. Range 11–3000. Default 500.</p>
                         </div>
                         <div class="field" id="timeZoneUtcOffsetField">
                             <label for="timeZoneUtcOffsetMin">Time zone</label>

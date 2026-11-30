@@ -710,46 +710,15 @@ void ZigbeeSpiProxy::retainRegisteredTelemetry(DeviceTopicMap *topicMap) {
     }
 }
 
-namespace {
-
-bool waitPermitJoinAppliedResult(
-    bool &waitActive,
-    bool &waitDone,
-    bool &waitOk
-) {
-    constexpr unsigned long kPermitJoinApplyTimeoutMs = 5000UL;
-    // Ignore instant success from unrelated early CmdResult frames already in flight.
-    constexpr unsigned long kIgnoreEarlySuccessMs = 50UL;
-    waitActive = true;
-    waitDone = false;
-    waitOk = false;
-    const unsigned long startedMs = millis();
-    while ((millis() - startedMs) < kPermitJoinApplyTimeoutMs) {
-        INTER_CHIP_HOST.pump();
-        if (waitDone) {
-            if (waitOk && (millis() - startedMs) < kIgnoreEarlySuccessMs) {
-                waitDone = false;
-                waitOk = false;
-            } else {
-                break;
-            }
-        }
-        delay(10);
-    }
-    waitActive = false;
-    return waitDone && waitOk;
-}
-
-}  // namespace
-
 bool ZigbeeSpiProxy::permitJoin(uint8_t seconds) {
     if (!INTER_CHIP_HOST.tryEnqueue(SpiCmdPermitJoin, &seconds, 1)) {
         return false;
     }
-    if (!waitPermitJoinAppliedResult(permitJoinWaitActive, permitJoinWaitDone, permitJoinWaitOk)) {
-        pairingOpen = false;
-        return false;
-    }
+    // pairingActive must not wait on SpiEvtCmdResult: that event is shared with ZCL
+    // command acks. A warm/fast permit-join result can also fall inside the old
+    // "ignore early success" window and never complete the wait — UI then shows
+    // idle while the slave join window stays open (works once after boot, then fails).
+    // Enqueue success arms UI state; SpiEvtJoinClosed / closeJoin clear it.
     pairingOpen = seconds != 0;
     return true;
 }
@@ -757,9 +726,6 @@ bool ZigbeeSpiProxy::permitJoin(uint8_t seconds) {
 bool ZigbeeSpiProxy::closeJoin() {
     uint8_t seconds = 0;
     if (!INTER_CHIP_HOST.tryEnqueue(SpiCmdPermitJoin, &seconds, 1)) {
-        return false;
-    }
-    if (!waitPermitJoinAppliedResult(permitJoinWaitActive, permitJoinWaitDone, permitJoinWaitOk)) {
         return false;
     }
     pairingOpen = false;

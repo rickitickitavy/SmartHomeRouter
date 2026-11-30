@@ -144,6 +144,7 @@ private:
         size_t len
     );
     void broadcastDeviceUpsert(const uint8_t ieee[8]);
+    void broadcastDeviceUpsertBatch(const uint8_t ieeeBatch[][8], int count);
     void flushDeviceLiveBroadcastsIfDue();
     void handleRoot(AsyncWebServerRequest *request);
     void handleUserPage(AsyncWebServerRequest *request);

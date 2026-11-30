@@ -200,28 +200,37 @@ static uint32_t hostHttpNowMs(void) {
     return (uint32_t)(esp_timer_get_time() / 1000ULL);
 }
 
-static void hostHttpSendDeviceUpsert(const uint8_t ieee[8]) {
-    if (s_server == nullptr || ieee == nullptr) {
+static void hostHttpSendDeviceUpsertBatch(const uint8_t ieeeBatch[][8], int count) {
+    if (s_server == nullptr || ieeeBatch == nullptr || count <= 0) {
         return;
     }
     SettingsManager *settings = hostProductSettingsManager();
     if (settings == nullptr || settings->deviceMap() == nullptr) {
         return;
     }
-    PsramJsonBuffer deviceJson = settings->deviceMap()->entryJson(
-        ieee,
-        hostDeviceIsOnline,
-        hostDeviceLastRssiDbm,
-        hostDeviceAppendListTelemetry
-    );
-    if (!deviceJson.ok() || deviceJson.length() == 0) {
-        return;
-    }
+    // One WS frame per rate-limit window with all coalesced devices.
+    // Per-IEEE upsert storms made the console look continuously updating.
     PsramJsonBuffer message;
-    message += "{\"op\":\"upsert\",\"device\":";
-    message += deviceJson.c_str();
-    message += "}";
-    if (!message.ok() || message.length() == 0) {
+    message += "{\"op\":\"upsert\",\"devices\":[";
+    int written = 0;
+    for (int i = 0; i < count; i++) {
+        PsramJsonBuffer deviceJson = settings->deviceMap()->entryJson(
+            ieeeBatch[i],
+            hostDeviceIsOnline,
+            hostDeviceLastRssiDbm,
+            hostDeviceAppendListTelemetry
+        );
+        if (!deviceJson.ok() || deviceJson.length() == 0) {
+            continue;
+        }
+        if (written > 0) {
+            message += ",";
+        }
+        message += deviceJson.c_str();
+        written++;
+    }
+    message += "]}";
+    if (!message.ok() || written <= 0 || message.length() == 0) {
         return;
     }
     broadcastToTrackedWs(s_server, s_deviceWsFds, &s_deviceWsCount, message.c_str(), message.length());
@@ -315,9 +324,7 @@ static void hostHttpFlushDeviceLiveIfDue(void) {
         return;
     }
     hostHttpStopDeviceLiveFlushTimer();
-    for (int i = 0; i < count; i++) {
-        hostHttpSendDeviceUpsert(batch[i]);
-    }
+    hostHttpSendDeviceUpsertBatch(batch, count);
     // If anything was re-noted during send, arm the next window deadline.
     hostHttpDeviceLiveLock();
     const bool needsArm = s_deviceLiveRateLimit.anyPending();
