@@ -4,7 +4,6 @@
 
 #include "Defines.h"
 #include "FoundDeviceList.h"
-#include "HostDeviceCommand.h"
 #include "HostProductApi.h"
 #include "InterChipHost.h"
 #include "Logger.h"
@@ -13,40 +12,24 @@
 #include "ZigbeeDeviceType.h"
 #include "ZigbeeSpiProxy.h"
 
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-
 #include <string.h>
 
 static FoundDeviceList *s_foundDevices = nullptr;
-static volatile bool s_permitJoinWaitActive = false;
-static volatile bool s_permitJoinWaitDone = false;
-static volatile bool s_permitJoinWaitOk = false;
-static volatile bool s_pairingOpen = false;
 
 void hostDeviceSearchBegin(void) {
     if (s_foundDevices == nullptr) {
         s_foundDevices = new FoundDeviceList();
     }
-    s_permitJoinWaitActive = false;
-    s_permitJoinWaitDone = false;
-    s_permitJoinWaitOk = false;
-    s_pairingOpen = false;
 }
 
 void hostDeviceSearchOnSpiEvent(const SpiFrame &frame) {
-    // Full live cache / registry telemetry (all device kinds) — restored ZigbeeSpiProxy.
-    ZIGBEE_SPI_PROXY.onSpiEvent(frame);
+    // ZigbeeSpiProxy::onSpiEvent is already invoked by app_main (live cache / WS).
+    // Do not call it again here — duplicate processing breaks wait/pairing state.
 
-    if (frame.cmd == SpiEvtCmdResult && frame.length >= 1) {
-        if (s_permitJoinWaitActive) {
-            s_permitJoinWaitOk = frame.payload[0] != 0;
-            s_permitJoinWaitDone = true;
-        }
-        return;
-    }
     if (frame.cmd == SpiEvtJoinClosed) {
-        s_pairingOpen = false;
+        if (s_foundDevices != nullptr) {
+            s_foundDevices->setAcceptingJoins(false);
+        }
         return;
     }
 
@@ -81,46 +64,6 @@ void hostDeviceSearchOnSpiEvent(const SpiFrame &frame) {
     }
 }
 
-static bool waitPermitJoinApplied(void) {
-    constexpr uint32_t kPermitJoinApplyTimeoutMs = 5000;
-    constexpr uint32_t kIgnoreEarlySuccessMs = 50;
-    s_permitJoinWaitActive = true;
-    s_permitJoinWaitDone = false;
-    s_permitJoinWaitOk = false;
-    const uint32_t startedMs = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
-    while (((uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS) - startedMs) < kPermitJoinApplyTimeoutMs) {
-        // SPI pump runs on the InterChipHost task; only wait for the event flag here.
-        if (s_permitJoinWaitDone) {
-            const uint32_t elapsed =
-                (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS) - startedMs;
-            if (s_permitJoinWaitOk && elapsed < kIgnoreEarlySuccessMs) {
-                s_permitJoinWaitDone = false;
-                s_permitJoinWaitOk = false;
-            } else {
-                break;
-            }
-        }
-        vTaskDelay(pdMS_TO_TICKS(10));
-    }
-    s_permitJoinWaitActive = false;
-    return s_permitJoinWaitDone && s_permitJoinWaitOk;
-}
-
-static bool enqueuePermitJoin(uint8_t seconds) {
-    if (!INTER_CHIP_HOST.isNormal()) {
-        return false;
-    }
-    if (!INTER_CHIP_HOST.tryEnqueue(SpiCmdPermitJoin, &seconds, 1)) {
-        return false;
-    }
-    if (!waitPermitJoinApplied()) {
-        s_pairingOpen = false;
-        return false;
-    }
-    s_pairingOpen = seconds != 0;
-    return true;
-}
-
 bool hostDeviceSearchStart(void) {
     SettingsManager *settings = hostProductSettingsManager();
     if (settings == nullptr) {
@@ -139,7 +82,9 @@ bool hostDeviceSearchStart(void) {
         s_foundDevices->setAcceptingJoins(true);
     }
     LOGGER.info(String("Search permit join ") + String(seconds) + "s");
-    if (!enqueuePermitJoin(seconds)) {
+    // Use ZigbeeSpiProxy::permitJoin so /api/status pairingActive stays in sync
+    // with the UI (same path as Arduino host WebConsole search).
+    if (!ZIGBEE_SPI_PROXY.permitJoin(seconds)) {
         LOGGER.warning("Search permit-join not applied; resetting slave");
         if (s_foundDevices != nullptr) {
             s_foundDevices->setAcceptingJoins(false);
@@ -156,11 +101,11 @@ void hostDeviceSearchStop(void) {
         s_foundDevices->setAcceptingJoins(false);
         s_foundDevices->clear();
     }
-    enqueuePermitJoin(0);
+    (void)ZIGBEE_SPI_PROXY.closeJoin();
 }
 
 bool hostDeviceSearchPairingActive(void) {
-    return s_pairingOpen;
+    return ZIGBEE_SPI_PROXY.pairingActive();
 }
 
 PsramJsonBuffer hostDeviceSearchFoundJson(void) {

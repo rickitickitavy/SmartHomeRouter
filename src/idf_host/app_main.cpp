@@ -195,7 +195,9 @@ static void hostServiceTask(void * /*argument*/) {
             }
             vTaskDelay(pdMS_TO_TICKS(1));
         } else {
-            vTaskDelay(pdMS_TO_TICKS(200));
+            // Live WS coalesce uses a one-shot deadline timer; keep a modest
+            // backup pump cadence so a missed timer still flushes soon.
+            vTaskDelay(pdMS_TO_TICKS(50));
         }
     }
 }

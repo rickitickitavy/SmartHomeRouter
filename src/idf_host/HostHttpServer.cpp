@@ -20,6 +20,7 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,6 +39,8 @@ static int s_consoleWsCount = 0;
 static int s_interconnectWsFds[kDeviceWsClientMax];
 static int s_interconnectWsCount = 0;
 static WsDeviceLiveRateLimit s_deviceLiveRateLimit;
+static SemaphoreHandle_t s_deviceLiveLock = nullptr;
+static esp_timer_handle_t s_deviceLiveFlushTimer = nullptr;
 
 static void broadcastToTrackedWs(
     httpd_handle_t server,
@@ -47,6 +50,22 @@ static void broadcastToTrackedWs(
     size_t length
 );
 static void hostHttpFlushDeviceLiveIfDue(void);
+static void hostHttpArmDeviceLiveFlushTimer(void);
+
+static void hostHttpDeviceLiveLock(void) {
+    if (s_deviceLiveLock == nullptr) {
+        s_deviceLiveLock = xSemaphoreCreateMutex();
+    }
+    if (s_deviceLiveLock != nullptr) {
+        xSemaphoreTake(s_deviceLiveLock, portMAX_DELAY);
+    }
+}
+
+static void hostHttpDeviceLiveUnlock(void) {
+    if (s_deviceLiveLock != nullptr) {
+        xSemaphoreGive(s_deviceLiveLock);
+    }
+}
 
 static void clearDeviceWsClients(void) {
     s_deviceWsCount = 0;
@@ -208,23 +227,104 @@ static void hostHttpSendDeviceUpsert(const uint8_t ieee[8]) {
     broadcastToTrackedWs(s_server, s_deviceWsFds, &s_deviceWsCount, message.c_str(), message.length());
 }
 
+static void hostHttpDeviceLiveFlushTimerCb(void * /*arg*/) {
+    hostHttpFlushDeviceLiveIfDue();
+}
+
+static void hostHttpEnsureDeviceLiveFlushTimer(void) {
+    if (s_deviceLiveFlushTimer != nullptr) {
+        return;
+    }
+    esp_timer_create_args_t args = {};
+    args.callback = &hostHttpDeviceLiveFlushTimerCb;
+    args.arg = nullptr;
+    args.dispatch_method = ESP_TIMER_TASK;
+    args.name = "ws_dev_live";
+    if (esp_timer_create(&args, &s_deviceLiveFlushTimer) != ESP_OK) {
+        s_deviceLiveFlushTimer = nullptr;
+        ESP_LOGW(kLogTag, "ws device live flush timer create failed");
+    }
+}
+
+static void hostHttpStopDeviceLiveFlushTimer(void) {
+    if (s_deviceLiveFlushTimer != nullptr) {
+        esp_timer_stop(s_deviceLiveFlushTimer);
+    }
+}
+
+static void hostHttpArmDeviceLiveFlushTimer(void) {
+#if CONFIG_HTTPD_WS_SUPPORT
+    SettingsManager *settings = hostProductSettingsManager();
+    if (settings == nullptr) {
+        return;
+    }
+    hostHttpEnsureDeviceLiveFlushTimer();
+    if (s_deviceLiveFlushTimer == nullptr) {
+        return;
+    }
+    hostHttpDeviceLiveLock();
+    const uint32_t nowMs = hostHttpNowMs();
+    const uint16_t intervalMs = settings->wsBroadcastRateLimitMs();
+    const uint32_t waitMs = s_deviceLiveRateLimit.msUntilReady(nowMs, intervalMs);
+    const bool arm = waitMs != UINT32_MAX && waitMs > 0;
+    hostHttpDeviceLiveUnlock();
+    hostHttpStopDeviceLiveFlushTimer();
+    if (!arm) {
+        return;
+    }
+    // Deadline flush: accumulated events fire when the rate window ends,
+    // without waiting for another inbound device event.
+    const esp_err_t err = esp_timer_start_once(
+        s_deviceLiveFlushTimer,
+        (uint64_t)waitMs * 1000ULL
+    );
+    if (err != ESP_OK) {
+        ESP_LOGW(kLogTag, "ws device live flush timer arm failed: %s", esp_err_to_name(err));
+    }
+#endif
+}
+
 static void hostHttpFlushDeviceLiveIfDue(void) {
 #if CONFIG_HTTPD_WS_SUPPORT
-    if (s_server == nullptr || !s_deviceLiveRateLimit.anyPending()) {
+    if (s_server == nullptr) {
         return;
     }
     SettingsManager *settings = hostProductSettingsManager();
     if (settings == nullptr) {
         return;
     }
+    uint8_t batch[WsDeviceLiveRateLimit::kMaxPending][8];
+    int count = 0;
+    hostHttpDeviceLiveLock();
     const uint32_t nowMs = hostHttpNowMs();
     const uint16_t intervalMs = settings->wsBroadcastRateLimitMs();
-    if (!s_deviceLiveRateLimit.ready(nowMs, intervalMs)) {
+    count = s_deviceLiveRateLimit.harvestDue(
+        nowMs,
+        intervalMs,
+        batch,
+        WsDeviceLiveRateLimit::kMaxPending
+    );
+    const bool stillPending = s_deviceLiveRateLimit.anyPending();
+    hostHttpDeviceLiveUnlock();
+    if (count <= 0) {
+        if (stillPending) {
+            hostHttpArmDeviceLiveFlushTimer();
+        } else {
+            hostHttpStopDeviceLiveFlushTimer();
+        }
         return;
     }
-    s_deviceLiveRateLimit.flush(nowMs, [](const uint8_t pendingIeee[8]) {
-        hostHttpSendDeviceUpsert(pendingIeee);
-    });
+    hostHttpStopDeviceLiveFlushTimer();
+    for (int i = 0; i < count; i++) {
+        hostHttpSendDeviceUpsert(batch[i]);
+    }
+    // If anything was re-noted during send, arm the next window deadline.
+    hostHttpDeviceLiveLock();
+    const bool needsArm = s_deviceLiveRateLimit.anyPending();
+    hostHttpDeviceLiveUnlock();
+    if (needsArm) {
+        hostHttpArmDeviceLiveFlushTimer();
+    }
 #endif
 }
 
@@ -668,10 +768,12 @@ static bool startServerOnce(void) {
 
 bool hostHttpBegin(void) {
     hostAuthBegin();
+    hostHttpEnsureDeviceLiveFlushTimer();
     return startServerOnce();
 }
 
 void hostHttpEnd(void) {
+    hostHttpStopDeviceLiveFlushTimer();
     if (s_server == nullptr) {
         return;
     }
@@ -686,20 +788,38 @@ void hostHttpNotifyDeviceLiveChanged(const uint8_t ieee[8]) {
     if (s_server == nullptr || ieee == nullptr || s_deviceWsCount <= 0) {
         return;
     }
+    SettingsManager *settings = hostProductSettingsManager();
+    if (settings == nullptr) {
+        return;
+    }
+    hostHttpDeviceLiveLock();
     s_deviceLiveRateLimit.note(ieee);
-    hostHttpFlushDeviceLiveIfDue();
+    const uint32_t nowMs = hostHttpNowMs();
+    const uint16_t intervalMs = settings->wsBroadcastRateLimitMs();
+    const bool dueNow = s_deviceLiveRateLimit.ready(nowMs, intervalMs);
+    hostHttpDeviceLiveUnlock();
+    if (dueNow) {
+        hostHttpFlushDeviceLiveIfDue();
+    } else {
+        // Window still open: keep collecting and guarantee a deadline flush.
+        hostHttpArmDeviceLiveFlushTimer();
+    }
 #else
     (void)ieee;
 #endif
 }
 
 void hostHttpPumpDeviceLiveBroadcasts(void) {
+    // Backup path if the one-shot timer is unavailable; deadline timer is primary.
     hostHttpFlushDeviceLiveIfDue();
 }
 
 void hostHttpBroadcastDevicesReload(void) {
 #if CONFIG_HTTPD_WS_SUPPORT
+    hostHttpStopDeviceLiveFlushTimer();
+    hostHttpDeviceLiveLock();
     s_deviceLiveRateLimit.clearAll();
+    hostHttpDeviceLiveUnlock();
     static const char kReload[] = "{\"op\":\"reload\"}";
     broadcastToTrackedWs(s_server, s_deviceWsFds, &s_deviceWsCount, kReload, sizeof(kReload) - 1);
 #endif
@@ -717,7 +837,13 @@ void hostHttpBroadcastDeviceRemoved(const uint8_t ieee[8]) {
     if (s_server == nullptr || ieee == nullptr) {
         return;
     }
+    hostHttpDeviceLiveLock();
     s_deviceLiveRateLimit.clearIeee(ieee);
+    const bool stillPending = s_deviceLiveRateLimit.anyPending();
+    hostHttpDeviceLiveUnlock();
+    if (!stillPending) {
+        hostHttpStopDeviceLiveFlushTimer();
+    }
     SettingsManager *settings = hostProductSettingsManager();
     if (settings == nullptr || settings->deviceMap() == nullptr) {
         return;

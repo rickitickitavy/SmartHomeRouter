@@ -1196,12 +1196,16 @@ void WebConsole::flushDeviceLiveBroadcastsIfDue() {
     }
     const uint32_t nowMs = millis();
     const uint16_t intervalMs = settingsManager->wsBroadcastRateLimitMs();
-    if (!deviceLiveRateLimit.ready(nowMs, intervalMs)) {
-        return;
+    uint8_t batch[WsDeviceLiveRateLimit::kMaxPending][8];
+    const int count = deviceLiveRateLimit.harvestDue(
+        nowMs,
+        intervalMs,
+        batch,
+        WsDeviceLiveRateLimit::kMaxPending
+    );
+    for (int i = 0; i < count; i++) {
+        broadcastDeviceUpsert(batch[i]);
     }
-    deviceLiveRateLimit.flush(nowMs, [this](const uint8_t pendingIeee[8]) {
-        broadcastDeviceUpsert(pendingIeee);
-    });
 }
 
 void WebConsole::notifyDeviceLiveChanged(const uint8_t ieee[8]) {
@@ -1209,6 +1213,8 @@ void WebConsole::notifyDeviceLiveChanged(const uint8_t ieee[8]) {
         return;
     }
     deviceLiveRateLimit.note(ieee);
+    // loop() deadline-pumps so accumulated events flush when the window ends
+    // even if no further device events arrive.
     flushDeviceLiveBroadcastsIfDue();
 }
 
