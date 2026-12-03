@@ -38,6 +38,7 @@
 #include "esp_http_server.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_ota_ops.h"
 #include "esp_timer.h"
 #include "lwip/tcp.h"
 #include "lwip/priv/tcp_priv.h"
@@ -2156,6 +2157,17 @@ static esp_err_t handleHardwarePost(httpd_req_t *request) {
         s_settings->blueLedBrightness(),
         s_settings->greenLedBrightness()
     );
+    if (s_history != nullptr) {
+        s_history->setRetention(
+            s_settings->historyMaxStoreDays(),
+            s_settings->historySweepIntervalMin()
+        );
+        s_history->setSdBackupIntervalMin(s_settings->historySdBackupIntervalMin());
+        s_history->setFlashPersist(
+            s_settings->historyPersistFlash(),
+            s_settings->historyFlashBackupIntervalMin()
+        );
+    }
     return sendText(request, "200 OK", "text/plain", "Saved");
 }
 
@@ -2275,6 +2287,25 @@ static void registerUri(httpd_handle_t server, const char *uri, httpd_method_t m
 bool hostProductBegin(void) {
     LOGGER.begin();
     LOGGER.setRoleLabel("host");
+
+    // With CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE, a new OTA image boots once as
+    // PENDING_VERIFY. Confirm here so a later reboot does not roll back.
+    {
+        const esp_partition_t *running = esp_ota_get_running_partition();
+        esp_ota_img_states_t otaState = ESP_OTA_IMG_UNDEFINED;
+        if (running != nullptr
+            && esp_ota_get_state_partition(running, &otaState) == ESP_OK
+            && otaState == ESP_OTA_IMG_PENDING_VERIFY) {
+            const esp_err_t markErr = esp_ota_mark_app_valid_cancel_rollback();
+            if (markErr == ESP_OK) {
+                LOGGER.info("OTA image marked valid (rollback cancelled)");
+            } else {
+                LOGGER.warning(
+                    String("OTA mark valid failed: ") + esp_err_to_name(markErr)
+                );
+            }
+        }
+    }
 
     s_settings = new SettingsManager();
     s_settings->readSettings();

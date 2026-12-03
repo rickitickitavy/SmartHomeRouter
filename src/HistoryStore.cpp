@@ -19,11 +19,33 @@ constexpr size_t kReportableValueTextMaxChars = kHistoryValueTextMaxChars;
 #endif
 
 #include <math.h>
+#include <stdarg.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
 namespace {
+
+#if !defined(HISTORY_STORE_UNIT_TEST)
+void historyLogInfo(const char *fmt, ...) {
+    char message[220];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(message, sizeof(message), fmt, args);
+    va_end(args);
+    LOGGER.info(message);
+}
+
+void historyLogWarning(const char *fmt, ...) {
+    char message[220];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(message, sizeof(message), fmt, args);
+    va_end(args);
+    LOGGER.warning(message);
+}
+#endif
 
 constexpr size_t kSeriesCapacityMax = 256;
 constexpr time_t kSaneUnixFloor = 1700000000;
@@ -1128,6 +1150,12 @@ void HistoryStore::setSdBackupIntervalMin(uint16_t minutes) {
     if (persistOnSd()) {
         lastSdBackupMs = millis();
     }
+#if !defined(HISTORY_STORE_UNIT_TEST)
+    historyLogInfo("History SD backup interval applied: %u min (persistOnSd=%d)",
+        (unsigned)sdBackupIntervalMinutes,
+        persistOnSd() ? 1 : 0
+    );
+#endif
 }
 
 void HistoryStore::setFlashPersist(bool enabled, uint16_t intervalMin) {
@@ -1147,6 +1175,12 @@ void HistoryStore::setFlashPersist(bool enabled, uint16_t intervalMin) {
     if (flashPersistEnabled) {
         lastFlashBackupMs = millis();
     }
+#if !defined(HISTORY_STORE_UNIT_TEST)
+    historyLogInfo("History flash persist applied: enabled=%d interval=%u min",
+        flashPersistEnabled ? 1 : 0,
+        (unsigned)flashBackupIntervalMinutes
+    );
+#endif
 #endif
 }
 
@@ -1190,13 +1224,16 @@ void HistoryStore::loop() {
         const unsigned long backupIntervalMs =
             (unsigned long)sdBackupIntervalMinutes * 60000UL;
         if (millis() - lastSdBackupMs >= backupIntervalMs) {
-            LOGGER.info("History SD periodic backup start");
+            historyLogInfo("History SD periodic backup start (interval=%u min, slabUsed=%lu KiB)",
+                (unsigned)sdBackupIntervalMinutes,
+                (unsigned long)stats().slabUsedKiB
+            );
             if (persistSnapshot()) {
                 lastSdBackupMs = millis();
                 LOGGER.info("History SD periodic backup ok");
             } else {
                 lastSdBackupMs = millis();
-                LOGGER.warning("History SD periodic backup failed");
+                LOGGER.warning("History SD periodic backup failed (see prior History * reason)");
             }
         }
     }
@@ -1206,13 +1243,16 @@ void HistoryStore::loop() {
         const unsigned long flashIntervalMs =
             (unsigned long)flashBackupIntervalMinutes * 60000UL;
         if (millis() - lastFlashBackupMs >= flashIntervalMs) {
-            LOGGER.info("History flash periodic backup start");
+            historyLogInfo("History flash periodic backup start (interval=%u min, slabUsed=%lu KiB)",
+                (unsigned)flashBackupIntervalMinutes,
+                (unsigned long)stats().slabUsedKiB
+            );
             if (persistSnapshot()) {
                 lastFlashBackupMs = millis();
                 LOGGER.info("History flash periodic backup ok");
             } else {
                 lastFlashBackupMs = millis();
-                LOGGER.warning("History flash periodic backup failed");
+                LOGGER.warning("History flash periodic backup failed (see prior History * reason)");
             }
         }
     }
@@ -1547,7 +1587,19 @@ bool HistoryStore::littleFsHasConfigSafeSpace(size_t extraBytes) const {
     const size_t total = LittleFS.totalBytes();
     const size_t used = LittleFS.usedBytes();
     const size_t freeBytes = total > used ? (total - used) : 0;
-    return freeBytes >= (extraBytes + kSnapshotConfigHeadroomBytes);
+    const size_t needed = extraBytes + kSnapshotConfigHeadroomBytes;
+    if (freeBytes >= needed) {
+        return true;
+    }
+    historyLogWarning("History LittleFS space short: free=%lu need=%lu (snap=%lu + headroom=%lu) used=%lu total=%lu",
+        (unsigned long)freeBytes,
+        (unsigned long)needed,
+        (unsigned long)extraBytes,
+        (unsigned long)kSnapshotConfigHeadroomBytes,
+        (unsigned long)used,
+        (unsigned long)total
+    );
+    return false;
 #endif
 }
 
@@ -1611,6 +1663,337 @@ void HistoryStore::discardSnapshotFile() {
 #endif
 }
 
+bool HistoryStore::writeSnapshotStreaming() const {
+#if defined(HISTORY_STORE_UNIT_TEST)
+    return false;
+#else
+    if (!available() || series == nullptr) {
+        return false;
+    }
+
+    const uint16_t mapCap = pageCount > 0 ? pageCount : 1;
+    uint16_t *slotMap = (uint16_t *)heap_caps_malloc(
+        (size_t)mapCap * sizeof(uint16_t),
+        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT
+    );
+    if (slotMap == nullptr) {
+        slotMap = (uint16_t *)malloc((size_t)mapCap * sizeof(uint16_t));
+    }
+    uint32_t *oldSlots = (uint32_t *)heap_caps_malloc(
+        (size_t)mapCap * sizeof(uint32_t),
+        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT
+    );
+    if (oldSlots == nullptr) {
+        oldSlots = (uint32_t *)malloc((size_t)mapCap * sizeof(uint32_t));
+    }
+    if (slotMap == nullptr || oldSlots == nullptr) {
+        historyLogWarning(
+            "History stream snapshot: map alloc failed (mapCap=%u)",
+            (unsigned)mapCap
+        );
+        free(slotMap);
+        free(oldSlots);
+        return false;
+    }
+    for (uint16_t i = 0; i < mapCap; i++) {
+        slotMap[i] = 0xFFFFu;
+    }
+
+    uint16_t usedSeries = 0;
+    uint16_t packedPageCount = 0;
+    for (uint16_t index = 0; index < seriesCapacity; index++) {
+        if (!series[index].used || series[index].entryBytes == nullptr) {
+            continue;
+        }
+        usedSeries++;
+        const uint16_t count = entryPageCount(&series[index]);
+        if (count == 0) {
+            continue;
+        }
+        EntryHeader *header = entryHeader(&series[index]);
+        PageRecord *records = entryPageRecords(&series[index]);
+        uint16_t pageIndex = header->oldestIndex;
+        for (uint16_t n = 0; n < count; n++) {
+            const uint32_t slot = records[pageIndex].pageSlot;
+            if (slot != 0xFFFFFFFFu && slot < mapCap && slotMap[slot] == 0xFFFFu) {
+                if (packedPageCount >= mapCap) {
+                    free(slotMap);
+                    free(oldSlots);
+                    return false;
+                }
+                slotMap[slot] = packedPageCount;
+                oldSlots[packedPageCount] = slot;
+                packedPageCount++;
+            }
+            pageIndex = (uint16_t)((pageIndex + 1) % maxPagesPerEntry);
+        }
+    }
+
+    const size_t payloadSeriesBytes =
+        (size_t)usedSeries * (sizeof(SnapshotSeriesHeader) + (size_t)entrySize);
+    const size_t payloadPageBytes = (size_t)packedPageCount * HISTORY_PAGE_BYTES;
+    const size_t totalLen = sizeof(SnapshotFileHeader) + payloadSeriesBytes + payloadPageBytes;
+    historyLogInfo(
+        "History stream snapshot: series=%u packedPages=%u total=%lu KiB",
+        (unsigned)usedSeries,
+        (unsigned)packedPageCount,
+        (unsigned long)((totalLen + 1023u) / 1024u)
+    );
+
+    SnapshotFileHeader fileHeader{};
+    fileHeader.magic = kSnapshotMagic;
+    fileHeader.formatVersion = kSnapshotFormatVersion;
+    fileHeader.entrySize = entrySize;
+    fileHeader.pageBytes = HISTORY_PAGE_BYTES;
+    fileHeader.seriesCount = usedSeries;
+    fileHeader.packedPageCount = packedPageCount;
+    fileHeader.reserved0 = 0;
+    fileHeader.valuesStored = countValuesInPages();
+    fileHeader.payloadCrc = 0;
+
+    auto writeAll = [](File &out, const uint8_t *data, size_t len) -> bool {
+        size_t offset = 0;
+        while (offset < len) {
+            const size_t wrote = out.write(data + offset, len - offset);
+            if (wrote == 0) {
+                return false;
+            }
+            offset += wrote;
+        }
+        return true;
+    };
+
+    auto finishCommit = [&](File &out, bool onSd) -> bool {
+        uint32_t crc = 0xFFFFFFFFu;
+        // Payload CRC while streaming series + pages (header already written with crc=0).
+        for (uint16_t index = 0; index < seriesCapacity; index++) {
+            if (!series[index].used || series[index].entryBytes == nullptr) {
+                continue;
+            }
+            SnapshotSeriesHeader seriesHeader{};
+            memcpy(seriesHeader.ieee, series[index].key.ieee, 8);
+            seriesHeader.kind = (uint8_t)series[index].key.kind;
+            seriesHeader.channel = series[index].key.channel;
+            seriesHeader.cluster = series[index].key.cluster;
+            seriesHeader.attribute = series[index].key.attribute;
+            seriesHeader.valueType = (uint8_t)series[index].valueType;
+            seriesHeader.blockLength = series[index].blockLength;
+            seriesHeader.hasLast = series[index].hasLast ? 1 : 0;
+            seriesHeader.epsilon = series[index].epsilon;
+            seriesHeader.lastFloat = series[index].lastFloat;
+            seriesHeader.lastInt = series[index].lastInt;
+            seriesHeader.lastBool = series[index].lastBool ? 1 : 0;
+            memset(seriesHeader.lastString, 0, kHistoryValueTextMaxLen);
+            if (series[index].lastString != nullptr) {
+                memcpy(seriesHeader.lastString, series[index].lastString, kHistoryValueTextMaxLen);
+                seriesHeader.lastString[kHistoryValueTextMaxChars] = '\0';
+            }
+            if (!writeAll(out, (const uint8_t *)&seriesHeader, sizeof(seriesHeader))) {
+                return false;
+            }
+            crc = crc32Update(crc, (const uint8_t *)&seriesHeader, sizeof(seriesHeader));
+
+            uint8_t *entryCopy = (uint8_t *)malloc(entrySize);
+            if (entryCopy == nullptr) {
+                return false;
+            }
+            memcpy(entryCopy, series[index].entryBytes, entrySize);
+            PageRecord *outRecords = (PageRecord *)(entryCopy + HISTORY_ENTRY_HEADER_BYTES);
+            for (uint16_t pageIndex = 0; pageIndex < maxPagesPerEntry; pageIndex++) {
+                const uint32_t slot = outRecords[pageIndex].pageSlot;
+                if (slot != 0xFFFFFFFFu && slot < mapCap && slotMap[slot] != 0xFFFFu) {
+                    outRecords[pageIndex].pageSlot = slotMap[slot];
+                } else if (slot != 0xFFFFFFFFu) {
+                    outRecords[pageIndex].pageSlot = 0xFFFFFFFFu;
+                }
+            }
+            if (!writeAll(out, entryCopy, entrySize)) {
+                free(entryCopy);
+                return false;
+            }
+            crc = crc32Update(crc, entryCopy, entrySize);
+            free(entryCopy);
+        }
+        for (uint16_t packed = 0; packed < packedPageCount; packed++) {
+            const uint8_t *src = pagePtr((uint16_t)oldSlots[packed]);
+            if (src == nullptr) {
+                return false;
+            }
+            if (!writeAll(out, src, HISTORY_PAGE_BYTES)) {
+                return false;
+            }
+            crc = crc32Update(crc, src, HISTORY_PAGE_BYTES);
+        }
+        fileHeader.payloadCrc = crc32Finish(crc);
+        out.flush();
+        if (!out.seek(offsetof(SnapshotFileHeader, payloadCrc))) {
+            return false;
+        }
+        if (!writeAll(out, (const uint8_t *)&fileHeader.payloadCrc, sizeof(fileHeader.payloadCrc))) {
+            return false;
+        }
+        out.flush();
+        out.close();
+        (void)onSd;
+        return true;
+    };
+
+#if defined(BOARD_HOST_P4)
+    if (persistOnSd()) {
+        if (sdBackend == nullptr || !sdBackend->remount()) {
+            historyLogWarning("History stream SD: remount failed");
+            free(slotMap);
+            free(oldSlots);
+            return false;
+        }
+        SD_MMC.mkdir(kSnapshotDir);
+        if (SD_MMC.exists(kSnapshotTempPath)) {
+            SD_MMC.remove(kSnapshotTempPath);
+        }
+        sdBackend->refreshSizeCache();
+        const uint64_t totalBytes = SD_MMC.totalBytes();
+        const uint64_t usedBytes = SD_MMC.usedBytes();
+        uint64_t freeBytes = totalBytes > usedBytes ? (totalBytes - usedBytes) : 0;
+        size_t oldSize = 0;
+        if (SD_MMC.exists(kSnapshotPath)) {
+            File oldFile = SD_MMC.open(kSnapshotPath, "r");
+            if (oldFile) {
+                oldSize = (size_t)oldFile.size();
+                oldFile.close();
+            }
+        }
+        if (freeBytes < (uint64_t)totalLen) {
+            if (freeBytes + (uint64_t)oldSize >= (uint64_t)totalLen) {
+                if (!SD_MMC.remove(kSnapshotPath)) {
+                    sdBackend->unmount();
+                    free(slotMap);
+                    free(oldSlots);
+                    return false;
+                }
+            } else {
+                historyLogWarning(
+                    "History stream SD insufficient space: free=%llu need=%lu",
+                    (unsigned long long)freeBytes,
+                    (unsigned long)totalLen
+                );
+                sdBackend->unmount();
+                free(slotMap);
+                free(oldSlots);
+                return false;
+            }
+        }
+        File out = SD_MMC.open(kSnapshotTempPath, "w");
+        if (!out || !writeAll(out, (const uint8_t *)&fileHeader, sizeof(fileHeader))) {
+            if (out) {
+                out.close();
+            }
+            SD_MMC.remove(kSnapshotTempPath);
+            LOGGER.warning("History stream SD: open/header write failed");
+            sdBackend->unmount();
+            free(slotMap);
+            free(oldSlots);
+            return false;
+        }
+        if (!finishCommit(out, true)) {
+            out.close();
+            SD_MMC.remove(kSnapshotTempPath);
+            LOGGER.warning("History stream SD: payload write failed");
+            sdBackend->unmount();
+            free(slotMap);
+            free(oldSlots);
+            return false;
+        }
+        if (SD_MMC.exists(kSnapshotPath) && !SD_MMC.remove(kSnapshotPath)) {
+            LOGGER.warning("History stream SD: remove old failed");
+            sdBackend->unmount();
+            free(slotMap);
+            free(oldSlots);
+            return false;
+        }
+        if (!SD_MMC.rename(kSnapshotTempPath, kSnapshotPath)) {
+            LOGGER.error("History stream SD: rename failed");
+            sdBackend->unmount();
+            free(slotMap);
+            free(oldSlots);
+            return false;
+        }
+        sdBackend->setHistorySnapshotBytes(totalLen);
+        sdBackend->refreshSizeCache();
+        sdBackend->unmount();
+        free(slotMap);
+        free(oldSlots);
+        LOGGER.info("History stream SD snapshot ok");
+        return true;
+    }
+#endif
+
+    if (LittleFS.exists(kSnapshotTempPath)) {
+        LittleFS.remove(kSnapshotTempPath);
+    }
+    size_t oldFlashSize = 0;
+    if (LittleFS.exists(kSnapshotPath)) {
+        File oldFlash = LittleFS.open(kSnapshotPath, "r");
+        if (oldFlash) {
+            oldFlashSize = (size_t)oldFlash.size();
+            oldFlash.close();
+        }
+    }
+    if (!littleFsHasConfigSafeSpace(totalLen)) {
+        const size_t total = LittleFS.totalBytes();
+        const size_t used = LittleFS.usedBytes();
+        const size_t freeBytes = total > used ? (total - used) : 0;
+        if (freeBytes + oldFlashSize >= totalLen + kSnapshotConfigHeadroomBytes) {
+            if (!LittleFS.remove(kSnapshotPath)) {
+                free(slotMap);
+                free(oldSlots);
+                return false;
+            }
+        } else {
+            free(slotMap);
+            free(oldSlots);
+            return false;
+        }
+        if (!littleFsHasConfigSafeSpace(totalLen)) {
+            free(slotMap);
+            free(oldSlots);
+            return false;
+        }
+    }
+    LittleFS.mkdir(kSnapshotDir);
+    File out = LittleFS.open(kSnapshotTempPath, "w");
+    if (!out || !writeAll(out, (const uint8_t *)&fileHeader, sizeof(fileHeader))) {
+        if (out) {
+            out.close();
+        }
+        LittleFS.remove(kSnapshotTempPath);
+        free(slotMap);
+        free(oldSlots);
+        return false;
+    }
+    if (!finishCommit(out, false)) {
+        out.close();
+        LittleFS.remove(kSnapshotTempPath);
+        free(slotMap);
+        free(oldSlots);
+        return false;
+    }
+    if (LittleFS.exists(kSnapshotPath)) {
+        LittleFS.remove(kSnapshotPath);
+    }
+    if (!LittleFS.rename(kSnapshotTempPath, kSnapshotPath)) {
+        LittleFS.remove(kSnapshotTempPath);
+        free(slotMap);
+        free(oldSlots);
+        return false;
+    }
+    cachedFlashSnapshotKiB = (uint32_t)((totalLen + 512u) / 1024u);
+    free(slotMap);
+    free(oldSlots);
+    historyLogInfo("History stream LittleFS snapshot ok (%lu KiB)", (unsigned long)cachedFlashSnapshotKiB);
+    return true;
+#endif
+}
+
 bool HistoryStore::writeSnapshotFile(const uint8_t *bytes, size_t len) const {
 #if defined(HISTORY_STORE_UNIT_TEST)
     (void)bytes;
@@ -1618,20 +2001,74 @@ bool HistoryStore::writeSnapshotFile(const uint8_t *bytes, size_t len) const {
     return false;
 #else
     if (bytes == nullptr || len == 0) {
+        LOGGER.warning("History writeSnapshotFile: empty buffer");
         return false;
     }
 #if defined(BOARD_HOST_P4)
     if (persistOnSd()) {
         if (sdBackend == nullptr) {
+            LOGGER.warning("History SD save: sdBackend null");
             return false;
         }
-        LOGGER.info("History SD save: mount then 3-step commit");
+        historyLogInfo("History SD save: mount then 3-step commit (snapshot=%lu B / %lu KiB)",
+            (unsigned long)len,
+            (unsigned long)((len + 1023u) / 1024u)
+        );
         if (!sdBackend->remount()) {
+            LOGGER.warning("History SD remount failed before save");
             return false;
         }
         SD_MMC.mkdir(kSnapshotDir);
+        if (SD_MMC.exists(kSnapshotTempPath)) {
+            LOGGER.info("History SD reclaim leftover temp before save");
+            SD_MMC.remove(kSnapshotTempPath);
+        }
 
-        // Step 1: write all temp files. On any failure, leave old files intact.
+        sdBackend->refreshSizeCache();
+        const uint64_t totalBytes = SD_MMC.totalBytes();
+        const uint64_t usedBytes = SD_MMC.usedBytes();
+        uint64_t freeBytes = totalBytes > usedBytes ? (totalBytes - usedBytes) : 0;
+        size_t oldSize = 0;
+        if (SD_MMC.exists(kSnapshotPath)) {
+            File oldFile = SD_MMC.open(kSnapshotPath, "r");
+            if (oldFile) {
+                oldSize = (size_t)oldFile.size();
+                oldFile.close();
+            }
+        }
+        historyLogInfo("History SD space: free=%llu B old=%lu B need=%lu B (cap=%u MB freeMb=%u)",
+            (unsigned long long)freeBytes,
+            (unsigned long)oldSize,
+            (unsigned long)len,
+            (unsigned)sdBackend->capacityMb(),
+            (unsigned)sdBackend->freeMb()
+        );
+        if (freeBytes < (uint64_t)len) {
+            if (freeBytes + (uint64_t)oldSize >= (uint64_t)len) {
+                historyLogWarning("History SD free %llu < snapshot %lu; removing old (%lu) to make room",
+                    (unsigned long long)freeBytes,
+                    (unsigned long)len,
+                    (unsigned long)oldSize
+                );
+                if (!SD_MMC.remove(kSnapshotPath)) {
+                    LOGGER.warning("History SD could not remove old snapshot for space");
+                    sdBackend->unmount();
+                    return false;
+                }
+                freeBytes += (uint64_t)oldSize;
+                oldSize = 0;
+            } else {
+                historyLogWarning("History SD insufficient space: free=%llu old=%lu need=%lu",
+                    (unsigned long long)freeBytes,
+                    (unsigned long)oldSize,
+                    (unsigned long)len
+                );
+                sdBackend->unmount();
+                return false;
+            }
+        }
+
+        // Step 1: write all temp files. On any failure, leave old files intact when still present.
         File out = SD_MMC.open(kSnapshotTempPath, "w");
         if (!out) {
             LOGGER.warning("History SD step1 open temp failed; old files kept");
@@ -1643,7 +2080,10 @@ bool HistoryStore::writeSnapshotFile(const uint8_t *bytes, size_t len) const {
         out.close();
         if (written != len) {
             SD_MMC.remove(kSnapshotTempPath);
-            LOGGER.warning("History SD step1 write incomplete; old files kept");
+            historyLogWarning("History SD step1 write incomplete: wrote=%lu need=%lu; old files kept",
+                (unsigned long)written,
+                (unsigned long)len
+            );
             sdBackend->unmount();
             return false;
         }
@@ -1655,7 +2095,10 @@ bool HistoryStore::writeSnapshotFile(const uint8_t *bytes, size_t len) const {
             }
             if (tempSize != len) {
                 SD_MMC.remove(kSnapshotTempPath);
-                LOGGER.warning("History SD step1 size check failed; old files kept");
+                historyLogWarning("History SD step1 size check failed: temp=%lu need=%lu; old files kept",
+                    (unsigned long)tempSize,
+                    (unsigned long)len
+                );
                 sdBackend->unmount();
                 return false;
             }
@@ -1685,12 +2128,49 @@ bool HistoryStore::writeSnapshotFile(const uint8_t *bytes, size_t len) const {
         return true;
     }
 #endif
+    if (LittleFS.exists(kSnapshotTempPath)) {
+        LOGGER.info("History LittleFS reclaim leftover temp before save");
+        LittleFS.remove(kSnapshotTempPath);
+    }
+    size_t oldFlashSize = 0;
+    if (LittleFS.exists(kSnapshotPath)) {
+        File oldFlash = LittleFS.open(kSnapshotPath, "r");
+        if (oldFlash) {
+            oldFlashSize = (size_t)oldFlash.size();
+            oldFlash.close();
+        }
+    }
     if (!littleFsHasConfigSafeSpace(len)) {
-        return false;
+        const size_t total = LittleFS.totalBytes();
+        const size_t used = LittleFS.usedBytes();
+        const size_t freeBytes = total > used ? (total - used) : 0;
+        if (freeBytes + oldFlashSize >= len + kSnapshotConfigHeadroomBytes) {
+            historyLogWarning("History LittleFS free %lu < need %lu; removing old snapshot (%lu) to make room",
+                (unsigned long)freeBytes,
+                (unsigned long)(len + kSnapshotConfigHeadroomBytes),
+                (unsigned long)oldFlashSize
+            );
+            if (!LittleFS.remove(kSnapshotPath)) {
+                LOGGER.warning("History LittleFS could not remove old snapshot for space");
+                return false;
+            }
+            oldFlashSize = 0;
+        } else {
+            historyLogWarning("History LittleFS insufficient space even with old reclaim: free=%lu old=%lu need=%lu",
+                (unsigned long)freeBytes,
+                (unsigned long)oldFlashSize,
+                (unsigned long)len
+            );
+            return false;
+        }
+        if (!littleFsHasConfigSafeSpace(len)) {
+            return false;
+        }
     }
     LittleFS.mkdir(kSnapshotDir);
     File out = LittleFS.open(kSnapshotTempPath, "w");
     if (!out) {
+        LOGGER.warning("History LittleFS open temp failed");
         return false;
     }
     const size_t written = out.write(bytes, len);
@@ -1698,6 +2178,10 @@ bool HistoryStore::writeSnapshotFile(const uint8_t *bytes, size_t len) const {
     out.close();
     if (written != len) {
         LittleFS.remove(kSnapshotTempPath);
+        historyLogWarning("History LittleFS write incomplete: wrote=%lu need=%lu",
+            (unsigned long)written,
+            (unsigned long)len
+        );
         return false;
     }
     if (LittleFS.exists(kSnapshotPath)) {
@@ -1705,9 +2189,13 @@ bool HistoryStore::writeSnapshotFile(const uint8_t *bytes, size_t len) const {
     }
     if (!LittleFS.rename(kSnapshotTempPath, kSnapshotPath)) {
         LittleFS.remove(kSnapshotTempPath);
+        LOGGER.warning("History LittleFS rename temp→snapshot failed");
         return false;
     }
     cachedFlashSnapshotKiB = (uint32_t)((len + 512u) / 1024u);
+    historyLogInfo("History LittleFS snapshot saved (%lu KiB)",
+        (unsigned long)cachedFlashSnapshotKiB
+    );
     return true;
 #endif
 }
@@ -1799,6 +2287,13 @@ bool HistoryStore::readSnapshotFile(uint8_t **outBytes, size_t *outLen) const {
 
 bool HistoryStore::buildSnapshot(uint8_t **outBytes, size_t *outLen) const {
     if (outBytes == nullptr || outLen == nullptr || !available() || series == nullptr) {
+#if !defined(HISTORY_STORE_UNIT_TEST)
+        historyLogWarning("History buildSnapshot: unavailable (out=%d avail=%d series=%d)",
+            outBytes != nullptr && outLen != nullptr ? 1 : 0,
+            available() ? 1 : 0,
+            series != nullptr ? 1 : 0
+        );
+#endif
         return false;
     }
     *outBytes = nullptr;
@@ -1806,9 +2301,28 @@ bool HistoryStore::buildSnapshot(uint8_t **outBytes, size_t *outLen) const {
 
     uint16_t usedSeries = 0;
     const uint16_t mapCap = pageCount > 0 ? pageCount : 1;
-    uint16_t *slotMap = (uint16_t *)malloc((size_t)mapCap * sizeof(uint16_t));
-    uint32_t *oldSlots = (uint32_t *)malloc((size_t)mapCap * sizeof(uint32_t));
+    uint16_t *slotMap = (uint16_t *)heap_caps_malloc(
+        (size_t)mapCap * sizeof(uint16_t),
+        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT
+    );
+    if (slotMap == nullptr) {
+        slotMap = (uint16_t *)malloc((size_t)mapCap * sizeof(uint16_t));
+    }
+    uint32_t *oldSlots = (uint32_t *)heap_caps_malloc(
+        (size_t)mapCap * sizeof(uint32_t),
+        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT
+    );
+    if (oldSlots == nullptr) {
+        oldSlots = (uint32_t *)malloc((size_t)mapCap * sizeof(uint32_t));
+    }
     if (slotMap == nullptr || oldSlots == nullptr) {
+#if !defined(HISTORY_STORE_UNIT_TEST)
+        historyLogWarning("History buildSnapshot: map alloc failed (mapCap=%u spiram=%u free=%u)",
+            (unsigned)mapCap,
+            (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+            (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT)
+        );
+#endif
         free(slotMap);
         free(oldSlots);
         return false;
@@ -1833,6 +2347,11 @@ bool HistoryStore::buildSnapshot(uint8_t **outBytes, size_t *outLen) const {
             const uint32_t slot = records[pageIndex].pageSlot;
             if (slot != 0xFFFFFFFFu && slot < mapCap && slotMap[slot] == 0xFFFFu) {
                 if (packedPageCount >= mapCap) {
+#if !defined(HISTORY_STORE_UNIT_TEST)
+                    historyLogWarning("History buildSnapshot: packedPageCount overflow (mapCap=%u)",
+                        (unsigned)mapCap
+                    );
+#endif
                     free(slotMap);
                     free(oldSlots);
                     return false;
@@ -1849,11 +2368,27 @@ bool HistoryStore::buildSnapshot(uint8_t **outBytes, size_t *outLen) const {
         (size_t)usedSeries * (sizeof(SnapshotSeriesHeader) + (size_t)entrySize);
     const size_t payloadPageBytes = (size_t)packedPageCount * HISTORY_PAGE_BYTES;
     const size_t totalLen = sizeof(SnapshotFileHeader) + payloadSeriesBytes + payloadPageBytes;
+#if !defined(HISTORY_STORE_UNIT_TEST)
+    historyLogInfo("History buildSnapshot: series=%u packedPages=%u total=%lu B (%lu KiB) spiramFree=%u",
+        (unsigned)usedSeries,
+        (unsigned)packedPageCount,
+        (unsigned long)totalLen,
+        (unsigned long)((totalLen + 1023u) / 1024u),
+        (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM)
+    );
+#endif
     uint8_t *bytes = (uint8_t *)heap_caps_malloc(totalLen, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (bytes == nullptr) {
         bytes = (uint8_t *)malloc(totalLen);
     }
     if (bytes == nullptr) {
+#if !defined(HISTORY_STORE_UNIT_TEST)
+        historyLogWarning("History buildSnapshot: buffer alloc failed for %lu B (spiram=%u heap=%u)",
+            (unsigned long)totalLen,
+            (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+            (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT)
+        );
+#endif
         free(slotMap);
         free(oldSlots);
         return false;
@@ -1913,6 +2448,12 @@ bool HistoryStore::buildSnapshot(uint8_t **outBytes, size_t *outLen) const {
     for (uint16_t packed = 0; packed < packedPageCount; packed++) {
         const uint8_t *src = pagePtr((uint16_t)oldSlots[packed]);
         if (src == nullptr) {
+#if !defined(HISTORY_STORE_UNIT_TEST)
+            historyLogWarning("History buildSnapshot: missing page slot=%lu at packed=%u",
+                (unsigned long)oldSlots[packed],
+                (unsigned)packed
+            );
+#endif
             free(slotMap);
             free(oldSlots);
             free(bytes);
@@ -2159,14 +2700,34 @@ bool HistoryStore::applySnapshot(const uint8_t *bytes, size_t len) {
 
 bool HistoryStore::persistSnapshot() {
     if (!available()) {
+#if !defined(HISTORY_STORE_UNIT_TEST)
+        LOGGER.warning("History persistSnapshot: store unavailable");
+#endif
         return false;
     }
+#if !defined(HISTORY_STORE_UNIT_TEST)
+    // Prefer streaming: near a full slab there is often not a second contiguous SPIRAM copy.
+    if (writeSnapshotStreaming()) {
+        return true;
+    }
+    LOGGER.warning("History persistSnapshot: streaming write failed; trying buffered");
+#endif
     uint8_t *bytes = nullptr;
     size_t len = 0;
     if (!buildSnapshot(&bytes, &len) || bytes == nullptr) {
+#if !defined(HISTORY_STORE_UNIT_TEST)
+        LOGGER.warning("History persistSnapshot: buildSnapshot failed");
+#endif
         return false;
     }
     const bool ok = writeSnapshotFile(bytes, len);
+#if !defined(HISTORY_STORE_UNIT_TEST)
+    if (!ok) {
+        historyLogWarning("History persistSnapshot: writeSnapshotFile failed (len=%lu)",
+            (unsigned long)len
+        );
+    }
+#endif
     free(bytes);
     return ok;
 }

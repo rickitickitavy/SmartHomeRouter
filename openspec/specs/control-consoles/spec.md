@@ -395,7 +395,7 @@ A simple-user session MUST receive layouts only for that user’s assigned activ
 - **THEN** the host does not return that console’s layout
 
 ### Requirement: Console data is heap-grown with Wi-Fi headroom
-Console objects, widget lists, device bindings, and each user’s assigned-console list MUST be allocated at runtime (no compile-time arrays of consoles, widgets, or bindings). The host MUST refuse a create or grow that would leave too little free heap for AsyncWebServer and Wi‑Fi, and MUST free heap when a console, widget, binding, or assignment is removed.
+Console objects, widget lists, device bindings, and each user’s assigned-console list MUST be allocated at runtime (no compile-time arrays of consoles, widgets, or bindings). The host MUST refuse a create or grow that would leave too little free heap for the HTTP console server and Wi‑Fi, and MUST free heap when a console, widget, binding, or assignment is removed.
 
 #### Scenario: Grow then shrink
 - **WHEN** an editor adds a widget and later deletes that widget and saves

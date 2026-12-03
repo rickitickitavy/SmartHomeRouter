@@ -39,7 +39,7 @@ The firmware MUST serve an HTTP web console on port 80 whenever Wi-Fi AP or STA 
 ### Requirement: Console stays reachable after STA address refresh
 When the host is in STA mode and the station obtains an IPv4 address after a disconnect, roam, or DHCP renew, the HTTP web console on port 80 MUST answer on that current STA address. ICMP reachability and MQTT client traffic MUST NOT be treated as proof that the console is already bound. The first HTTP bind after a successful boot join MUST remain the bind used until a later STA address event; that first bind MUST NOT be torn down immediately. USB CLI, MQTT, and Zigbee/SPI control MUST keep working while the console listen socket is rebound.
 
-On **ESP32-P4** hosts (Wi‑Fi via ESP-Hosted C6), the same reachability rule MUST also hold after a Hosted transport or remote Wi‑Fi stack recovery that leaves STA usable again even when classic Arduino STA disconnect / lost-IP / GOT_IP edges (and a polled `WL_CONNECTED` drop) did not fire. That Hosted recovery MUST arm the same console listen rebind path used after STA GOT_IP, and the rebind MUST run from the normal host service loop (not from a Wi‑Fi/Hosted event task). ESP32-S3 host behavior for this requirement MUST remain unchanged by this change.
+On **ESP32-P4** hosts (Wi‑Fi via ESP-Hosted C6), the same reachability rule MUST also hold after a Hosted transport or remote Wi‑Fi stack recovery that leaves STA usable again even when classic STA disconnect / lost-IP / GOT_IP edges (and a polled connected-state drop) did not fire. That Hosted recovery MUST arm the same console listen rebind path used after STA GOT_IP, and the rebind MUST run from the normal host service loop (not from a Wi‑Fi/Hosted event task). ESP32-S3 host behavior for this requirement MUST remain unchanged by this change.
 
 #### Scenario: Console answers after STA reconnect
 - **WHEN** STA drops and later has an IPv4 address again
@@ -1284,7 +1284,7 @@ The host web console MUST collect each authenticated JSON POST body with a fixed
 - **THEN** each request uses only its own collected body when the handler runs
 
 ### Requirement: Large console JSON does not grow unbounded Strings
-Device-list, settings-export, and gateway-status JSON responses served by the host MUST be produced without unbounded Arduino `String` concatenation that reallocates for every field. The operator-visible JSON field set for those APIs MUST remain compatible with the existing console.
+Device-list, settings-export, and gateway-status JSON responses served by the host MUST be produced without unbounded heap string concatenation that reallocates for every field. The operator-visible JSON field set for those APIs MUST remain compatible with the existing console.
 
 #### Scenario: Devices list still loads
 - **WHEN** a signed-in operator opens Devices after this change
@@ -2735,7 +2735,6 @@ On the ESP32-S3 and ESP32-P4 hosts, if PSRAM cannot hold a JSON response larger 
 #### Scenario: PSRAM exhaustion on a response
 - **WHEN** an S3 or P4 host cannot allocate PSRAM for a JSON response larger than 4096 bytes
 - **THEN** the host responds with HTTP 507 and does not allocate that document on internal heap
-
 
 ### Requirement: System Interconnection tab after Log
 When System is selected, the console MUST show an **Interconnection** nested tab immediately after **Log**. Only `isAdmin` MUST use Interconnection. The tab MUST load and save interconnect settings (router name, network role, interconnect TCP port) and MUST show role-specific controls (Main paired table and Pair; Repeater Pair to host and Main status). Changing network role MUST require two confirmation steps before the role is saved and paired peers are cleared.

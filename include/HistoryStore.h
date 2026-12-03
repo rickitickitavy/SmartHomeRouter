@@ -270,6 +270,8 @@ private:
     uint32_t crc32Finish(uint32_t crc) const;
     bool littleFsHasConfigSafeSpace(size_t extraBytes) const;
     bool writeSnapshotFile(const uint8_t *bytes, size_t len) const;
+    // Stream series+pages to storage without a second full-size RAM copy (needed near slab full).
+    bool writeSnapshotStreaming() const;
     bool readSnapshotFile(uint8_t **outBytes, size_t *outLen) const;
     bool buildSnapshot(uint8_t **outBytes, size_t *outLen) const;
     bool applySnapshot(const uint8_t *bytes, size_t len);

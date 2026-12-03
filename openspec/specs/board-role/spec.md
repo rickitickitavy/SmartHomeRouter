@@ -22,7 +22,7 @@ The product SHALL NOT sample a GPIO role strap to choose host vs slave. An **ESP
 - **THEN** the chip runs as slave (Zigbee radio and SPI slave only) and does not start Wi-Fi, the web console, or MQTT
 
 ### Requirement: Same image both chips
-The project SHALL produce **host** firmware application images for ESP32-S3 and ESP32-P4, plus one ESP32-C6 slave image. A developer or CI step SHALL be able to combine **one** chosen host image with the slave image into one joined Update package for the web console. Flashing SHALL NOT rely on GPIO wiring to select role. The PlatformIO default envs SHALL build the **P4 host** and the C6 slave; the **S3 host** env SHALL remain available as an explicit build (`esp32-s3-host`).
+The project SHALL produce **host** firmware application images for ESP32-S3 and ESP32-P4 and one ESP32-C6 slave image, **all built with ESP-IDF**. A developer or CI step SHALL be able to combine **one** chosen host image with the slave image into one joined Update package for the web console. Flashing SHALL NOT rely on GPIO wiring to select role. The PlatformIO default envs SHALL build the **P4 host** and the C6 slave; the **S3 host** env SHALL remain available as an explicit build (`esp32-s3-host`).
 
 #### Scenario: Distinct binaries
 - **WHEN** the S3 host, P4 host, and slave images are built
@@ -35,6 +35,10 @@ The project SHALL produce **host** firmware application images for ESP32-S3 and 
 #### Scenario: Joined package for field update
 - **WHEN** an operator uses System → Update with one joined package file
 - **THEN** the gateway can update both the slave and the **matching** host SoC from that single upload (package documents S3 vs P4 host)
+
+#### Scenario: Host and slave images are ESP-IDF
+- **WHEN** a developer builds `esp32-s3-host`, `esp32-p4-host`, or `esp32-c6-slave`
+- **THEN** that environment uses ESP-IDF as the application framework
 
 ### Requirement: README documents S3 host and C6 slave roles
 The project `README.md` MUST describe the product as distinct firmware images: ESP32-S3 Wi‑Fi/SPI host, ESP32-P4 Wi‑Fi/SPI host, and ESP32-C6 Zigbee/SPI slave, with role fixed by which image is flashed. It MUST document how to build the legacy S3 host env and the default P4 host env. It MUST NOT instruct operators to select host vs slave with a GPIO strap or to flash one shared binary to both host and slave chips.

@@ -33,7 +33,7 @@ The email account MUST be treated as configured only when SMTP host is non-empty
 - **THEN** the account is configured even if username and password are empty
 
 ### Requirement: Async outbound send
-When a caller requests send with a configured account, the host MUST enqueue or otherwise start the SMTP session off the automation action path so the main loop is not blocked for the full SMTP conversation. The send MUST use the stored account settings. Delivery success or failure MUST be logged on the firmware log path operators read from System → Log.
+When a caller requests send with a configured account, the host MUST enqueue or otherwise start the SMTP session off the automation action path so the host service loop is not blocked for the full SMTP conversation. The send MUST use the stored account settings. Delivery success or failure MUST be logged on the firmware log path operators read from System → Log.
 
 #### Scenario: Send does not block action return
 - **WHEN** an automation email action runs with a configured account
@@ -53,3 +53,10 @@ Async outbound send MUST accept an optional JPEG attachment whose bytes are prov
 #### Scenario: Text-only unchanged
 - **WHEN** a caller enqueues send with theme and body and no attachment
 - **THEN** the async send proceeds as a text email as before this change
+
+### Requirement: SMTP on ESP-IDF hosts
+On ESP32-S3 and ESP32-P4 ESP-IDF host images, outbound email MUST still satisfy the configured-account gate, async send, and optional PSRAM JPEG attachment requirements. The host MUST NOT require the Arduino framework to send SMTP.
+
+#### Scenario: IDF host sends without Arduino framework
+- **WHEN** a configured account send is enqueued on an ESP-IDF host build
+- **THEN** the SMTP path runs without linking the Arduino framework for that send

@@ -47,7 +47,7 @@ Resolve MUST collect multiple media profiles (not only two), rank them by video 
 - **THEN** channel 2 snapshot URL is empty and the Resolve response includes a hint explaining that
 
 ### Requirement: Discover uses WS-Discovery then HTTP sweep
-Discover MUST run ONVIF WS-Discovery on the host loop only (no WiFiUDP from AsyncWebServer tasks). After the multicast window, Discover MUST sweep the local /24 for HTTP `POST /onvif/device_service` on ports 80 and 8080 with short connect timeouts. A host MUST be added only when the HTTP response body shows ONVIF/SOAP markers (not a generic HTTP 200 or HTML login page). Discover MUST NOT block the host loop with multi-hundred-millisecond drain delay loops.
+Discover MUST run ONVIF WS-Discovery on the host service loop only (no discovery UDP from HTTP console server worker tasks). After the multicast window, Discover MUST sweep the local /24 for HTTP `POST /onvif/device_service` on ports 80 and 8080 with short connect timeouts. A host MUST be added only when the HTTP response body shows ONVIF/SOAP markers (not a generic HTTP 200 or HTML login page). Discover MUST NOT block the host service loop with multi-hundred-millisecond drain delay loops.
 
 #### Scenario: HTTP sweep requires ONVIF markers
 - **WHEN** Discover probes a host whose HTTP response is HTML without ONVIF/SOAP markers
@@ -55,7 +55,7 @@ Discover MUST run ONVIF WS-Discovery on the host loop only (no WiFiUDP from Asyn
 
 #### Scenario: Discover does not use WiFiUDP from web tasks
 - **WHEN** the operator starts Discover from the Cameras UI
-- **THEN** WS-Discovery UDP runs on the host loop task only
+- **THEN** WS-Discovery UDP runs on the host service loop task only
 
 ### Requirement: ONVIF Resolve prefers HTTP live streams
 For each profile, Resolve MUST try GetStreamUri with HTTP/HTTPS protocols before RTSP and MUST store a browser-playable `http(s)://` live URL when the camera returns one. When only RTSP is available, Resolve MAY store the RTSP URI and MUST return a short non-fatal hint that Live widgets need an HTTP MJPEG URL. Console Live mode MUST NOT fall back to the snapshot URL.
