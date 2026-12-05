@@ -192,11 +192,20 @@ inline void reportableDataSeedDiscovered(uint8_t zigbeeType, ReportableDataDef *
         return;
     }
     const uint16_t typeCluster = zigbeeDeviceTypeInfo(zigbeeType)->clusterId;
+    // HA Temperature Sensor (0x0302) is the climate fingerprint: temperature + humidity.
+    // Battery/Power Config is optional — do not invent it here.
     if (typeCluster == kZigbeeClusterTemperature) {
         reportableDataAppendUnique(
             rows,
             rowCount,
             kZigbeeClusterTemperature,
+            0x0000,
+            ReportableDataTypeFloat
+        );
+        reportableDataAppendUnique(
+            rows,
+            rowCount,
+            kZigbeeClusterHumidity,
             0x0000,
             ReportableDataTypeFloat
         );
@@ -225,7 +234,9 @@ inline void reportableDataSeedDiscovered(uint8_t zigbeeType, ReportableDataDef *
             ReportableDataTypeFloat
         );
     }
-    if (zigbeeDeviceTypeIsMeasurement(zigbeeType)
+    const bool climateMeasurement =
+        typeCluster == kZigbeeClusterTemperature || typeCluster == kZigbeeClusterHumidity;
+    if ((!climateMeasurement && zigbeeDeviceTypeIsMeasurement(zigbeeType))
         || typeCluster == kZigbeeClusterOccupancy
         || typeCluster == kZigbeeClusterIasZone) {
         reportableDataAppendUnique(

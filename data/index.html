@@ -7802,8 +7802,14 @@
             }
             if (catalogEntry && catalogEntry.cluster) {
                 var clusterId = catalogEntry.cluster;
-                if (clusterId === 0x0402 || clusterId === 0x0405 || clusterId === 0x0400
-                    || clusterId === 0x0401 || clusterId === 0x0403) {
+                // Temperature Sensor looks like termo but is climate: T + RH required.
+                // Battery/Power Config is optional — do not invent it for climate types.
+                if (clusterId === 0x0402) {
+                    pushUnique(0x0402, 0x0000, "float");
+                    pushUnique(0x0405, 0x0000, "float");
+                } else if (clusterId === 0x0405) {
+                    pushUnique(0x0405, 0x0000, "float");
+                } else if (clusterId === 0x0400 || clusterId === 0x0401 || clusterId === 0x0403) {
                     pushUnique(clusterId, 0x0000, "float");
                     pushUnique(0x0001, 0x0021, "int");
                 } else if (clusterId === 0x0406 || clusterId === 0x0500) {
