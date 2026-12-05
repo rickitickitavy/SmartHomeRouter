@@ -17,11 +17,10 @@ pio device monitor -e esp32-p4-host -b 921600
 
 3) add openCam as reaction to icon click. Add ability to add cam to scene with OPTIONAL autoopen small preview. Small preview may be expaned by click on ini preview.
 
-change smooth gaussian boundaries
 add buttons clear all with choice: e-mail config, wi-fi config, scenes, consoles, users, devices, automations and so on. with dependencies
 
-1) added to user consoles did not apears in places
-2) Local MQTT not working
-3) CPU load is empty
-4) SD card not working   /home/dsporynkhin/Pictures/Screenshots/Screenshot\ from\ 2026-11-27\ 18-47-33.p
-2) I added zigBee device but in devices but in devices table I dont't see status of the device and it looks like ofline. But it obeys commands from UI.
+scripts/.venv-mqtt-load/bin/python scripts/mqtt_load_clients.py --host 192.168.4.248 --port 1883 --interval-sec 1  --devices '/home/dsporynkhin/Downloads/devices (38).json'
+
+
+E (96832) ZB_ESP_MAC: No buffer, handle it in the next iteration
+
