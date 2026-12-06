@@ -1076,6 +1076,16 @@ void ZigbeeCoordinator::stopPairingWindow() {
     pairingUntilMs = 0;
     pairingLedOn = false;
     STATUS_RGB.setPairingHeld(false);
+    if (wasOpen) {
+        for (BoundZigbeeDevice *device = boundDeviceHead; device != nullptr; device = device->next) {
+            if (!device->occupied || isRegistered(device->ieee)) {
+                continue;
+            }
+            device->typeProbeDeadlineMs = 0;
+            device->basicIdentityQueued = false;
+            releaseStatusReadsForIeee(device->ieee);
+        }
+    }
     if (wasOpen && joinClosedHandler != nullptr) {
         joinClosedHandler();
     }
@@ -1217,8 +1227,18 @@ void ZigbeeCoordinator::emitDeviceJoinIdentity(BoundZigbeeDevice *slot) {
     );
 }
 
+bool ZigbeeCoordinator::interviewAllowedForIeee(const uint8_t ieee[8]) const {
+    // Search open, registry not ready yet, or already registered.
+    return pairingUntilMs != 0 || !registryReady || isRegistered(ieee);
+}
+
 void ZigbeeCoordinator::queueBasicIdentityReads(BoundZigbeeDevice *slot) {
     if (slot == nullptr || !slot->occupied || slot->basicIdentityQueued) {
+        return;
+    }
+    if (!interviewAllowedForIeee(slot->ieee)) {
+        slot->basicIdentityQueued = false;
+        slot->typeProbeDeadlineMs = 0;
         return;
     }
     const char *existingManufacturer = deviceTopicCStr(slot->manufacturer);
@@ -1422,6 +1442,11 @@ void ZigbeeCoordinator::requestActiveEndpoints(uint16_t shortAddr) {
 
 void ZigbeeCoordinator::startDescriptorProbe(BoundZigbeeDevice *slot) {
     if (slot == nullptr || slot->shortAddr == 0 || slot->shortAddr == 0xFFFF) {
+        return;
+    }
+    if (!interviewAllowedForIeee(slot->ieee)) {
+        slot->basicIdentityQueued = false;
+        slot->typeProbeDeadlineMs = 0;
         return;
     }
     if (slot->typeProbeDeadlineMs != 0) {

@@ -1,5 +1,7 @@
 # Role selected by ESP-IDF target: C6 = slave, S3/P4 = host.
-if(CONFIG_IDF_TARGET_ESP32C6)
+# Use IDF_TARGET here. REQUIRES is expanded before sdkconfig, so CONFIG_IDF_TARGET_*
+# is not available and would wrongly take the host branch (mqtt) on C6.
+if(IDF_TARGET STREQUAL "esp32c6")
     set(ROLE_SRCS
         "idf_slave/app_main.cpp"
         "idf_slave/SlaveRuntime.cpp"
@@ -25,6 +27,7 @@ if(CONFIG_IDF_TARGET_ESP32C6)
         app_update
         spi_flash
         esp_timer
+        mbedtls
         arduino_zigbee
         espressif__esp-zboss-lib
         espressif__esp-zigbee-lib
@@ -108,10 +111,10 @@ else()
         sdmmc
     )
 
-    if(CONFIG_IDF_TARGET_ESP32S3)
+    if(IDF_TARGET STREQUAL "esp32s3")
         list(APPEND HOST_IDF_SRCS "idf_host/HostWifiS3.cpp")
         list(APPEND HOST_IDF_REQUIRES esp_wifi)
-    elseif(CONFIG_IDF_TARGET_ESP32P4)
+    elseif(IDF_TARGET STREQUAL "esp32p4")
         list(APPEND HOST_IDF_SRCS "idf_host/HostWifiP4.cpp")
         list(APPEND HOST_IDF_REQUIRES espressif__esp_wifi_remote espressif__esp_hosted)
     endif()

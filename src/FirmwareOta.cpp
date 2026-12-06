@@ -832,7 +832,7 @@ bool FirmwareOta::enqueueNextSlaveChunk() {
         sizeBytes[2] = (uint8_t)((slaveImageSize >> 16) & 0xFF);
         sizeBytes[3] = (uint8_t)((slaveImageSize >> 24) & 0xFF);
         packedLength = spiPackFirmwareOta(payload, sizeof(payload), SPI_OTA_BEGIN, sizeBytes, 4);
-        LOGGER.info("Slave firmware begin queued; waiting for erase");
+        LOGGER.info("Slave firmware begin queued; waiting for begin ACK");
         if (packedLength == 0) {
             portENTER_CRITICAL(&gFirmwareOtaMux);
             slavePackClaimed = false;
@@ -1239,12 +1239,14 @@ void FirmwareOta::pumpSlaveBegin() {
         return;
     }
     slaveBeginPending = false;
-    LOGGER.info("Slave firmware erase start size=" + String((unsigned long)slaveBytesRemaining));
+    // Arduino Update.begin() returns without bulk-erase; ACK must not wait on a
+    // multi-MB esp_ota_begin(size). Shim defers erase to first write (sequential).
+    LOGGER.info("Slave firmware begin start size=" + String((unsigned long)slaveBytesRemaining));
     if (!Update.begin(slaveBytesRemaining, U_FLASH)) {
         slaveOtaActive = false;
         slaveBytesRemaining = 0;
         slaveBeginExtraLength = 0;
-        LOGGER.error("Slave firmware erase failed");
+        LOGGER.error("Slave firmware Update.begin failed");
         INTER_CHIP_SLAVE.completeCommandResult(slaveBeginSeq, false);
         return;
     }
@@ -1266,7 +1268,7 @@ void FirmwareOta::pumpSlaveBegin() {
         INTER_CHIP_SLAVE.completeCommandResult(slaveBeginSeq, false);
         return;
     }
-    LOGGER.info("Slave firmware erase done");
+    LOGGER.info("Slave firmware begin ready");
     INTER_CHIP_SLAVE.completeCommandResult(slaveBeginSeq, true);
 }
 
@@ -1468,6 +1470,8 @@ void FirmwareOta::pumpPackagePrepare() {
 }
 
 void FirmwareOta::pump() {
+    // Drain deferred Update sector flushes on the main loop (not the SPI task).
+    Update.service();
     pumpSlaveBegin();
     pumpSlaveApply();
     pumpPackagePrepare();
@@ -1641,6 +1645,6 @@ bool FirmwareOta::queueSlaveBegin(const SpiFrame &frame) {
     if (slaveBeginExtraLength > 0) {
         memcpy(slaveBeginExtra, frame.payload + SPI_OTA_BEGIN_LEN, slaveBeginExtraLength);
     }
-    LOGGER.info("Slave firmware begin accepted, erase scheduled size=" + String((unsigned long)size));
+    LOGGER.info("Slave firmware begin accepted size=" + String((unsigned long)size));
     return true;
 }

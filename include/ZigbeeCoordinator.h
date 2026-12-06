@@ -341,6 +341,7 @@ private:
     uint8_t registeredZigbeeType(const uint8_t ieee[8]) const;
     bool applySavedDeviceClass(BoundZigbeeDevice *slot);
     void queueBasicIdentityReads(BoundZigbeeDevice *slot);
+    bool interviewAllowedForIeee(const uint8_t ieee[8]) const;
     bool applyBasicIdentityAttribute(
         BoundZigbeeDevice *slot,
         uint16_t attributeId,

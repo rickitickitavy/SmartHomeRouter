@@ -1,3 +1,10 @@
+// LEGACY combined sketch — NOT linked by ESP-IDF images.
+// Host runtime: src/idf_host/  |  Slave runtime: src/idf_slave/
+// Do not change slave product behavior here; edit src/idf_slave/SlaveRuntime.cpp.
+#if defined(BOARD_ROLE_SLAVE)
+#error "Arduino-era slave in main.cpp is retired; use src/idf_slave/ for ESP-IDF C6"
+#endif
+
 #include <Arduino.h>
 #include <LittleFS.h>
 #include <WiFi.h>

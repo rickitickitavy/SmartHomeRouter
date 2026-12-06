@@ -104,7 +104,14 @@ inline void delayMicroseconds(uint32_t us) {
 }
 
 inline void delay(uint32_t ms) {
-    vTaskDelay(pdMS_TO_TICKS(ms == 0 ? 1 : ms));
+    // pdMS_TO_TICKS(1..9) is 0 at the default 100 Hz tick — vTaskDelay(0) does not
+    // let IDLE run, so the task WDT fires (IDLE starved, CPU0: main). Always delay
+    // at least one tick when the caller asked for a positive wait.
+    TickType_t ticks = pdMS_TO_TICKS(ms == 0 ? 1 : ms);
+    if (ticks < (TickType_t)1) {
+        ticks = (TickType_t)1;
+    }
+    vTaskDelay(ticks);
 }
 
 inline void yield(void) {

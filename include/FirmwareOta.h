@@ -50,6 +50,9 @@ public:
 
     bool handleSlaveFrame(const SpiFrame &frame);
     bool queueSlaveBegin(const SpiFrame &frame);
+    // Run pending BEGIN (Update.begin + ACK). Safe on the SPI task when begin does not
+    // bulk-erase (IDF Update shim uses OTA_WITH_SEQUENTIAL_WRITES on first write).
+    void pumpSlaveBegin();
     void onSlaveSpiTransferDone();
 
     using SpiClockHzFn = uint32_t (*)();
@@ -141,7 +144,6 @@ private:
     void finishSlaveOnlySuccess();
     void finishNoOpSuccess(const char *reason);
     void pumpHostApply();
-    void pumpSlaveBegin();
     void pumpSlaveApply();
     void armSlaveApplyAfterAckDrain();
     void pumpPackagePrepare();

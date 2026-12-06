@@ -57,6 +57,15 @@ static bool slaveZigbeeStarted = false;
 static bool slaveZigbeeStarting = false;
 static uint32_t slaveZigbeeStartDeadlineMs = 0;
 static constexpr uint32_t kSlaveZigbeeStartTimeoutMs = 30000;
+
+// IDF-only MAC no-buffer storm recovery (Arduino slave had no esp_log hook).
+// Ping health / send-failure lost marks stay Arduino-parity: flag + loop() reboot.
+void slaveRestartUnlessFirmwareApplying() {
+    if (FIRMWARE_OTA.isApplyingImage()) {
+        return;
+    }
+    esp_restart();
+}
 #endif
 
 #if defined(BOARD_ROLE_SLAVE)
@@ -171,6 +180,7 @@ static void createSlaveCoordinator() {
         }
     );
     zigbeeCoordinator->setZigbeeLostHandler([](const char *reason) {
+        // Arduino parity: mark only; loop() consumes reboot (skipped while OTA applying).
         INTER_CHIP_SLAVE.markZigbeeLost(reason);
     });
 }
@@ -299,6 +309,8 @@ static void setupSlave() {
     INTER_CHIP_SLAVE.setPermitJoinHandler(onSlavePermitJoin);
     INTER_CHIP_SLAVE.setRebindDeviceHandler(onSlaveRebindDevice);
     INTER_CHIP_SLAVE.setZigbeeHealthChecker([]() {
+        // Arduino parity: return health only; InterChipSlave marks lost on false;
+        // loop() reboots via consumeZigbeeLostReboot (not reached while OTA applying).
         return zigbeeCoordinator != nullptr && zigbeeCoordinator->checkResponsive();
     });
     INTER_CHIP_SLAVE.setOnOffHandler(onSlaveOnOff);
@@ -358,6 +370,7 @@ void loop() {
     STATUS_RGB.service();
     INTER_CHIP_SLAVE.applyDeferredSettings();
     INTER_CHIP_SLAVE.applyDeferredRadioCommands();
+    // Consume after deferred apply so permit-join / radio apply failure reboots immediately.
     if (INTER_CHIP_SLAVE.consumeZigbeeLostReboot()) {
         LOGGER.error("Zigbee lost; rebooting slave");
         delay(200);
@@ -388,6 +401,7 @@ void loop() {
     if (zigbeeCoordinator != nullptr) {
         zigbeeCoordinator->dispatch();
     }
-    delay(5);
+    // >=1 FreeRTOS tick so IDLE can feed the task WDT (see idf_compat delay()).
+    delay(10);
 }
 

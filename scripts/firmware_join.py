@@ -8,9 +8,10 @@ import zipfile
 from pathlib import Path
 
 
-def read_define_string(defines_path: Path, macro_name: str) -> str:
+def read_define_strings(defines_path: Path, macro_name: str) -> list[str]:
     text = defines_path.read_text(encoding="utf-8")
     needle = f"#define {macro_name}"
+    values: list[str] = []
     for line in text.splitlines():
         stripped = line.strip()
         if stripped.startswith("//"):
@@ -20,23 +21,34 @@ def read_define_string(defines_path: Path, macro_name: str) -> str:
         start = line.find('"')
         end = line.find('"', start + 1)
         if start >= 0 and end > start:
-            return line[start + 1 : end]
-    raise SystemExit(f"{macro_name} not found in {defines_path}")
+            values.append(line[start + 1 : end])
+    if not values:
+        raise SystemExit(f"{macro_name} not found in {defines_path}")
+    return values
+
+
+def read_define_string(defines_path: Path, macro_name: str) -> str:
+    return read_define_strings(defines_path, macro_name)[0]
 
 
 def read_firmware_versions(
     defines_path: Path, *, host_board: str = "s3"
 ) -> tuple[str, str]:
     """Resolve host identity as S3-/P4- + FIRMWARE_VERSION_HOST."""
-    host_num = read_define_string(defines_path, "FIRMWARE_VERSION_HOST")
-    if host_num.startswith("S3-") or host_num.startswith("P4-"):
-        host = host_num
+    host_values = read_define_strings(defines_path, "FIRMWARE_VERSION_HOST")
+    board = (host_board or "s3").strip().lower()
+    want_p4 = board in ("p4", "esp32-p4", "esp32p4")
+    prefix = "P4-" if want_p4 else "S3-"
+    prefixed = [v for v in host_values if v.startswith(prefix)]
+    if prefixed:
+        host = prefixed[-1]
     else:
-        board = (host_board or "s3").strip().lower()
-        if board in ("p4", "esp32-p4", "esp32p4"):
-            host = "P4-" + host_num
+        host_num = host_values[-1]
+        if host_num.startswith("S3-") or host_num.startswith("P4-"):
+            bare = host_num.split("-", 1)[1]
+            host = prefix + bare
         else:
-            host = "S3-" + host_num
+            host = prefix + host_num
     slave = read_define_string(defines_path, "FIRMWARE_VERSION_SLAVE")
     return host, slave
 

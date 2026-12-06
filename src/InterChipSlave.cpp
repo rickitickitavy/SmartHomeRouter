@@ -717,6 +717,10 @@ void InterChipSlave::handleHostFrame(const SpiFrame &frame) {
             firmwareOtaResultValid = false;
             if (!FIRMWARE_OTA.queueSlaveBegin(frame)) {
                 completeCommandResult(frame.seq, false);
+            } else {
+                // ACK in this SPI turn (fillHardwareQueue follows). Do not wait for
+                // main-loop pump(); Update.begin is partition-select only on IDF shim.
+                FIRMWARE_OTA.pumpSlaveBegin();
             }
             return;
         }
