@@ -40,6 +40,7 @@ private:
     static constexpr unsigned long kReadyTimeoutMs = 10000UL;
     static constexpr unsigned long kReplyTimeoutMs = 3000UL;
     static constexpr unsigned long kOtaBeginReplyTimeoutMs = 180000UL;
+    // Arduino joined SPI OTA chunk ACK window (Updater.cpp sync _writeBuffer).
     static constexpr unsigned long kOtaChunkReplyTimeoutMs = 250UL;
     static constexpr unsigned long kOtaEndReplyTimeoutMs = 5000UL;
     static constexpr unsigned long kPollMs = 50UL;

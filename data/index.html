@@ -4199,13 +4199,23 @@
                 errorLine.hidden = true;
                 errorLine.textContent = "";
             }
+            openFirmwareUpdateProgress(false);
+            setFirmwareUpdateStatus("The router is going to reboot. Wait up to 45 seconds.");
             fetch("/api/reboot", { method: "POST", cache: "no-store" }).then(function (response) {
                 return response.text().then(function (bodyText) {
                     if (!response.ok) {
                         throw new Error(bodyText || ("HTTP " + response.status));
                     }
+                    startFirmwareRebootWait();
                 });
             }).catch(function (error) {
+                stopFirmwareRebootWait();
+                firmwareRebootWaitActive = false;
+                heavyUploadUiActive = false;
+                var progressBlock = document.getElementById("firmwareUpdateProgress");
+                if (progressBlock) {
+                    progressBlock.hidden = true;
+                }
                 if (errorLine) {
                     errorLine.hidden = false;
                     errorLine.textContent = error && error.message ? error.message : "Reboot failed";
@@ -4235,6 +4245,11 @@
             setFirmwarePhasePercent("firmwareSlaveProgress", "firmwareSlavePercent", 0);
             setFirmwarePhasePercent("firmwareHostProgress", "firmwareHostPercent", 0);
             setFirmwareUpdateStatus("Uploading firmware to master...");
+            // FROZEN (lab 2026-12-07, gauge works): xhr.upload.onprogress + stream staging.
+            // firmwareHttpUploadActive blocks status JSON from overwriting this bar during POST.
+            // Status poll starts only after HTTP 200 (slave/host apply gauges).
+            // See .cursor/rules/firmware-upload-xhr-progress.mdc — NEVER change.
+            firmwareHttpUploadActive = true;
             xhr.upload.onprogress = function (event) {
                 if (event.lengthComputable && event.total > 0) {
                     setFirmwarePhasePercent(
@@ -4245,6 +4260,7 @@
                 }
             };
             xhr.onload = function () {
+                firmwareHttpUploadActive = false;
                 if (xhr.status !== 200) {
                     setFirmwareUpdateStatus(xhr.responseText || ("Update failed (HTTP " + xhr.status + ")"));
                     markFirmwareUpdateCloseable();
@@ -4255,6 +4271,7 @@
                 startFirmwareStatusPoll();
             };
             xhr.onerror = function () {
+                firmwareHttpUploadActive = false;
                 setFirmwareUpdateStatus("Update failed (network error)");
                 markFirmwareUpdateCloseable();
             };
@@ -4262,9 +4279,11 @@
         }
 
         var firmwareStatusTimer = null;
+        var firmwareHttpUploadActive = false;
         var firmwareUpdateReachedHost = false;
         var firmwareUpdateCanClose = false;
-        var firmwareRebootWaitMs = 30000;
+        var firmwareRebootWaitMs = 45000;
+        var firmwareRebootProbePauseMs = 15000;
         var firmwareRebootAcceptPingAfterMs = 0;
         var firmwareRebootDeadlineMs = 0;
         var firmwareRebootCountdownTimer = null;
@@ -4387,7 +4406,8 @@
             if (!payload) {
                 return;
             }
-            if (payload.uploadPercent != null) {
+            // During POST /update, Upload-to-master bar is xhr.upload.onprogress only.
+            if (payload.uploadPercent != null && !firmwareHttpUploadActive) {
                 setFirmwarePhasePercent("firmwareUploadProgress", "firmwareUploadPercent", payload.uploadPercent);
             }
             if (payload.slavePercent != null) {
@@ -4550,17 +4570,26 @@
             firmwareRebootSawOffline = false;
             firmwareRebootPingOk = false;
             firmwareRebootDeadlineMs = Date.now() + firmwareRebootWaitMs;
-            firmwareRebootAcceptPingAfterMs = Date.now() + 5000;
+            firmwareRebootAcceptPingAfterMs = Date.now() + firmwareRebootProbePauseMs;
             stopFirmwareStatusPoll();
             var progressBlock = document.getElementById("firmwareUpdateProgress");
             var rebootBlock = document.getElementById("firmwareRebootWait");
             var successLine = document.getElementById("firmwareRebootSuccess");
             var errorLine = document.getElementById("firmwareRebootError");
+            var rebootHint = document.getElementById("firmwareRebootHint");
             if (progressBlock) {
                 progressBlock.hidden = false;
             }
             if (rebootBlock) {
                 rebootBlock.hidden = false;
+            }
+            if (rebootHint) {
+                rebootHint.textContent =
+                    "The router is going to reboot. Probing starts after "
+                    + String(Math.round(firmwareRebootProbePauseMs / 1000))
+                    + "s. Wait up to "
+                    + String(Math.round(firmwareRebootWaitMs / 1000))
+                    + " seconds.";
             }
             if (successLine) {
                 successLine.hidden = true;
@@ -4570,7 +4599,11 @@
                 errorLine.hidden = true;
                 errorLine.textContent = "";
             }
-            setFirmwareUpdateStatus("The router is going to reboot. Wait up to 30 seconds.");
+            setFirmwareUpdateStatus(
+                "The router is going to reboot. Wait up to "
+                + String(Math.round(firmwareRebootWaitMs / 1000))
+                + " seconds."
+            );
             updateFirmwareRebootTimerLabel();
             stopFirmwareRebootWait();
             firmwareRebootCountdownTimer = setInterval(onFirmwareRebootCountdown, 250);
@@ -25039,8 +25072,8 @@
                             </div>
                             <p id="firmwareUpdateStatus" class="upload-status"></p>
                             <div id="firmwareRebootWait" hidden>
-                                <p class="field-hint">The router is going to reboot. Wait up to 30 seconds.</p>
-                                <p id="firmwareRebootTimer" class="firmware-reboot-timer">30</p>
+                                <p id="firmwareRebootHint" class="field-hint">The router is going to reboot. Probing starts after 15s. Wait up to 45 seconds.</p>
+                                <p id="firmwareRebootTimer" class="firmware-reboot-timer">45</p>
                                 <p id="firmwareRebootError" class="save-error" hidden></p>
                                 <p id="firmwareRebootSuccess" class="save-success" hidden></p>
                             </div>

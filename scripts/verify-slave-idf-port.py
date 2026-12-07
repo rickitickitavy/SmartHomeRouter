@@ -37,25 +37,30 @@ def main() -> int:
         fails.append("main.cpp: missing BOARD_ROLE_SLAVE #error retire")
 
     update = read("include/idf_compat/Update.h")
-    if "OTA_WITH_SEQUENTIAL_WRITES" not in update:
-        fails.append("Update.h: must use OTA_WITH_SEQUENTIAL_WRITES")
     if "SPI_FLASH_SEC_SIZE" not in update or "buffer_" not in update:
         fails.append("Update.h: must sector-buffer writes like Arduino (SPI_FLASH_SEC_SIZE)")
-    if "void service()" not in update.replace(" ", "") and "void service() {" not in update:
-        if "service()" not in update:
-            fails.append("Update.h: must expose service() to drain deferred flushes on main loop")
-    if "flushPending_" not in update or "armFlush" not in update:
-        fails.append("Update.h: must defer sector flush (armFlush/flushPending_) off SPI task")
+    if "esp_partition_erase_range" not in update or "esp_partition_write" not in update:
+        fails.append("Update.h: Sync path must use Arduino partition erase/write (not esp_ota_write)")
+    if "esp_ota_begin(" in update or "esp_ota_write(" in update:
+        fails.append("Update.h: must not call esp_ota_begin/esp_ota_write (Arduino Updater.cpp)")
+    if "ENCRYPTED_BLOCK_SIZE" not in update or "skipBuf_" not in update:
+        fails.append("Update.h: must stash first 16 magic bytes like Arduino")
+    if "FlushMode" not in update or "Deferred" not in update:
+        fails.append("Update.h: must support Sync vs Deferred flush modes")
+    if "flushPending_" not in update:
+        fails.append("Update.h: deferred master flush needs flushPending_")
     begin_fn = re.search(r"bool begin\([^)]*\)\s*\{([\s\S]*?)\n    \}", update)
     if begin_fn is None:
         fails.append("Update.h: could not parse begin()")
     elif "esp_ota_begin" in begin_fn.group(1):
         fails.append("Update.h: begin() must not call esp_ota_begin (Arduino parity)")
-    if "esp_ota_begin" not in update:
-        fails.append("Update.h: must call esp_ota_begin on first real flush")
     firmware_ota = read("src/FirmwareOta.cpp")
-    if "Update.service()" not in firmware_ota:
-        fails.append("FirmwareOta::pump must call Update.service() for deferred flushes")
+    if "Update.write(dataBytes, dataLength) != dataLength" not in firmware_ota:
+        fails.append("FirmwareOta::handleSlaveFrame must use Arduino-simple Update.write check")
+    if "FlushMode::Deferred" not in firmware_ota or "FlushMode::Sync" not in firmware_ota:
+        fails.append("FirmwareOta: host apply Deferred, slave begin Sync")
+    if "setFlushMode(UpdateClass::FlushMode::Sync)" not in firmware_ota:
+        fails.append("FirmwareOta: slave begin must force Sync flush")
 
     slave_spi = read("src/InterChipSlave.cpp")
     if "queueSlaveBegin(frame)" not in slave_spi or "pumpSlaveBegin()" not in slave_spi:
@@ -96,12 +101,12 @@ def main() -> int:
         # Keep flexible if formatted differently.
         if "SPI_MAX_PAYLOAD" not in spi:
             fails.append("SpiProtocol.h: missing SPI_MAX_PAYLOAD")
-    if "kOtaChunkReplyTimeoutMs = 250" not in host.replace(" ", "") and "kOtaChunkReplyTimeoutMs=250UL" not in host.replace(" ", ""):
-        if "kOtaChunkReplyTimeoutMs" not in host:
-            fails.append("InterChipHost.h: missing kOtaChunkReplyTimeoutMs")
-        # Soft check: document that 250ms + 255B chunks need sector buffering.
-    if "SPI_FLASH_SEC_SIZE" in update and "250" in host:
-        print("note: SPI chunks <=255B; sector buffer avoids erase on most 250ms chunk ACKs")
+    if "kOtaChunkReplyTimeoutMs" not in host:
+        fails.append("InterChipHost.h: missing kOtaChunkReplyTimeoutMs")
+    elif "kOtaChunkReplyTimeoutMs = 250UL" not in host.replace(" ", "") and "kOtaChunkReplyTimeoutMs=250UL" not in host.replace(" ", ""):
+        fails.append("InterChipHost.h: kOtaChunkReplyTimeoutMs must be 250UL (Arduino)")
+    if "SPI_FLASH_SEC_SIZE" in update:
+        print("note: SPI chunks <=255B; Arduino partition erase/write; chunk ACK 250ms")
 
     if fails:
         for item in fails:

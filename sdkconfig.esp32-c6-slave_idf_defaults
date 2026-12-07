@@ -12,4 +12,7 @@ CONFIG_ZB_RADIO_NATIVE=y
 CONFIG_ZB_ZCZR=y
 
 CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
-CONFIG_ESP_TASK_WDT_TIMEOUT_S=30
+# Revert IDF-port 30s TWDT — it dumped every timeout while main held CPU during
+# registry sync; Arduino slave had no equivalent IDLE TWDT spam.
+# CONFIG_ESP_TASK_WDT_EN is not set
+# CONFIG_ESP_TASK_WDT_INIT is not set

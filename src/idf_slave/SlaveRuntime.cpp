@@ -57,6 +57,8 @@ static bool slaveZigbeeStarted = false;
 static bool slaveZigbeeStarting = false;
 static uint32_t slaveZigbeeStartDeadlineMs = 0;
 static constexpr uint32_t kSlaveZigbeeStartTimeoutMs = 30000;
+static uint32_t slaveRegistryReadyDueMs = 0;
+static constexpr uint32_t kSlaveRegistryReadySettleMs = 250;
 
 // IDF-only MAC no-buffer storm recovery (Arduino slave had no esp_log hook).
 // Ping health / send-failure lost marks stay Arduino-parity: flag + loop() reboot.
@@ -246,8 +248,18 @@ static void onSlaveDeviceSync(uint8_t flags, const DeviceTopicEntry *entry) {
             storeMap->upsertFromEntry(entry, false);
         }
     }
-    if (zigbeeCoordinator != nullptr) {
+    if (zigbeeCoordinator == nullptr) {
+        return;
+    }
+    if ((flags & SPI_DEVICE_SYNC_LAST) != 0) {
+        slaveRegistryReadyDueMs = 0;
         zigbeeCoordinator->markRegistryReady();
+        return;
+    }
+    if ((flags & (SPI_DEVICE_SYNC_ENTRY | SPI_DEVICE_SYNC_DELETE)) != 0) {
+        // Settle so pushAll's ENTRY storm logs/refreshes once with the final count.
+        // Older hosts without LAST still become ready after the settle window.
+        slaveRegistryReadyDueMs = millis() + kSlaveRegistryReadySettleMs;
     }
 }
 
@@ -363,7 +375,15 @@ void loop() {
             delay(300);
             ESP.restart();
         }
-        delay(0);
+        // Applying image: keep pump responsive; feed IDLE/WDT ~1/s.
+        static uint32_t otaIdleFeedMs = 0;
+        const uint32_t nowMs = millis();
+        if (otaIdleFeedMs == 0 || (int32_t)(nowMs - otaIdleFeedMs) >= 1000) {
+            otaIdleFeedMs = nowMs;
+            delay(1);
+        } else {
+            delay(0);
+        }
         return;
     }
 
@@ -384,6 +404,12 @@ void loop() {
         LOGGER.error("Zigbee did not start within 30s; rebooting slave");
         delay(200);
         ESP.restart();
+    }
+    if (slaveRegistryReadyDueMs != 0
+        && (int32_t)(millis() - slaveRegistryReadyDueMs) >= 0
+        && zigbeeCoordinator != nullptr) {
+        slaveRegistryReadyDueMs = 0;
+        zigbeeCoordinator->markRegistryReady();
     }
     INTER_CHIP_SLAVE.pumpDeviceDump();
     INTER_CHIP_SLAVE.pumpUserDump();

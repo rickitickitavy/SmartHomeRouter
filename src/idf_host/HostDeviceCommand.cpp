@@ -219,6 +219,10 @@ void hostDeviceRegistryPushAll(void) {
         slotIndex = topicMap->nextUsedIndex(slotIndex + 1);
     }
     if (pushed > 0) {
+        const uint8_t lastFlags = SPI_DEVICE_SYNC_LAST;
+        if (!INTER_CHIP_HOST.tryEnqueue(SpiCmdSetDevice, &lastFlags, 1)) {
+            LOGGER.warning("Device registry LAST sync frame dropped");
+        }
         LOGGER.info(String("Pushed ") + String(pushed) + " device(s) to slave registry");
     }
 }

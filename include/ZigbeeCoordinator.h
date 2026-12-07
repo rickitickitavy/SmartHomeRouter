@@ -131,6 +131,9 @@ public:
     static constexpr int kMaxStatusAnswers = 32;
     static constexpr unsigned long kCommandInFlightTimeoutMs = 1500UL;
     static constexpr int kMaxConcurrentRadioFlights = 3;
+    // One ZCL status read in flight at a time — concurrent registry catch-up
+    // exhausted ZB_ESP_MAC buffers (No buffer) under open-network boot load.
+    static constexpr uint8_t kMaxConcurrentStatusReads = 1;
     static constexpr uint8_t kMaxDeliveryAttempts = 3;
     static constexpr unsigned long kStatusReadGiveUpMs = 8000UL;
     static constexpr unsigned long kBasicIdentityReadTimeoutMs = 10000UL;
@@ -141,6 +144,7 @@ public:
     static constexpr uint32_t kZigbeeLockMsSend = 100UL;
     static constexpr unsigned long kZigbeeHealthGraceMs = 60000UL;
     static constexpr uint8_t kRadioInfraFailureStreak = 5;
+    static constexpr uint8_t kResponsiveMissStreakLimit = 3;
 
 private:
     bool tryZigbeeLock(uint32_t timeoutMs);
@@ -295,6 +299,7 @@ private:
     bool started = false;
     unsigned long zigbeeStartedAtMs = 0;
     uint8_t consecutiveRadioInfraFailures = 0;
+    uint8_t responsiveMissStreak = 0;
     int zigbeeLockNestDepth = 0;
     int zigbeeCallbackDepth = 0;
     StatusReadItem *statusReadHead = nullptr;

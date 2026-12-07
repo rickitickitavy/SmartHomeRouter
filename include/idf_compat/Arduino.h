@@ -104,10 +104,18 @@ inline void delayMicroseconds(uint32_t us) {
 }
 
 inline void delay(uint32_t ms) {
+    // delay(0) is yield-only (Arduino / SPI OTA quiet path). Do NOT promote it to a
+    // full tick — that made Update.service() run only every ~10 ms during slave OTA,
+    // so sector flushes piled up and SPI chunk ACKs paid for synchronous erases (~1.5x
+    // slower host→slave transfer).
+    if (ms == 0) {
+        taskYIELD();
+        return;
+    }
     // pdMS_TO_TICKS(1..9) is 0 at the default 100 Hz tick — vTaskDelay(0) does not
-    // let IDLE run, so the task WDT fires (IDLE starved, CPU0: main). Always delay
-    // at least one tick when the caller asked for a positive wait.
-    TickType_t ticks = pdMS_TO_TICKS(ms == 0 ? 1 : ms);
+    // let IDLE run, so the task WDT fires (IDLE starved, CPU0: main). Positive waits
+    // always take at least one tick.
+    TickType_t ticks = pdMS_TO_TICKS(ms);
     if (ticks < (TickType_t)1) {
         ticks = (TickType_t)1;
     }
@@ -679,12 +687,33 @@ public:
     size_t write(uint8_t character) override {
         if (echoToConsole) {
             putchar(static_cast<char>(character));
+            // USB-SERIAL-JTAG putchar can stall ~50ms/char when the host is not
+            // draining. Yield often so IDLE can feed the 30s task WDT.
+            if (++charsSinceYield >= 16) {
+                charsSinceYield = 0;
+                taskYIELD();
+            }
         }
         return 1;
+    }
+    size_t write(const uint8_t *buffer, size_t size) override {
+        if (!echoToConsole || buffer == nullptr || size == 0) {
+            return size;
+        }
+        size_t offset = 0;
+        while (offset < size) {
+            const size_t chunk = (size - offset > 32) ? 32 : (size - offset);
+            fwrite(buffer + offset, 1, chunk, stdout);
+            offset += chunk;
+            taskYIELD();
+        }
+        charsSinceYield = 0;
+        return size;
     }
 
 private:
     bool echoToConsole;
+    uint16_t charsSinceYield = 0;
 };
 
 // On Arduino-P4, Serial and Serial0 were distinct UARTs. Under IDF both would

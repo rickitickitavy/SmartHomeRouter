@@ -7,6 +7,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "nvs_flash.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -15,8 +16,9 @@
 static const char *kLogTag = "slave_idf";
 static const char *kPartitionLabel = "spiffs";
 static const char *kMacNoBufferNeedle = "No buffer, handle it in the next iteration";
-static constexpr int kMacNoBufferBurstHits = 8;
+static constexpr int kMacNoBufferBurstHits = 24;
 static constexpr int64_t kMacNoBufferBurstGapUs = 2000000LL;
+static constexpr int64_t kMacNoBufferGraceUs = 60000000LL;
 
 // Slave service entry points (idf_slave/SlaveRuntime.cpp).
 extern void setup(void);
@@ -40,17 +42,21 @@ static int slaveMacNoBufferLogHook(const char *format, va_list args) {
             macNoBufferLastHitUs = 0;
         } else {
             const int64_t nowUs = esp_timer_get_time();
-            if (macNoBufferLastHitUs == 0
-                || (nowUs - macNoBufferLastHitUs) >= kMacNoBufferBurstGapUs) {
-                macNoBufferBurstCount = 1;
-            } else {
-                macNoBufferBurstCount++;
-            }
-            macNoBufferLastHitUs = nowUs;
-            if (macNoBufferBurstCount >= kMacNoBufferBurstHits) {
-                macNoBufferBurstCount = 0;
-                macNoBufferLastHitUs = 0;
-                slaveRestartUnlessFirmwareApplying();
+            // Ignore MAC buffer storms during the first minute after boot — host
+            // registry push + status-read catch-up routinely exhausts the pool.
+            if (nowUs >= kMacNoBufferGraceUs) {
+                if (macNoBufferLastHitUs == 0
+                    || (nowUs - macNoBufferLastHitUs) >= kMacNoBufferBurstGapUs) {
+                    macNoBufferBurstCount = 1;
+                } else {
+                    macNoBufferBurstCount++;
+                }
+                macNoBufferLastHitUs = nowUs;
+                if (macNoBufferBurstCount >= kMacNoBufferBurstHits) {
+                    macNoBufferBurstCount = 0;
+                    macNoBufferLastHitUs = 0;
+                    slaveRestartUnlessFirmwareApplying();
+                }
             }
         }
     }
@@ -80,9 +86,24 @@ static bool slaveFsMount(void) {
     return true;
 }
 
+static void slaveNvsInit(void) {
+    esp_err_t err = nvs_flash_init();
+    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_LOGW(kLogTag, "NVS erase after init err=%s", esp_err_to_name(err));
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        err = nvs_flash_init();
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE(kLogTag, "nvs_flash_init failed: %s", esp_err_to_name(err));
+        return;
+    }
+    ESP_LOGI(kLogTag, "NVS ready");
+}
+
 extern "C" void app_main(void) {
     previousLogVprintf = esp_log_set_vprintf(slaveMacNoBufferLogHook);
     ESP_LOGI(kLogTag, "ESP-IDF slave bring-up %s", FIRMWARE_VERSION);
+    slaveNvsInit();
     if (!slaveFsMount()) {
         ESP_LOGE(kLogTag, "Continuing without LittleFS; stores may fail");
     }

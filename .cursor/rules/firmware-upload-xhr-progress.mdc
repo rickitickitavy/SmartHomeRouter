@@ -1,0 +1,41 @@
+---
+description: HARD FREEZE — working firmware Upload-to-master gauge (Arduino stream + xhr.onprogress)
+alwaysApply: true
+---
+
+# HARD FREEZE: Firmware upload gauge (lab-proven 2026-12-07) (UNVIOLATABLE)
+
+This is a **HARD FREEZE**. **Do not bypass. Do not “improve”. Do not reverse.**
+No Python inject hook for this rule.
+
+Keep in sync with `~/.cursor/rules/firmware-upload-xhr-progress.mdc`.
+
+Human confirmed: **gauge works** with this pair of contracts. Freeze both.
+
+## Frozen UI (`data/index.html` `uploadFirmware`)
+
+1. Upload-to-master bar = `xhr.upload.onprogress` only.
+2. `firmwareHttpUploadActive` blocks `/api/update/status` from overwriting that bar during `POST /update`.
+3. On HTTP 200: set bar to 100%, then start status poll for **slave/host apply** gauges only.
+4. Do **not** drive the upload bar from server `uploadPercent` / `noteHttpBodyReceived` during the POST.
+
+## Frozen host staging (`src/idf_host/HostFirmwareUpload.cpp`)
+
+1. Multipart body MUST **stream** `httpd_req_recv` → `FIRMWARE_OTA.writeStaging` (Arduino `handleOtaUpload` pacing).
+2. Do **not** restore absorb-entire-body-into-PSRAM-then-LittleFS for `/update` (that made the gauge fill too fast).
+3. Async upload worker + LED3 hold around the body path may remain; they must not change the stream/gauge contracts above.
+
+## Forbidden
+
+- Removing `xhr.upload.onprogress` / `firmwareHttpUploadActive`
+- PSRAM-full-body absorb as the `/update` primary path
+- Replacing this gauge with status-JSON-only progress during POST
+- Drive-by refactors of the frozen uploadFirmware / stream staging paths
+
+## Allowed
+
+- Slave/host apply gauges from status **after** HTTP 200
+- Explicit human override naming this freeze
+  (`I approve changing firmware-upload-xhr-progress`)
+
+Questions → answer only.

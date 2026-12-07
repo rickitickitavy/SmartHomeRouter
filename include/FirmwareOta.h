@@ -26,6 +26,8 @@ public:
     static constexpr uint8_t kSlaveVerifyMaxCycles = 3;
     /** Wait for expected slave version after each SPI transfer. */
     static constexpr unsigned long kSlaveVerifyWaitMs = 20000UL;
+    /** Wait for host↔slave bringup Normal before first/next SPI OTA cycle. */
+    static constexpr unsigned long kSlaveUploadAwaitLinkMs = 30000UL;
 
     bool busy() const;
     bool isUpdatingSlave() const;
@@ -39,6 +41,8 @@ public:
 
     bool beginStaging(size_t contentLength);
     bool writeStaging(const uint8_t *data, size_t length);
+    /** Absolute HTTP body bytes received so far (multipart Content-Length). */
+    void noteHttpBodyReceived(uint32_t absoluteReceived);
     bool finishStaging();
     void abortStaging();
 
@@ -88,11 +92,15 @@ private:
     bool hostRestartPending = false;
     bool slaveOtaActive = false;
     bool packagePreparePending = false;
+    bool slaveUploadAwaitingLink = false;
+    unsigned long slaveUploadAwaitLinkDeadlineMs = 0;
+    char slaveUploadReadyLog[96]{};
     bool slaveApplyPending = false;
     bool slaveApplyArmed = false;
     uint8_t slaveApplyWaitTransfers = 0;
     uint32_t slaveBytesRemaining = 0;
     uint32_t receivedBytes = 0;
+    uint32_t httpBodyReceived = 0;
     unsigned long rebootReadyMs = 0;
     bool slaveBeginPending = false;
     uint8_t slaveBeginSeq = 0;
@@ -133,8 +141,10 @@ private:
     void onSlaveFrameLost(bool fromNack);
     bool prepareJoinedPackage();
     void startSlaveUploadCycle();
+    bool tryStartSlaveUploadWhenLinkReady(const char *readyLog);
     void beginSlaveVersionVerify();
     void pumpSlaveVersionVerify();
+    void pumpSlaveUploadAwaitLink();
     bool slaveVersionSampleAvailable() const;
     bool slaveVersionIsPreOta() const;
     bool slaveVersionMatchesExpected() const;

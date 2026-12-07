@@ -1,0 +1,38 @@
+---
+description: HARD — never act on resemblance alone; investigate first
+alwaysApply: true
+---
+
+# HARD RULE: Always investigate before action (UNVIOLATABLE)
+
+This is a **HARD** rule for **all projects**. It is injected on every prompt via
+`.cursor/hooks/inject-always-investigate-before-action.py` (and the `~/.cursor/hooks/` twin).
+**Do not bypass it.**
+
+Keep in sync with `~/.cursor/rules/always-investigate-before-action.mdc` when that file changes.
+
+## Forbidden
+
+- Taking any fix, config change, revert, disable, refactor, or other **action**
+  only because a symptom, log line, name, or prior case **looks similar**
+- Pattern-matching (“this looks like X → do Y”) without checking **this** tree’s
+  evidence for **this** request
+- Skipping investigation because the human is angry, urgent, or the fix “seems obvious”
+
+## Required before action
+
+1. **Investigate** with project evidence: logs, code paths, configs (`sdkconfig.h` /
+   built artifacts when relevant), git history, and related docs in **this** workspace.
+2. When the action hangs on a causal claim or external mechanism, also **search**
+   official docs / issues (same bar as `no-invented-conclusions`).
+3. Only then implement what the evidence supports — or say you do not know and ask.
+
+## Allowed without a full re-investigation
+
+- Purely mechanical steps the human already named with enough specificity
+  (e.g. “bump this macro to 5.0.27”, “add this exact bullet to that rule file”)
+- Continuing an investigation that already produced cited evidence in **this**
+  conversation for the same fault
+
+Questions still → answer only (see all-projects). This rule does **not** authorize
+acting on a question.

@@ -25,12 +25,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 static const char *kLogTag = "host_http";
 static httpd_handle_t s_server = nullptr;
 static constexpr int kListenPort = 80;
 static constexpr int kBindRetries = 5;
-static constexpr int kDeviceWsClientMax = 8;
+// One browser tab opens devices + consoles (+ interconnect) sockets; keep headroom
+// under httpd max_open_sockets (55) so Status "Web active" can track live consoles.
+static constexpr int kDeviceWsClientMax = 32;
 
 static int s_deviceWsFds[kDeviceWsClientMax];
 static int s_deviceWsCount = 0;
@@ -163,6 +166,36 @@ static void forgetWsClient(int *fds, int *count, int fd) {
         return;
     }
 }
+
+#if CONFIG_HTTPD_WS_SUPPORT
+static void pruneTrackedWsClients(int *fds, int *count) {
+    if (s_server == nullptr || fds == nullptr || count == nullptr) {
+        return;
+    }
+    for (int i = 0; i < *count;) {
+        if (httpd_ws_get_fd_info(s_server, fds[i]) != HTTPD_WS_CLIENT_WEBSOCKET) {
+            forgetWsClient(fds, count, fds[i]);
+            continue;
+        }
+        i++;
+    }
+}
+
+static void forgetTrackedWsFd(int sockfd) {
+    forgetWsClient(s_deviceWsFds, &s_deviceWsCount, sockfd);
+    forgetWsClient(s_consoleWsFds, &s_consoleWsCount, sockfd);
+    forgetWsClient(s_interconnectWsFds, &s_interconnectWsCount, sockfd);
+}
+
+// httpd close_fn owns socket close; also drop our WS fd tables so Status counts
+// and broadcast lists do not keep dead sockets (missed increments / stale slots).
+static void onHttpdSessionClose(httpd_handle_t /*hd*/, int sockfd) {
+    forgetTrackedWsFd(sockfd);
+    if (sockfd >= 0) {
+        close(sockfd);
+    }
+}
+#endif
 
 static void broadcastToTrackedWs(
     httpd_handle_t server,
@@ -741,6 +774,9 @@ static bool startServerOnce(void) {
     config.recv_wait_timeout = 300;
     // Keep HTTP workers off CPU1 (SMTP core isolation intent from smtp-send).
     config.core_id = 0;
+#if CONFIG_HTTPD_WS_SUPPORT
+    config.close_fn = onHttpdSessionClose;
+#endif
 
     const esp_err_t err = httpd_start(&s_server, &config);
     if (err != ESP_OK) {
@@ -895,7 +931,33 @@ void hostHttpBroadcastInterconnectLive(void) {
 }
 
 int hostHttpActiveWebSocketCount(void) {
-    return s_deviceWsCount + s_consoleWsCount + s_interconnectWsCount;
+#if CONFIG_HTTPD_WS_SUPPORT
+    if (s_server == nullptr) {
+        return 0;
+    }
+    pruneTrackedWsClients(s_deviceWsFds, &s_deviceWsCount);
+    pruneTrackedWsClients(s_consoleWsFds, &s_consoleWsCount);
+    pruneTrackedWsClients(s_interconnectWsFds, &s_interconnectWsCount);
+
+    // Authoritative live WS count from httpd (handshake tables can miss clients when
+    // GET handshake never reaches the handler and only post-handshake cb runs, or
+    // when LRU/close raced the fd lists).
+    static constexpr size_t kClientFdCap = 55;
+    int clientFds[kClientFdCap];
+    size_t clientCount = kClientFdCap;
+    if (httpd_get_client_list(s_server, &clientCount, clientFds) != ESP_OK) {
+        return s_deviceWsCount + s_consoleWsCount + s_interconnectWsCount;
+    }
+    int liveWs = 0;
+    for (size_t i = 0; i < clientCount; i++) {
+        if (httpd_ws_get_fd_info(s_server, clientFds[i]) == HTTPD_WS_CLIENT_WEBSOCKET) {
+            liveWs++;
+        }
+    }
+    return liveWs;
+#else
+    return 0;
+#endif
 }
 
 bool hostHttpRebind(void) {

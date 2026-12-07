@@ -24,6 +24,12 @@
       },
       {
         "command": ".cursor/hooks/inject-no-invented-conclusions.py"
+      },
+      {
+        "command": ".cursor/hooks/inject-always-investigate-before-action.py"
+      },
+      {
+        "command": ".cursor/hooks/inject-no-unrelated-code-edits.py"
       }
     ],
     "preToolUse": [

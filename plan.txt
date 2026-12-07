@@ -24,3 +24,9 @@ scripts/.venv-mqtt-load/bin/python scripts/mqtt_load_clients.py --host 192.168.4
 
 E (96832) ZB_ESP_MAC: No buffer, handle it in the next iteration
 
+
+
+
+upload firmware gauge does not work at all !!! process going but nothing is happening!!! only in teh end all gauges are full
+
+

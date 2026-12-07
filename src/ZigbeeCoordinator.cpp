@@ -918,9 +918,11 @@ bool ZigbeeCoordinator::begin(uint8_t channel, uint8_t permitJoinSec) {
         Zigbee.setPrimaryChannelMask(1UL << channel);
     }
 
-    if (permitJoinSec > 0) {
-        Zigbee.setRebootOpenNetwork(permitJoinSec);
-    }
+    // permitJoinSec from SET_SETTINGS is the Search duration default only.
+    // Do not open the network or clear switch binds at coordinator start — that
+    // forced a rebind/join storm (0xffff/ep255 + ZB_ESP_MAC No buffer) every boot.
+    // Search still opens via permitJoin() → startPairingWindow().
+    (void)permitJoinSec;
 
     LOGGER.info("Starting Zigbee coordinator on channel " + String(channel));
     if (!Zigbee.begin(ZIGBEE_COORDINATOR)) {
@@ -953,12 +955,10 @@ bool ZigbeeCoordinator::begin(uint8_t channel, uint8_t permitJoinSec) {
     started = true;
     zigbeeStartedAtMs = millis();
     consecutiveRadioInfraFailures = 0;
+    responsiveMissStreak = 0;
     coordinatorForDefaultResponse = this;
     lastRefreshMs = millis();
     maybeStartStatusRefresh();
-    if (permitJoinSec > 0) {
-        startPairingWindow(permitJoinSec);
-    }
     return true;
 }
 
@@ -970,16 +970,26 @@ bool ZigbeeCoordinator::checkResponsive() {
     if (!started) {
         return false;
     }
+    // Transient lock/buffer misses are common while status reads are in flight.
+    // Only report unhealthy after a short streak so Ping does not markZigbeeLost
+    // (and reboot) during host registry push storms.
+    auto noteMiss = [this]() -> bool {
+        if (responsiveMissStreak < 255) {
+            responsiveMissStreak++;
+        }
+        return responsiveMissStreak < kResponsiveMissStreakLimit;
+    };
     if (!tryZigbeeLock(kZigbeeLockMsShort)) {
-        return false;
+        return noteMiss();
     }
     const zb_bufid_t buffer = zb_buf_get_out();
     if (buffer == 0) {
         releaseZigbeeLock();
-        return false;
+        return noteMiss();
     }
     zb_buf_free(buffer);
     releaseZigbeeLock();
+    responsiveMissStreak = 0;
     return true;
 }
 
@@ -1115,16 +1125,6 @@ void ZigbeeCoordinator::storeBoundDevice(zb_device_params_t *device) {
         return;
     }
 
-    BoundZigbeeDevice *slot = findByIeee(device->ieee_addr);
-    const bool isNewDevice = slot == nullptr;
-    if (slot == nullptr) {
-        slot = allocateBoundDevice();
-    }
-    if (slot == nullptr) {
-        LOGGER.warning("Bound device table full");
-        return;
-    }
-
     uint16_t shortAddr = device->short_addr;
     if (shortAddr == 0xFFFF || shortAddr == 0) {
         const uint16_t resolved = lookupShortByIeee(device->ieee_addr);
@@ -1137,23 +1137,17 @@ void ZigbeeCoordinator::storeBoundDevice(zb_device_params_t *device) {
         && DeviceTopicMap::isUsableEndpoint(endpoint) && !isZeroIeee(device->ieee_addr);
 
     if (!incomingUsable) {
-        if (!isNewDevice) {
-            return;
-        }
-        BoundZigbeeDevice *savedNext = slot->next;
-        free(slot->manufacturer);
-        free(slot->model);
-        memset(slot, 0, sizeof(BoundZigbeeDevice));
-        slot->next = savedNext;
-        memcpy(slot->ieee, device->ieee_addr, 8);
-        slot->shortAddr = shortAddr;
-        slot->endpoint = endpoint;
-        slot->lastEmittedType = kZigbeeDeviceTypeNeverEmitted;
-        slot->occupied = true;
-        LOGGER.info(
-            "Ignoring incomplete join ieee=" + formatIeeeText(slot->ieee)
-            + " nwk=0x" + String(shortAddr, HEX) + " ep=" + String(endpoint)
-        );
+        // Do not allocate table slots for 0xFFFF/ep255 noise (boot rebind spam).
+        return;
+    }
+
+    BoundZigbeeDevice *slot = findByIeee(device->ieee_addr);
+    const bool isNewDevice = slot == nullptr;
+    if (slot == nullptr) {
+        slot = allocateBoundDevice();
+    }
+    if (slot == nullptr) {
+        LOGGER.warning("Bound device table full");
         return;
     }
 
@@ -1940,7 +1934,14 @@ void ZigbeeCoordinator::removeRegisteredDevice(const uint8_t ieee[8]) {
 }
 
 void ZigbeeCoordinator::markRegistryReady() {
+    // Host pushAll sends ENTRY per device with no LAST. Calling this on every ENTRY
+    // used to re-log "Serving N" and re-pump status reads N times; USB console TX
+    // then held main long enough that IDLE missed the 30s task WDT.
+    const bool firstReady = !registryReady;
     registryReady = true;
+    if (!firstReady) {
+        return;
+    }
     const int count = registeredMap != nullptr ? registeredMap->usedCount() : 0;
     LOGGER.info("Serving " + String(count) + " registered device(s)");
     maybeStartStatusRefresh();
@@ -2562,9 +2563,18 @@ void ZigbeeCoordinator::pumpStatusReads() {
         }
         item = next;
     }
+    uint8_t inFlightCount = 0;
+    for (item = statusReadHead; item != nullptr; item = item->next) {
+        if (item->used && item->inFlight) {
+            inFlightCount++;
+        }
+    }
     for (item = statusReadHead; item != nullptr; item = item->next) {
         if (!item->used || item->inFlight) {
             continue;
+        }
+        if (inFlightCount >= kMaxConcurrentStatusReads) {
+            break;
         }
         if (ieeeHasInFlightStatusRead(item->ieee)) {
             continue;
@@ -2573,6 +2583,7 @@ void ZigbeeCoordinator::pumpStatusReads() {
             continue;
         }
         item->inFlight = true;
+        inFlightCount++;
         const unsigned long replyTimeoutMs = item->clusterId == kZigbeeClusterBasic
             ? kBasicIdentityReadTimeoutMs
             : kCommandInFlightTimeoutMs;
@@ -2696,7 +2707,61 @@ void ZigbeeCoordinator::queueDeviceStatusReads(const DeviceTopicEntry *entry) {
     if (!started || statusReadAlreadyIssued(entry->ieee)) {
         return;
     }
-    enqueueRegisteredStatusReads();
+    // Queue only this device — do not walk the whole registry on every upsert.
+    BoundZigbeeDevice *bound = findByIeee(entry->ieee);
+    if (bound == nullptr) {
+        const uint16_t resolvedShort = lookupShortByIeee(entry->ieee);
+        if (resolvedShort != 0 && resolvedShort != 0xFFFF) {
+            rememberShortIeee(resolvedShort, entry->ieee, 1);
+            bound = findByIeee(entry->ieee);
+        }
+    }
+    uint8_t endpoints[DEVICE_CHANNEL_COUNT_MAX];
+    uint8_t endpointCount = 0;
+    if (entry->channelCount == DEVICE_CHANNEL_PARSE && bound != nullptr) {
+        if (bound->knownEndpointCount > 0) {
+            endpointCount = bound->knownEndpointCount;
+            memcpy(endpoints, bound->knownEndpoints, endpointCount);
+        } else if (DeviceTopicMap::isUsableEndpoint(bound->endpoint)) {
+            endpoints[0] = bound->endpoint;
+            endpointCount = 1;
+        } else {
+            endpoints[0] = 1;
+            endpointCount = 1;
+        }
+    } else if (entry->channelCount >= 2) {
+        endpointCount = entry->channelCount;
+        for (uint8_t channel = 1; channel <= entry->channelCount; channel++) {
+            endpoints[channel - 1] = channel;
+        }
+    } else {
+        endpoints[0] = 1;
+        endpointCount = 1;
+    }
+    for (uint8_t i = 0; i < endpointCount; i++) {
+        enqueueTypeStatusRead(entry, endpoints[i]);
+    }
+    const uint8_t batteryEndpoint = endpointCount > 0 ? endpoints[0] : 1;
+    enqueueStatusRead(
+        entry->ieee,
+        batteryEndpoint,
+        kZigbeeClusterPowerConfig,
+        kZigbeeAttrBatteryPercentageRemaining
+    );
+    markStatusReadIssued(entry->ieee);
+    if (entry->debug != 0) {
+        String endpointList;
+        for (uint8_t i = 0; i < endpointCount; i++) {
+            if (i > 0) {
+                endpointList += ",";
+            }
+            endpointList += String(endpoints[i]);
+        }
+        LOGGER.info(
+            "Status read queued ieee=" + formatIeeeText(entry->ieee) + " eps=" + endpointList
+        );
+    }
+    pumpStatusReads();
 }
 
 void ZigbeeCoordinator::maybeStartStatusRefresh() {

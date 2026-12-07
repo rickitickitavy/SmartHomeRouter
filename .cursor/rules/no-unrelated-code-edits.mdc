@@ -1,0 +1,41 @@
+---
+description: HARD — never edit code unrelated to the current task
+alwaysApply: true
+---
+
+# HARD RULE: Task-only code changes (UNVIOLATABLE)
+
+This is a **HARD** rule for **all projects**. It is injected on every prompt via
+`.cursor/hooks/inject-no-unrelated-code-edits.py` (and the `~/.cursor/hooks/` twin).
+**Do not bypass it.**
+
+Keep in sync with `~/.cursor/rules/no-unrelated-code-edits.mdc` when that file changes.
+
+## Forbidden
+
+- Changing any code, config, script, or UI that is **not** straightly connected
+  with the current human task **and** does **not** straightly influence that task
+- Drive-by refactors, renames, tidy, “while I’m here” fixes, adjacent cleanups
+- Expanding scope to sibling paths, sibling algorithms, or “related looking”
+  modules the human did not name
+- Restoring or rewriting a second subsystem because the first one was touched
+  (example: changing master/host apply when the task was SPI-only, or the reverse)
+
+## Required
+
+1. Before each edit, ask: does this change **straightly connect** to the stated
+   task, or **straightly influence** the outcome the human asked for?
+2. If no → **do not edit it**. Leave it alone even if it looks wrong or slow.
+3. If unsure whether something is in scope → **ask**; do not widen the diff.
+
+## Allowed (still task-scoped)
+
+- Edits the human explicitly named or that are required for the named outcome
+  to work
+- Mandatory companions already required by other hard rules for **that same**
+  edit (e.g. host/slave firmware build bump when that rule applies; operator +
+  simple-user UI sync when the task changes console live-value behavior)
+- Purely mechanical steps the human already specified
+
+Questions still → answer only (see all-projects). This rule does **not** authorize
+acting on a question.

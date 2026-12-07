@@ -120,7 +120,10 @@ String FirmwareOta::statusJson() const {
     uint8_t slavePercent = 0;
     uint8_t hostPercent = 0;
     if (currentPhase == Phase::Receiving) {
-        uploadPercent = percentOf(receivedBytes, packageSize);
+        // Prefer HTTP body progress (network). Staging write alone jumps after PSRAM absorb.
+        const uint32_t uploadDone =
+            httpBodyReceived > 0 ? httpBodyReceived : receivedBytes;
+        uploadPercent = percentOf(uploadDone, packageSize);
     } else if (currentPhase != Phase::Idle && currentPhase != Phase::Failed) {
         uploadPercent = 100;
     }
@@ -277,6 +280,9 @@ void FirmwareOta::fail(const char *message) {
     beginAcked = false;
     hostUpdateStarted = false;
     packagePreparePending = false;
+    slaveUploadAwaitingLink = false;
+    slaveUploadAwaitLinkDeadlineMs = 0;
+    slaveUploadReadyLog[0] = '\0';
     rebootReadyMs = 0;
     if (stagingFile) {
         stagingFile.close();
@@ -284,6 +290,7 @@ void FirmwareOta::fail(const char *message) {
     closePackageStream();
     if (abortUpdate) {
         Update.abort();
+        Update.setFlushMode(UpdateClass::FlushMode::Sync);
     }
     slaveOtaActive = false;
     slaveBeginPending = false;
@@ -332,6 +339,7 @@ bool FirmwareOta::beginStaging(size_t contentLength) {
     imageOffset = 0;
     streamPos = 0;
     receivedBytes = 0;
+    httpBodyReceived = 0;
     waitingForSlaveResult = false;
     beginQueued = false;
     beginAcked = false;
@@ -387,6 +395,15 @@ bool FirmwareOta::writeStaging(const uint8_t *data, size_t length) {
     }
     receivedBytes += (uint32_t)length;
     return true;
+}
+
+void FirmwareOta::noteHttpBodyReceived(uint32_t absoluteReceived) {
+    if (currentPhase != Phase::Receiving) {
+        return;
+    }
+    if (absoluteReceived > httpBodyReceived) {
+        httpBodyReceived = absoluteReceived;
+    }
 }
 
 #if defined(BOARD_HOST_P4)
@@ -800,9 +817,20 @@ bool FirmwareOta::packSlaveChunkFromStream(
 
 bool FirmwareOta::enqueueNextSlaveChunk() {
     if (!INTER_CHIP_HOST.isNormal()) {
-        fail("Slave link is not ready");
-        return false;
+        // Safety net: Phase::Slave must not be entered until Normal (see
+        // tryStartSlaveUploadWhenLinkReady). If bringup drops mid-transfer, wait
+        // briefly instead of aborting the joined update on the first miss.
+        if (slaveUploadAwaitLinkDeadlineMs == 0) {
+            slaveUploadAwaitLinkDeadlineMs = millis() + kSlaveUploadAwaitLinkMs;
+            LOGGER.warning("Slave SPI OTA paused; waiting for link Normal");
+        } else if ((long)(millis() - slaveUploadAwaitLinkDeadlineMs) >= 0) {
+            fail("Slave link is not ready");
+            return false;
+        }
+        INTER_CHIP_HOST.noteKeepaliveQuiet();
+        return true;
     }
+    slaveUploadAwaitLinkDeadlineMs = 0;
 
     portENTER_CRITICAL(&gFirmwareOtaMux);
     if (waitingForSlaveResult || slavePackClaimed) {
@@ -989,6 +1017,8 @@ void FirmwareOta::startSlaveUploadCycle() {
     slaveVerifyAwaitingReadyForResend = false;
     slaveVerifyResendSettling = false;
     slaveVerifyResendSettleMs = 0;
+    slaveUploadAwaitingLink = false;
+    slaveUploadAwaitLinkDeadlineMs = 0;
     if (slaveSpiCycleCount < 255) {
         slaveSpiCycleCount++;
     }
@@ -1001,6 +1031,50 @@ void FirmwareOta::startSlaveUploadCycle() {
         "Slave SPI transfer cycle "
         + String((int)slaveSpiCycleCount) + "/" + String((int)kSlaveVerifyMaxCycles)
     );
+}
+
+bool FirmwareOta::tryStartSlaveUploadWhenLinkReady(const char *readyLog) {
+    // Entering Phase::Slave sets suppressNonOtaSpi and ignores non-OTA timeouts.
+    // If bringup is still PushSettings (SET_SETTINGS retry after staging SPI
+    // timeouts), that aborts with "Slave link is not ready" and can drop the
+    // settings handshake. Wait for Normal + idle outbound first (same idea as
+    // post-verify resend settle).
+    if (readyLog != nullptr && readyLog[0] != '\0') {
+        strncpy(slaveUploadReadyLog, readyLog, sizeof(slaveUploadReadyLog) - 1);
+        slaveUploadReadyLog[sizeof(slaveUploadReadyLog) - 1] = '\0';
+    }
+    if (!INTER_CHIP_HOST.isNormal() || !INTER_CHIP_HOST.isOutboundIdle()) {
+        if (!slaveUploadAwaitingLink) {
+            slaveUploadAwaitingLink = true;
+            slaveUploadAwaitLinkDeadlineMs = millis() + kSlaveUploadAwaitLinkMs;
+            LOGGER.info(
+                "Joined package ready; waiting for slave link Normal before SPI OTA"
+            );
+        }
+        return false;
+    }
+    slaveUploadAwaitingLink = false;
+    slaveUploadAwaitLinkDeadlineMs = 0;
+    startSlaveUploadCycle();
+    if (slaveUploadReadyLog[0] != '\0') {
+        LOGGER.info(slaveUploadReadyLog);
+        slaveUploadReadyLog[0] = '\0';
+    }
+    return true;
+}
+
+void FirmwareOta::pumpSlaveUploadAwaitLink() {
+    if (!slaveUploadAwaitingLink || currentPhase != Phase::Preparing) {
+        return;
+    }
+    if ((long)(millis() - slaveUploadAwaitLinkDeadlineMs) >= 0) {
+        fail("Slave link is not ready");
+        return;
+    }
+    if (!INTER_CHIP_HOST.isNormal() || !INTER_CHIP_HOST.isOutboundIdle()) {
+        return;
+    }
+    tryStartSlaveUploadWhenLinkReady(nullptr);
 }
 
 void FirmwareOta::beginSlaveVersionVerify() {
@@ -1187,7 +1261,10 @@ bool FirmwareOta::startHostApply() {
         return false;
     }
     Update.abort();
+    // Master apply: deferred sector flush (service on pump). Leave SPI path on Sync.
+    Update.setFlushMode(UpdateClass::FlushMode::Deferred);
     if (!Update.begin(hostImageSize, U_FLASH)) {
+        Update.setFlushMode(UpdateClass::FlushMode::Sync);
         closePackageStream();
         fail("Host OTA begin failed");
         return false;
@@ -1217,6 +1294,7 @@ void FirmwareOta::pumpHostApply() {
         return;
     }
     if (Update.write(chunk, readLength) != readLength) {
+        Update.setFlushMode(UpdateClass::FlushMode::Sync);
         fail("Host OTA write failed");
         return;
     }
@@ -1225,11 +1303,14 @@ void FirmwareOta::pumpHostApply() {
         return;
     }
     if (!Update.end(true)) {
+        Update.setFlushMode(UpdateClass::FlushMode::Sync);
         fail("Host OTA end failed");
         return;
     }
+    Update.setFlushMode(UpdateClass::FlushMode::Sync);
     clearStagingFiles();
     currentPhase = Phase::Rebooting;
+    // Keep existing short rebootReadyMs; do not restore a longer pause-after-restart.
     rebootReadyMs = millis() + 2500;
     LOGGER.info("Host firmware written; reboot wait");
 }
@@ -1242,6 +1323,7 @@ void FirmwareOta::pumpSlaveBegin() {
     // Arduino Update.begin() returns without bulk-erase; ACK must not wait on a
     // multi-MB esp_ota_begin(size). Shim defers erase to first write (sequential).
     LOGGER.info("Slave firmware begin start size=" + String((unsigned long)slaveBytesRemaining));
+    Update.setFlushMode(UpdateClass::FlushMode::Sync);
     if (!Update.begin(slaveBytesRemaining, U_FLASH)) {
         slaveOtaActive = false;
         slaveBytesRemaining = 0;
@@ -1319,8 +1401,7 @@ void FirmwareOta::continueAfterHostedC6() {
         );
         preOtaSlaveVersion[sizeof(preOtaSlaveVersion) - 1] = '\0';
         slaveSpiCycleCount = 0;
-        startSlaveUploadCycle();
-        LOGGER.info(
+        tryStartSlaveUploadWhenLinkReady(
             hostUpdateRequired ? "Hosted C6 done; updating slave then host"
                                : "Hosted C6 done; updating slave only"
         );
@@ -1462,19 +1543,19 @@ void FirmwareOta::pumpPackagePrepare() {
     strncpy(preOtaSlaveVersion, INTER_CHIP_HOST.slaveFirmwareVersion(), sizeof(preOtaSlaveVersion) - 1);
     preOtaSlaveVersion[sizeof(preOtaSlaveVersion) - 1] = '\0';
     slaveSpiCycleCount = 0;
-    startSlaveUploadCycle();
-    LOGGER.info(
+    tryStartSlaveUploadWhenLinkReady(
         hostUpdateRequired ? "Joined package stream ready, updating slave then host"
                            : "Joined package stream ready, updating slave only"
     );
 }
 
 void FirmwareOta::pump() {
-    // Drain deferred Update sector flushes on the main loop (not the SPI task).
+    // Drain deferred master sector flushes; sync SPI path ignores this.
     Update.service();
     pumpSlaveBegin();
     pumpSlaveApply();
     pumpPackagePrepare();
+    pumpSlaveUploadAwaitLink();
     if (currentPhase == Phase::HostedC6) {
         pumpHostedC6Apply();
         return;
