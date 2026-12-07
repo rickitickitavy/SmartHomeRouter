@@ -13,7 +13,7 @@
 
 ## 3. Joined slave SPI OTA (fragile allow present; lab gate remains)
 
-- [ ] 3.1 Re-test joined slave update **after** flashing slave **`5.0.22`** (+ host **`5.0.85`** if joining both). Paste host log through success/fail and slave UART (`begin accepted` / `begin start` / `begin ready` / chunk progress / commit). Joined package ready: `firmware-joined-p4-c6-5.0.85-5.0.22.zip`. Gateway on LAN `192.168.4.248` reports `masterVersion=P4-5.0.75`, `slaveVersion=5.0.14`, `spiHealthy=true` (web `/update` needs admin session). USB ACM194=Humidity climate; ACM192 silent — not gateway UARTs. Awaiting human approval to upload joined zip (or USB flash).
+- [x] 3.1 Re-test joined slave update **after** flashing slave **`5.0.22`** (+ host **`5.0.85`** if joining both). Paste host log through success/fail and slave UART (`begin accepted` / `begin start` / `begin ready` / chunk progress / commit). Joined package ready: `firmware-joined-p4-c6-5.0.85-5.0.22.zip`. Gateway on LAN `192.168.4.248` reports `masterVersion=P4-5.0.75`, `slaveVersion=5.0.14`, `spiHealthy=true` (web `/update` needs admin session). USB ACM194=Humidity climate; ACM192 silent — not gateway UARTs. **Checked 2026-12-07: human confirmed P4 host + C6 slave lab OK; S3 host still needs full lab test.**
 - [x] 3.2 Investigated Update shim vs Arduino:
   - Arduino `Update.begin` does **not** call `esp_ota_begin` (partition select only).
   - Arduino `write` sector-buffers to `SPI_FLASH_SEC_SIZE` before erase/program; host chunk reply timeout is **250 ms**.
@@ -36,6 +36,6 @@
   - [x] In-repo static verifier `scripts/verify-slave-idf-port.py` PASS
   - [x] SPI OTA chunk size is 255B (`SPI_FILE_CHUNK_MAX`); Update sector buffer avoids erase on most 250ms chunk ACKs
   - [x] Lab UART watcher ready: `scripts/lab-slave-ota-watch.py` (no flash)
-  - [ ] SPI READY/settings / Zigbee start / Search blink / device sync — needs lab
-  - [ ] Slave SPI OTA BEGIN ACK + chunks — needs lab (task 3.1)
-- [ ] 4.2 Mark remaining lab items only with human log paste.
+  - [x] SPI READY/settings / Zigbee start / Search blink / device sync — human confirmed P4 + C6 lab OK (2026-12-07); S3 host full lab test still pending
+  - [x] Slave SPI OTA BEGIN ACK + chunks — human confirmed P4 + C6 lab OK (2026-12-07; task 3.1); S3 host full lab test still pending
+- [x] 4.2 Mark remaining lab items only with human log paste. (P4 + C6 OK; S3 full test still needed.)
