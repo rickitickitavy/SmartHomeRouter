@@ -2,6 +2,7 @@
 .idea/
 .cursor/fragile-zones.allow
 include/generated/EmbeddedWebAssets.h
+include/generated/EmbeddedWebAssetsIdf.h
 cmake-build-*/
 .clangd
 compile_commands.json
