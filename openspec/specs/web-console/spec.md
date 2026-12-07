@@ -708,18 +708,22 @@ Status **Network** SHALL add **Repeater packets sent** and **Repeater packets re
 - **THEN** Network shows Repeater packets sent 0 and Repeater packets received 0
 
 ### Requirement: Status Connections group
-The Connections group SHALL show Web active connections, MQTT inbound connections, MQTT outbound connections, total inbound connections, and total outbound connections. Web and MQTT rows SHALL keep their service-specific counts. Total inbound and total outbound SHALL be the host lwIP counts of live TCP sessions for all services (HTTP, WebSocket, MQTT, SMTP, and other FreeRTOS/lwIP users): inbound when the local port matches a listen PCB, outbound otherwise. Totals MAY exceed the sum of the Web and MQTT rows when other TCP sessions are open. Values SHALL come from the gateway status API.
+The Connections group SHALL show Web active connections, MQTT inbound connections, MQTT outbound connections, total inbound connections, and total outbound connections. Web active SHALL be the count of all open httpd client sockets (HTTP keep-alive and WebSocket). MQTT inbound SHALL be the onboard broker's real TCP client count. MQTT outbound SHALL be 1 only when SERVER TYPE is remote and the host MQTT client has a live TCP session; when SERVER TYPE is local the host attaches in-process and MQTT outbound SHALL be 0. Total inbound and total outbound SHALL be the host lwIP counts of live TCP sessions (not a sum of the service rows): inbound when the local port matches a listen PCB, outbound otherwise. Totals MAY exceed the sum of the Web and MQTT rows when other TCP sessions are open (for example SMTP, or PCBs not yet reflected in httpd/broker tables). Values SHALL come from the gateway status API.
 
 #### Scenario: Mixed web and MQTT connections
-- **WHEN** two web clients are active, three MQTT clients are connected inbound to the onboard broker, the host MQTT client is connected outbound, and no other TCP sessions are open
+- **WHEN** SERVER TYPE is remote, two httpd client sockets are open, three MQTT clients are connected inbound to the onboard broker, the host MQTT client has a live outbound TCP session, and no other TCP sessions are open
 - **THEN** Connections shows Web active 2, MQTT inbound 3, MQTT outbound 1, total inbound 5, and total outbound 1
 
+#### Scenario: Local MQTT has no outbound TCP
+- **WHEN** SERVER TYPE is local, the onboard broker is listening, the host client is attached in-process, no remote MQTT clients are connected, and two httpd client sockets are open
+- **THEN** Connections shows MQTT outbound 0 and MQTT inbound 0, and Web active 2
+
 #### Scenario: Totals include non-MQTT services
-- **WHEN** one web client is active, MQTT inbound is 0, MQTT outbound is 1, and an additional outbound SMTP TCP session is open
+- **WHEN** SERVER TYPE is remote, one httpd client socket is open, MQTT inbound is 0, MQTT outbound is 1, and an additional outbound SMTP TCP session is open
 - **THEN** Connections shows Web active 1, MQTT inbound 0, MQTT outbound 1, total inbound at least 1, and total outbound at least 2
 
 #### Scenario: No MQTT traffic
-- **WHEN** SERVER TYPE is disable and no web clients are active and no other TCP sessions are open
+- **WHEN** SERVER TYPE is disable and no httpd client sockets are open and no other TCP sessions are open
 - **THEN** Connections shows Web active 0, MQTT inbound 0, MQTT outbound 0, total inbound 0, and total outbound 0
 
 ### Requirement: Status MQTT group

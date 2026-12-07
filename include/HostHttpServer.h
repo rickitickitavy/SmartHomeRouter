@@ -27,5 +27,7 @@ void hostHttpBroadcastConsolesReload(void);
 void hostHttpBroadcastDeviceRemoved(const uint8_t ieee[8]);
 void hostHttpBroadcastInterconnectLive(void);
 int hostHttpActiveWebSocketCount(void);
+// All open httpd client sockets (HTTP keep-alive + WebSocket), not WS-only.
+int hostHttpActiveConnectionCount(void);
 
 #endif

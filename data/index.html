@@ -59,6 +59,13 @@
                     startDevicesLive();
                     loadPlaceConsoles();
                 }
+            } else if (name == "status") {
+                // Keep devices live while Status is open so Connections "Web active"
+                // still counts devices+consoles sockets (design: sum of those WS).
+                // Stopping them here made Web active drop to consoles-only on Status.
+                if (!isInterconnectRepeater()) {
+                    startDevicesLive();
+                }
             } else {
                 stopDevicesLive();
                 var searchDialog = document.getElementById("searchDialog");
