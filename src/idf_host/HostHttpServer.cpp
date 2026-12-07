@@ -938,26 +938,44 @@ int hostHttpActiveWebSocketCount(void) {
     pruneTrackedWsClients(s_deviceWsFds, &s_deviceWsCount);
     pruneTrackedWsClients(s_consoleWsFds, &s_consoleWsCount);
     pruneTrackedWsClients(s_interconnectWsFds, &s_interconnectWsCount);
+    const int trackedLiveWs = s_deviceWsCount + s_consoleWsCount + s_interconnectWsCount;
 
-    // Authoritative live WS count from httpd (handshake tables can miss clients when
-    // GET handshake never reaches the handler and only post-handshake cb runs, or
-    // when LRU/close raced the fd lists).
+    // httpd_get_client_list + httpd_ws_get_fd_info is the transport view. Our
+    // post-handshake tables are the route view (devices/consoles/interconnect).
+    // Take the max so a missed register or a brief httpd classification miss
+    // cannot under-report live WebSocket consoles.
     static constexpr size_t kClientFdCap = 55;
     int clientFds[kClientFdCap];
     size_t clientCount = kClientFdCap;
     if (httpd_get_client_list(s_server, &clientCount, clientFds) != ESP_OK) {
-        return s_deviceWsCount + s_consoleWsCount + s_interconnectWsCount;
+        return trackedLiveWs;
     }
-    int liveWs = 0;
+    int httpdLiveWs = 0;
     for (size_t i = 0; i < clientCount; i++) {
         if (httpd_ws_get_fd_info(s_server, clientFds[i]) == HTTPD_WS_CLIENT_WEBSOCKET) {
-            liveWs++;
+            httpdLiveWs++;
         }
     }
-    return liveWs;
+    return httpdLiveWs > trackedLiveWs ? httpdLiveWs : trackedLiveWs;
 #else
     return 0;
 #endif
+}
+
+int hostHttpActiveConnectionCount(void) {
+    if (s_server == nullptr) {
+        return 0;
+    }
+    pruneTrackedWsClients(s_deviceWsFds, &s_deviceWsCount);
+    pruneTrackedWsClients(s_consoleWsFds, &s_consoleWsCount);
+    pruneTrackedWsClients(s_interconnectWsFds, &s_interconnectWsCount);
+    static constexpr size_t kClientFdCap = 55;
+    int clientFds[kClientFdCap];
+    size_t clientCount = kClientFdCap;
+    if (httpd_get_client_list(s_server, &clientCount, clientFds) != ESP_OK) {
+        return hostHttpActiveWebSocketCount();
+    }
+    return (int)clientCount;
 }
 
 bool hostHttpRebind(void) {

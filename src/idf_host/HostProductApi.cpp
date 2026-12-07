@@ -2593,7 +2593,6 @@ const GlobalSettings *hostProductGlobalSettings(void) {
     return s_settings->getSettings();
 }
 
-
 static void countLwipTcpConnections(int *inboundOut, int *outboundOut) {
     int inbound = 0;
     int outbound = 0;
@@ -2722,7 +2721,9 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
         s_settings != nullptr ? s_settings->deviceMap()->uniqueMqttTopicCount() : 0;
     int mqttConnectionCount = 0;
     int mqttInboundConnections = 0;
-    const int mqttOutboundConnections = mqttClientConnected ? 1 : 0;
+    // Outbound MQTT is real remote TCP only. Local mode attaches in-process (no PCB).
+    const int mqttOutboundConnections =
+        (mqttServerType == MqttServerTypeRemote && mqttClientConnected) ? 1 : 0;
     if (mqttServerType == MqttServerTypeLocal) {
         if (hostMqttProductBrokerListening()) {
             mqttLocalStatus = "listening";
@@ -2893,7 +2894,8 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
     *out += ",\"mqttConnectionCount\":";
     snprintf(digits, sizeof(digits), "%d", mqttConnectionCount);
     *out += digits;
-    const int webActiveConnections = hostHttpActiveWebSocketCount();
+    // Web = all open httpd sockets (HTTP keep-alive + WS), not WS-only.
+    const int webActiveConnections = hostHttpActiveConnectionCount();
     *out += ",\"webActiveConnections\":";
     snprintf(digits, sizeof(digits), "%d", webActiveConnections);
     *out += digits;
@@ -2903,20 +2905,10 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
     *out += ",\"mqttOutboundConnections\":";
     snprintf(digits, sizeof(digits), "%d", mqttOutboundConnections);
     *out += digits;
-    // lwIP PCB walk is the transport truth and MAY exceed Web+MQTT (HTTP, SMTP, …).
-    // Never report totals *below* the service rows: local MQTT client is in-process
-    // (no TCP) so lwIP outbound can be 0 while mqttOutboundConnections is 1.
-    int lwipInboundConnections = 0;
-    int lwipOutboundConnections = 0;
-    countLwipTcpConnections(&lwipInboundConnections, &lwipOutboundConnections);
-    const int serviceInboundConnections = webActiveConnections + mqttInboundConnections;
-    const int serviceOutboundConnections = mqttOutboundConnections;
-    const int totalInboundConnections = lwipInboundConnections > serviceInboundConnections
-        ? lwipInboundConnections
-        : serviceInboundConnections;
-    const int totalOutboundConnections = lwipOutboundConnections > serviceOutboundConnections
-        ? lwipOutboundConnections
-        : serviceOutboundConnections;
+    // Totals = real lwIP TCP PCBs (transport truth). Service rows place Web/MQTT.
+    int totalInboundConnections = 0;
+    int totalOutboundConnections = 0;
+    countLwipTcpConnections(&totalInboundConnections, &totalOutboundConnections);
     *out += ",\"totalInboundConnections\":";
     snprintf(digits, sizeof(digits), "%d", totalInboundConnections);
     *out += digits;
