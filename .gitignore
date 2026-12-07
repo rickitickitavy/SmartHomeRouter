@@ -16,3 +16,7 @@ cmake_install.cmake
 .vscode/ipch
 .dummy/
 managed_components/
+# Local Python tooling (mqtt_load_clients.py recreates this venv)
+scripts/.venv-mqtt-load/
+**/__pycache__/
+*.py[cod]
