@@ -721,24 +721,34 @@ void FirmwareOta::onSlaveFrameLost(bool fromNack) {
         + String((int)kMaxSlaveFrameFails)
     );
     if (frameFails >= kMaxSlaveFrameFails) {
-        // Only a quiet TIMEOUT on END (not NACK) may mean slave is applying and ACK was dropped.
-        // END NACKs usually mean byte-count mismatch / premature END — never pretend success.
+        // Do not hard-fail the joined update here. Enter version verify → slave reset →
+        // full SPI resend (kSlaveVerifyMaxCycles). Covers late END NACKs after a slave
+        // that already committed/rebooted, and real mid-transfer loss alike.
         if (!fromNack && beginWasAcked && imageComplete) {
             portENTER_CRITICAL(&gFirmwareOtaMux);
             imageOffset = slaveImageSize;
-            lastSlavePayloadLength = 0;
-            lastSlaveDataBytes = 0;
             portEXIT_CRITICAL(&gFirmwareOtaMux);
-            INTER_CHIP_HOST.noteKeepaliveQuiet();
             LOGGER.info("Slave END ACK lost after complete image; verifying slave version");
-            beginSlaveVersionVerify();
-            return;
+        } else if (fromNack && lostEndFrame) {
+            LOGGER.warning(
+                "SPI OTA END nack after repeated fails; verifying slave version / resend "
+                + String((int)slaveSpiCycleCount) + "/" + String((int)kSlaveVerifyMaxCycles)
+            );
+        } else {
+            LOGGER.warning(
+                String(fromNack ? "SPI OTA nack" : "SPI OTA frame loss")
+                + " after repeated fails; verifying slave version / resend "
+                + String((int)slaveSpiCycleCount) + "/" + String((int)kSlaveVerifyMaxCycles)
+            );
         }
-        if (fromNack && lostEndFrame) {
-            fail("Slave rejected firmware OTA END (image incomplete or apply not armed)");
-            return;
-        }
-        fail("Slave firmware update failed after repeated SPI frame loss");
+        portENTER_CRITICAL(&gFirmwareOtaMux);
+        lastSlavePayloadLength = 0;
+        lastSlaveDataBytes = 0;
+        waitingForSlaveResult = false;
+        slaveFrameFails = 0;
+        portEXIT_CRITICAL(&gFirmwareOtaMux);
+        INTER_CHIP_HOST.noteKeepaliveQuiet();
+        beginSlaveVersionVerify();
         return;
     }
     if (payloadLength == 0) {
