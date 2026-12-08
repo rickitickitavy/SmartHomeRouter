@@ -225,8 +225,12 @@ static void applyDeviceConfigPayload(const char *payload) {
                 customCommandsSlice.c_str(),
                 &customValid
             )
-
-            || !customValid) {
+            || !customValid
+            || !deviceCustomCommandDefsValidForPath(
+                    entry->customCommands,
+                    entry->customCommandCount,
+                    deviceCustomCommandPathIsZigbee(entry->transport, entry->zigbeeProtocol)
+                )) {
             LOGGER.error("Invalid customCommands");
             deviceCustomCommandClear(&entry->customCommands, &entry->customCommandCount);
             return;

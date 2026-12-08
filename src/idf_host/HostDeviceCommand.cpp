@@ -105,7 +105,7 @@ void applyRegisteredDeviceCommand(DeviceTopicEntry *entry, const char *payload, 
         commandEndpoint = 1;
     }
 
-    if (entry->fullControl) {
+    {
         DeviceTopicMap::ZclWriteFields writeFields;
         if (DeviceTopicMap::parseFullControlBody(action.c_str(), commandEndpoint, &writeFields)
             && writeFields.hasWrite) {

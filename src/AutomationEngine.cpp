@@ -473,17 +473,26 @@ void AutomationEngine::applyAction(const AutomationAction *action) {
                 return;
             }
             char customPayload[AUTOMATION_VALUE_MAX];
+            const uint8_t invocationChannel =
+                action->channel > 0 && action->channel <= 240 ? (uint8_t)action->channel : 0;
+            const uint8_t commandEndpoint = deviceCustomCommandResolveEndpoint(
+                command,
+                invocationChannel,
+                entry->channelCount
+            );
             if (!deviceCustomCommandBuildPayloadForTransport(
                     entry->transport,
                     deviceUsesZigbeeMqttProtocol(entry),
                     command,
                     action->customValue,
                     customPayload,
-                    sizeof(customPayload)
+                    sizeof(customPayload),
+                    commandEndpoint
                 )) {
                 return;
             }
-            deviceCommand(action->ieeeText, customPayload, (int)action->channel);
+            // Custom-command body owns ep; pass resolved endpoint for topic/SPI routing.
+            deviceCommand(action->ieeeText, customPayload, (int)commandEndpoint);
             return;
         }
         if (action->hasCustomCommand) {

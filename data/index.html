@@ -5073,7 +5073,11 @@
                 if (!mqttDevice) {
                     protocolInput.checked = false;
                 }
+                protocolInput.onchange = function () {
+                    renderCustomCommandsEditor();
+                };
             }
+            renderCustomCommandsEditor();
         }
 
         function ensureDeviceTypeCatalog() {
@@ -6205,6 +6209,96 @@
             }).catch(function () {});
         }
 
+        function deviceNamedCustomCommands(device) {
+            var commands = normalizeCustomCommands(device && device.customCommands);
+            var named = [];
+            var index;
+            for (index = 0; index < commands.length; index++) {
+                if (commands[index].name) {
+                    named.push(commands[index]);
+                }
+            }
+            return named;
+        }
+
+        function deviceHasCustomCommands(device) {
+            return deviceNamedCustomCommands(device).length > 0;
+        }
+
+        function promptDeviceCustomCommandValue(commandDef) {
+            if (!commandDef || !commandDef.hasParam) {
+                return "";
+            }
+            var typeId = String(commandDef.paramType || "int");
+            var hint = commandDef.name + " value";
+            var defaultValue = "";
+            if (typeId === "bool") {
+                hint += " (ON/OFF)";
+                defaultValue = "ON";
+            } else if (typeId === "int") {
+                hint += " (integer)";
+                defaultValue = "0";
+            } else if (typeId === "float") {
+                hint += " (number)";
+                defaultValue = "0.00";
+            }
+            var raw = window.prompt(hint, defaultValue);
+            if (raw === null) {
+                return null;
+            }
+            var formatted = formatDeviceCmdStoredValue(typeId, raw);
+            if (typeId === "bool") {
+                var upper = String(formatted || "").toUpperCase();
+                if (upper !== "ON" && upper !== "OFF") {
+                    return null;
+                }
+                return upper;
+            }
+            if (typeId === "int" && (formatted === "" || isNaN(parseInt(formatted, 10)))) {
+                return null;
+            }
+            if (typeId === "float" && (formatted === "" || isNaN(parseFloat(formatted)))) {
+                return null;
+            }
+            if (typeId === "string" && !String(raw || "").trim()) {
+                return null;
+            }
+            return formatted;
+        }
+
+        function runDeviceCustomCommandRowAction(ieee, commandName, value, channel) {
+            var action = {
+                target: "device",
+                ieee: ieee,
+                channel: channel,
+                param: "deviceCmd",
+                command: commandName
+            };
+            if (value !== undefined && value !== null && String(value).length > 0) {
+                action.value = value;
+            }
+            fetch("/api/consoles/run-action", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(action)
+            }).catch(function () {});
+        }
+
+        function fireDeviceCustomCommandRowAction(ieee, commandDef, channel) {
+            closeDeviceActionsMenu();
+            if (!commandDef || !commandDef.name) {
+                return;
+            }
+            var value = "";
+            if (commandDef.hasParam) {
+                value = promptDeviceCustomCommandValue(commandDef);
+                if (value === null) {
+                    return;
+                }
+            }
+            runDeviceCustomCommandRowAction(ieee, commandDef.name, value, channel);
+        }
+
         function placeDeviceActionsMenu(menu, buttonRect) {
             if (!buttonRect.width && !buttonRect.height) {
                 return;
@@ -6270,7 +6364,8 @@
             }
             var payloads = deviceTypeActionPayloads(device.type);
             var showConfigure = deviceHasConfigure(device);
-            if (!payloads.length && !showConfigure) {
+            var customCommands = deviceNamedCustomCommands(device);
+            if (!payloads.length && !showConfigure && !customCommands.length) {
                 return;
             }
             var host = event.currentTarget.parentNode;
@@ -6349,6 +6444,75 @@
                 item.appendChild(submenu);
                 menu.appendChild(item);
             }
+            var customIndex;
+            for (customIndex = 0; customIndex < customCommands.length; customIndex++) {
+                var customDef = customCommands[customIndex];
+                var customItem = document.createElement("li");
+                var customButton = document.createElement("button");
+                customButton.type = "button";
+                customButton.textContent = customDef.name
+                    + (customDef.hasParam ? " …" : "");
+                if (!showChannelSubmenu) {
+                    customButton.onclick = (function (ieeeText, commandDef, channelValue) {
+                        return function (clickEvent) {
+                            clickEvent.stopPropagation();
+                            fireDeviceCustomCommandRowAction(
+                                ieeeText,
+                                commandDef,
+                                channelValue
+                            );
+                        };
+                    })(device.ieee, customDef, channelList[0]);
+                    customItem.appendChild(customButton);
+                    menu.appendChild(customItem);
+                    continue;
+                }
+                customItem.className = "device-row-menu-item has-submenu";
+                customButton.setAttribute("aria-haspopup", "true");
+                customButton.onclick = function (clickEvent) {
+                    clickEvent.stopPropagation();
+                    var parentItem = this.parentNode;
+                    if (parentItem.classList.contains("is-open")) {
+                        return;
+                    }
+                    openDeviceRowSubmenu(menu, parentItem);
+                };
+                customButton.onmouseenter = function () {
+                    openDeviceRowSubmenu(menu, this.parentNode);
+                };
+                var customSubmenu = document.createElement("ul");
+                customSubmenu.className = "device-row-submenu";
+                var customChannelIndex;
+                for (customChannelIndex = 0;
+                    customChannelIndex < channelList.length;
+                    customChannelIndex++) {
+                    var customChannelItem = document.createElement("li");
+                    var customChannelButton = document.createElement("button");
+                    customChannelButton.type = "button";
+                    customChannelButton.textContent = String(
+                        channelList[customChannelIndex]
+                    );
+                    customChannelButton.onclick = (function (
+                        ieeeText,
+                        commandDef,
+                        channelValue
+                    ) {
+                        return function (clickEvent) {
+                            clickEvent.stopPropagation();
+                            fireDeviceCustomCommandRowAction(
+                                ieeeText,
+                                commandDef,
+                                channelValue
+                            );
+                        };
+                    })(device.ieee, customDef, channelList[customChannelIndex]);
+                    customChannelItem.appendChild(customChannelButton);
+                    customSubmenu.appendChild(customChannelItem);
+                }
+                customItem.appendChild(customButton);
+                customItem.appendChild(customSubmenu);
+                menu.appendChild(customItem);
+            }
             menu.style.visibility = "hidden";
             document.body.appendChild(menu);
             placeDeviceActionsMenu(menu, event.currentTarget.getBoundingClientRect());
@@ -6369,7 +6533,9 @@
                 return;
             }
             var payloads = deviceTypeActionPayloads(device.type);
-            if (!payloads.length && !deviceHasConfigure(device)) {
+            if (!payloads.length
+                && !deviceHasConfigure(device)
+                && !deviceHasCustomCommands(device)) {
                 return;
             }
             var holder = document.createElement("div");
@@ -8265,8 +8431,28 @@
 
         var parameterDialogCustomCommands = [];
         var DEVICE_CUSTOM_COMMAND_MAX_COUNT = 8;
-        var DEVICE_CUSTOM_COMMAND_NAME_MAX_CHARS = 11;
+        var DEVICE_CUSTOM_COMMAND_NAME_MAX_CHARS = 20;
         var DEVICE_CUSTOM_COMMAND_VALUE_MAX_CHARS = 15;
+
+        function deviceCustomCommandsNeedZigbeeConfig() {
+            if (parameterDialogTransport !== "mqtt") {
+                return true;
+            }
+            var protocolInput = document.getElementById("deviceZigbeeProtocol");
+            return !!(protocolInput && protocolInput.checked);
+        }
+
+        function parseCustomCommandUint(rawValue, maxValue) {
+            var text = String(rawValue == null ? "" : rawValue).trim();
+            if (!text) {
+                return NaN;
+            }
+            var parsed = parseInt(text, 0);
+            if (!isFinite(parsed) || parsed < 0 || parsed > maxValue) {
+                return NaN;
+            }
+            return parsed;
+        }
 
         function normalizeCustomCommands(rawCommands) {
             var source = Array.isArray(rawCommands) ? rawCommands : [];
@@ -8287,16 +8473,33 @@
                 if (!hasParam) {
                     paramType = "int";
                 }
+                var cluster = parseCustomCommandUint(row.cluster, 0xffff);
+                var commandId = parseCustomCommandUint(
+                    row.command != null ? row.command : row.cmd,
+                    0xff
+                );
+                var endpoint = parseCustomCommandUint(
+                    row.ep != null ? row.ep : row.endpoint,
+                    240
+                );
+                if (!isFinite(endpoint) || endpoint < 0 || endpoint > 240) {
+                    endpoint = 1;
+                }
+                var constValue = parseCustomCommandUint(row.constValue, 0xffffffff);
                 normalized.push({
                     name: name,
                     hasParam: hasParam,
-                    paramType: hasParam ? paramType : "int"
+                    paramType: hasParam ? paramType : "int",
+                    cluster: isFinite(cluster) ? cluster : 0,
+                    command: isFinite(commandId) ? commandId : 0,
+                    ep: endpoint,
+                    constValue: isFinite(constValue) ? constValue : 0
                 });
             }
             return normalized;
         }
 
-        function customCommandsForSave(rawCommands) {
+        function customCommandsForSave(rawCommands, zigbeePath) {
             var normalized = normalizeCustomCommands(rawCommands);
             var result = [];
             var index;
@@ -8309,17 +8512,64 @@
                 if (entry.hasParam) {
                     entry.paramType = row.paramType || "int";
                 }
+                if (zigbeePath) {
+                    entry.cluster = Number(row.cluster) || 0;
+                    entry.command = Number(row.command) || 0;
+                    var endpoint = Number(row.ep);
+                    if (!isFinite(endpoint) || endpoint < 0 || endpoint > 240) {
+                        endpoint = 1;
+                    }
+                    entry.ep = endpoint;
+                    if (!entry.hasParam) {
+                        entry.constValue = Number(row.constValue) || 0;
+                    }
+                }
                 result.push(entry);
             }
             return result;
         }
 
+        function syncCustomCommandsTableHeaders(zigbeePath) {
+            var table = document.getElementById("deviceCustomCommandsTable");
+            if (!table) {
+                return;
+            }
+            var headRow = table.querySelector("thead tr");
+            if (!headRow) {
+                return;
+            }
+            headRow.innerHTML = "";
+            function addHeader(label, className) {
+                var th = document.createElement("th");
+                if (className) {
+                    th.className = className;
+                }
+                th.textContent = label;
+                headRow.appendChild(th);
+            }
+            addHeader("Name", "custom-cmd-col-name");
+            if (zigbeePath) {
+                addHeader("Cluster", "custom-cmd-col-cluster");
+                addHeader("Command", "custom-cmd-col-cmd");
+                addHeader("ep", "custom-cmd-col-ep");
+            }
+            addHeader("Has param", "col-check custom-cmd-col-param");
+            addHeader("Param type", "custom-cmd-col-ptype");
+            if (zigbeePath) {
+                addHeader("Const value", "custom-cmd-col-const");
+            }
+            addHeader("", "custom-cmd-col-actions");
+            table.classList.toggle("custom-commands-zigbee", !!zigbeePath);
+        }
+
         function renderCustomCommandsEditor() {
             var body = document.getElementById("deviceCustomCommandsBody");
             var addBtn = document.getElementById("deviceCustomCommandAddBtn");
+            var zigbeePath = deviceCustomCommandsNeedZigbeeConfig();
             if (!body) {
                 return;
             }
+            syncCustomCommandsTableHeaders(zigbeePath);
             body.innerHTML = "";
             var rowIndex;
             for (rowIndex = 0; rowIndex < parameterDialogCustomCommands.length; rowIndex++) {
@@ -8327,6 +8577,7 @@
                     var command = parameterDialogCustomCommands[commandIndex];
                     var row = document.createElement("tr");
                     var nameCell = document.createElement("td");
+                    nameCell.className = "custom-cmd-col-name";
                     var nameInput = document.createElement("input");
                     nameInput.type = "text";
                     nameInput.className = "custom-command-name";
@@ -8342,8 +8593,85 @@
                         parameterDialogCustomCommands[commandIndex].name = nextName;
                     };
                     nameCell.appendChild(nameInput);
+                    row.appendChild(nameCell);
+                    if (zigbeePath) {
+                        function formatCustomCommandHex(value, maxValue) {
+                            var digits = maxValue <= 0xff ? 2 : 4;
+                            var number = Number(value);
+                            if (!isFinite(number) || number < 0) {
+                                number = 0;
+                            }
+                            number = Math.floor(number) & maxValue;
+                            return "0x"
+                                + number.toString(16).toUpperCase().padStart(digits, "0");
+                        }
+                        function appendHexNumberCell(fieldName, maxValue, colClass) {
+                            var cell = document.createElement("td");
+                            cell.className = colClass;
+                            var input = document.createElement("input");
+                            input.type = "text";
+                            input.className = "custom-command-hex";
+                            input.autocomplete = "off";
+                            input.value = formatCustomCommandHex(
+                                command[fieldName],
+                                maxValue
+                            );
+                            input.oninput = function () {
+                                var parsed = parseCustomCommandUint(input.value, maxValue);
+                                if (isFinite(parsed)) {
+                                    parameterDialogCustomCommands[commandIndex][fieldName] = parsed;
+                                }
+                            };
+                            input.onblur = function () {
+                                var parsed = parseCustomCommandUint(input.value, maxValue);
+                                if (isFinite(parsed)) {
+                                    parameterDialogCustomCommands[commandIndex][fieldName] = parsed;
+                                    input.value = formatCustomCommandHex(parsed, maxValue);
+                                } else {
+                                    input.value = formatCustomCommandHex(
+                                        parameterDialogCustomCommands[commandIndex][fieldName],
+                                        maxValue
+                                    );
+                                }
+                            };
+                            cell.appendChild(input);
+                            row.appendChild(cell);
+                        }
+                        appendHexNumberCell("cluster", 0xffff, "custom-cmd-col-cluster");
+                        appendHexNumberCell("command", 0xff, "custom-cmd-col-cmd");
+                        var epCell = document.createElement("td");
+                        epCell.className = "custom-cmd-col-ep";
+                        var epInput = document.createElement("input");
+                        epInput.type = "text";
+                        epInput.className = "custom-command-ep";
+                        epInput.autocomplete = "off";
+                        epInput.value = String(
+                            isFinite(command.ep) && command.ep >= 0 && command.ep <= 240
+                                ? command.ep
+                                : 1
+                        );
+                        epInput.oninput = function () {
+                            var parsed = parseCustomCommandUint(epInput.value, 240);
+                            if (isFinite(parsed) && parsed >= 0) {
+                                parameterDialogCustomCommands[commandIndex].ep = parsed;
+                            }
+                        };
+                        epInput.onblur = function () {
+                            var parsed = parseCustomCommandUint(epInput.value, 240);
+                            if (!isFinite(parsed) || parsed < 0 || parsed > 240) {
+                                parsed = parameterDialogCustomCommands[commandIndex].ep;
+                                if (!isFinite(parsed) || parsed < 0 || parsed > 240) {
+                                    parsed = 1;
+                                }
+                            }
+                            parameterDialogCustomCommands[commandIndex].ep = parsed;
+                            epInput.value = String(parsed);
+                        };
+                        epCell.appendChild(epInput);
+                        row.appendChild(epCell);
+                    }
                     var hasParamCell = document.createElement("td");
-                    hasParamCell.className = "col-check";
+                    hasParamCell.className = "col-check custom-cmd-col-param";
                     var hasParamInput = document.createElement("input");
                     hasParamInput.type = "checkbox";
                     hasParamInput.checked = !!command.hasParam;
@@ -8352,23 +8680,50 @@
                         renderCustomCommandsEditor();
                     };
                     hasParamCell.appendChild(hasParamInput);
+                    row.appendChild(hasParamCell);
                     var typeCell = document.createElement("td");
+                    typeCell.className = "custom-cmd-col-ptype";
                     var typeSelect = document.createElement("select");
                     typeSelect.className = "custom-command-param-type";
-                    ["int", "bool", "float", "string"].forEach(function (typeId) {
+                    var paramTypes = zigbeePath ? ["int", "bool"] : ["int", "bool", "float", "string"];
+                    paramTypes.forEach(function (typeId) {
                         var option = document.createElement("option");
                         option.value = typeId;
                         option.textContent = typeId;
                         typeSelect.appendChild(option);
                     });
-                    typeSelect.value = command.paramType || "int";
+                    var selectedType = command.paramType || "int";
+                    if (paramTypes.indexOf(selectedType) < 0) {
+                        selectedType = "int";
+                        parameterDialogCustomCommands[commandIndex].paramType = selectedType;
+                    }
+                    typeSelect.value = selectedType;
                     typeSelect.disabled = !command.hasParam;
                     typeSelect.onchange = function () {
                         parameterDialogCustomCommands[commandIndex].paramType = typeSelect.value;
                     };
                     typeCell.appendChild(typeSelect);
+                    row.appendChild(typeCell);
+                    if (zigbeePath) {
+                        var constCell = document.createElement("td");
+                        constCell.className = "custom-cmd-col-const";
+                        var constInput = document.createElement("input");
+                        constInput.type = "text";
+                        constInput.className = "custom-command-const";
+                        constInput.autocomplete = "off";
+                        constInput.value = String(command.constValue || 0);
+                        constInput.disabled = !!command.hasParam;
+                        constInput.oninput = function () {
+                            var parsed = parseCustomCommandUint(constInput.value, 0xffffffff);
+                            if (isFinite(parsed)) {
+                                parameterDialogCustomCommands[commandIndex].constValue = parsed;
+                            }
+                        };
+                        constCell.appendChild(constInput);
+                        row.appendChild(constCell);
+                    }
                     var actionsCell = document.createElement("td");
-                    actionsCell.className = "user-data-field-actions";
+                    actionsCell.className = "user-data-field-actions custom-cmd-col-actions";
                     var removeButton = document.createElement("button");
                     removeButton.type = "button";
                     removeButton.className = "console-widget-delete-btn";
@@ -8380,9 +8735,6 @@
                         renderCustomCommandsEditor();
                     };
                     actionsCell.appendChild(removeButton);
-                    row.appendChild(nameCell);
-                    row.appendChild(hasParamCell);
-                    row.appendChild(typeCell);
                     row.appendChild(actionsCell);
                     body.appendChild(row);
                 })(rowIndex);
@@ -8399,7 +8751,11 @@
             parameterDialogCustomCommands.push({
                 name: "",
                 hasParam: false,
-                paramType: "int"
+                paramType: "int",
+                cluster: 0,
+                command: 0,
+                ep: 1,
+                constValue: 0
             });
             renderCustomCommandsEditor();
         }
@@ -9890,7 +10246,8 @@
                 }
                 body.userDataFields = fields;
             }
-            var commands = customCommandsForSave(parameterDialogCustomCommands);
+            var zigbeeCommandPath = deviceCustomCommandsNeedZigbeeConfig();
+            var commands = customCommandsForSave(parameterDialogCustomCommands, zigbeeCommandPath);
             var commandIndex;
             var seenCommandNames = {};
             for (commandIndex = 0; commandIndex < commands.length; commandIndex++) {
@@ -9913,6 +10270,37 @@
                 }
                 seenCommandNames[commandName] = true;
                 commands[commandIndex].name = commandName;
+                if (zigbeeCommandPath) {
+                    if (!isFinite(Number(commands[commandIndex].cluster))) {
+                        errorLine.hidden = false;
+                        errorLine.textContent = "Custom command \"" + commandName
+                            + "\" needs a cluster id";
+                        return;
+                    }
+                    var commandIdValue = Number(commands[commandIndex].command);
+                    if (!isFinite(commandIdValue) || commandIdValue < 0 || commandIdValue > 0xff) {
+                        errorLine.hidden = false;
+                        errorLine.textContent = "Custom command \"" + commandName
+                            + "\" needs a ZCL command id (0…255)";
+                        return;
+                    }
+                    var endpointValue = Number(commands[commandIndex].ep);
+                    if (!isFinite(endpointValue) || endpointValue < 0 || endpointValue > 240) {
+                        errorLine.hidden = false;
+                        errorLine.textContent = "Custom command \"" + commandName
+                            + "\" needs ep in 0…240";
+                        return;
+                    }
+                    if (commands[commandIndex].hasParam) {
+                        var zigbeeParamType = commands[commandIndex].paramType || "";
+                        if (zigbeeParamType !== "int" && zigbeeParamType !== "bool") {
+                            errorLine.hidden = false;
+                            errorLine.textContent = "Zigbee custom command \"" + commandName
+                                + "\" parameter type must be int or bool";
+                            return;
+                        }
+                    }
+                }
             }
             body.customCommands = commands;
             body.reportableData = normalizeReportableData(parameterDialogReportableData);
@@ -25611,10 +25999,10 @@
                                 <table class="data-table" id="deviceCustomCommandsTable">
                                     <thead>
                                         <tr>
-                                            <th>Name</th>
-                                            <th class="col-check">Has param</th>
-                                            <th>Param type</th>
-                                            <th></th>
+                                            <th class="custom-cmd-col-name">Name</th>
+                                            <th class="col-check custom-cmd-col-param">Has param</th>
+                                            <th class="custom-cmd-col-ptype">Param type</th>
+                                            <th class="custom-cmd-col-actions"></th>
                                         </tr>
                                     </thead>
                                     <tbody id="deviceCustomCommandsBody"></tbody>

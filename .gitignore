@@ -17,6 +17,8 @@ cmake_install.cmake
 .vscode/ipch
 .dummy/
 managed_components/
+# IDF component manager regenerates this per build/machine
+dependencies.lock
 # Local Python tooling (mqtt_load_clients.py recreates this venv)
 scripts/.venv-mqtt-load/
 **/__pycache__/

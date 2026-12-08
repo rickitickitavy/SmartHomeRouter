@@ -643,6 +643,10 @@ static bool validateTypedActions(const AutomationAction *actions, DeviceTopicMap
             if (command == nullptr) {
                 return false;
             }
+            if (deviceCustomCommandPathIsZigbee(entry->transport, entry->zigbeeProtocol)
+                && !deviceCustomCommandZigbeePathComplete(command)) {
+                return false;
+            }
             if (command->hasParam) {
                 char encoded[32];
                 if (!deviceCustomCommandEncodeValue(

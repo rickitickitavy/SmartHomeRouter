@@ -974,10 +974,23 @@ bool DeviceTopicMap::parseZclCommandBody(const char *body, uint8_t mappedEndpoin
             if (!parseNumericField(fieldValue, &parsedNumber)) {
                 continue;
             }
-            const uint8_t parsedEndpoint = (uint8_t)parsedNumber;
-            if (isUsableEndpoint(parsedEndpoint)) {
-                fields->endpoint = parsedEndpoint;
+            // Custom-command bodies may store ep 0…240; honor explicit 0.
+            if (parsedNumber <= 240) {
+                fields->endpoint = (uint8_t)parsedNumber;
             }
+        } else if (key == "val") {
+            if (!parseNumericField(fieldValue, &parsedNumber)) {
+                continue;
+            }
+            fields->payloadLength = 0;
+            uint32_t remaining = parsedNumber;
+            do {
+                if (fields->payloadLength >= sizeof(fields->payload)) {
+                    break;
+                }
+                fields->payload[fields->payloadLength++] = (uint8_t)(remaining & 0xFFu);
+                remaining >>= 8;
+            } while (remaining != 0);
         } else if (key == "pl" || key == "payload") {
             if (!parseHexPayload(
                     fieldValue,

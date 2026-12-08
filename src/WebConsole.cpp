@@ -5751,7 +5751,13 @@ void WebConsole::handleDevicesPost(AsyncWebServerRequest *request) {
                     customCommandsSlice.c_str(),
                     &customValid
                 )
-                || !customValid) {
+                || !customValid
+                || !deviceCustomCommandDefsValidForPath(
+                        entry->customCommands,
+                        entry->customCommandCount,
+                        deviceCustomCommandPathIsZigbee(entry->transport, entry->zigbeeProtocol)
+                    )) {
+                deviceCustomCommandClear(&entry->customCommands, &entry->customCommandCount);
                 request->send(400, "text/plain", "Invalid customCommands");
                 return;
             }

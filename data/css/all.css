@@ -1043,12 +1043,68 @@ html, body {
     cursor: default;
 }
 
+#deviceCustomCommandsTable {
+    table-layout: fixed;
+    width: 100%;
+}
+
+#deviceCustomCommandsTable th,
 #deviceCustomCommandsTable td {
-    padding: 0.25rem 0.45rem;
+    padding: 0.25rem 0.4rem;
+    vertical-align: middle;
+    word-break: normal;
+    overflow-wrap: normal;
+    white-space: nowrap;
+}
+
+/* Column widths follow max stored data (+ cell padding), not arbitrary rem. */
+#deviceCustomCommandsTable .custom-cmd-col-name {
+    /* name ≤ 20 chars */
+    width: calc(20ch + 0.8rem);
+}
+
+#deviceCustomCommandsTable .custom-cmd-col-param {
+    /* checkbox; header "Has param" (−25% from 5.75rem) */
+    width: 4.3125rem;
+    min-width: 4.3125rem;
+    text-align: center;
+}
+
+#deviceCustomCommandsTable .custom-cmd-col-ptype {
+    /* header "Param type" (−25% from 10ch + 0.8rem) */
+    width: calc(7.5ch + 0.6rem);
+}
+
+#deviceCustomCommandsTable.custom-commands-zigbee .custom-cmd-col-cluster {
+    /* u16 hex display "0xFFFF" */
+    width: calc(6ch + 0.8rem);
+}
+
+#deviceCustomCommandsTable.custom-commands-zigbee .custom-cmd-col-cmd {
+    /* header "Command" (wider than value "0xFF") */
+    width: calc(7ch + 0.8rem);
+}
+
+#deviceCustomCommandsTable.custom-commands-zigbee .custom-cmd-col-ep {
+    /* endpoint 1…240; header "ep" */
+    width: calc(3ch + 0.8rem);
+}
+
+#deviceCustomCommandsTable.custom-commands-zigbee .custom-cmd-col-const {
+    /* uint32 decimal max "4294967295" (10 digits); last data column */
+    width: calc(10ch + 0.8rem);
+}
+
+#deviceCustomCommandsTable .custom-cmd-col-actions {
+    /* recycle-bin icon button */
+    width: 2.75rem;
 }
 
 #deviceCustomCommandsTable .custom-command-name,
 #deviceCustomCommandsTable .custom-command-param-type,
+#deviceCustomCommandsTable .custom-command-hex,
+#deviceCustomCommandsTable .custom-command-ep,
+#deviceCustomCommandsTable .custom-command-const,
 .device-cmd-value-input,
 .device-cmd-value-bool {
     width: 100%;
@@ -1063,21 +1119,25 @@ html, body {
 }
 
 #deviceCustomCommandsTable .custom-command-name,
+#deviceCustomCommandsTable .custom-command-hex,
+#deviceCustomCommandsTable .custom-command-ep,
+#deviceCustomCommandsTable .custom-command-const,
 .device-cmd-value-input {
     min-height: 33px;
-    padding: 0.3rem 0.55rem;
+    padding: 0.3rem 0.4rem;
 }
 
 #deviceCustomCommandsTable .custom-command-param-type,
 .device-cmd-value-bool {
     min-height: 33px;
     height: 33px;
-    padding: 0.2rem 0.45rem;
+    padding: 0.2rem 0.35rem;
     appearance: menulist;
     -webkit-appearance: menulist;
 }
 
-#deviceCustomCommandsTable .custom-command-param-type:disabled {
+#deviceCustomCommandsTable .custom-command-param-type:disabled,
+#deviceCustomCommandsTable .custom-command-const:disabled {
     color: var(--muted);
     background: color-mix(in srgb, var(--muted) 18%, var(--surface));
 }
