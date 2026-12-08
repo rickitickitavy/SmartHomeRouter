@@ -119,6 +119,9 @@
             if (name == "hardware" || name == "internal-db") {
                 loadHardware();
             }
+            if (name == "date-time") {
+                loadDateTime();
+            }
             if (name == "update") {
                 loadVersion();
                 refreshSlaveResetPause();
@@ -405,6 +408,10 @@
             setStatusText(
                 "statusHistoryValues",
                 payload && payload.historyValuesStored != null ? String(payload.historyValuesStored) : "—"
+            );
+            setStatusText(
+                "statusHistoryIngestMode",
+                payload && payload.historyIngestMode != null ? String(payload.historyIngestMode) : "—"
             );
             var sdHistoryPersistActive = payload && payload.historySdSecondsToSave != null;
             var flashHistoryPersistActive = payload && payload.historyFlashSecondsToSave != null;
@@ -3089,15 +3096,116 @@
             if (wsRateLimitInput) {
                 body.wsBroadcastRateLimitMs = parseInt(wsRateLimitInput.value, 10);
             }
-            var timeZoneSelect = document.getElementById("timeZoneUtcOffsetMin");
-            if (timeZoneSelect && interconnectNetworkRole !== "Repeater") {
-                body.timeZoneUtcOffsetMin = parseInt(timeZoneSelect.value, 10);
-            }
+            // Time zone moved to System → Date and Time (/api/datetime).
             var bornIntervalInput = document.getElementById("bornIntervalMin");
             if (bornIntervalInput && interconnectNetworkRole !== "Repeater") {
                 body.bornIntervalMin = parseInt(bornIntervalInput.value, 10);
             }
             return body;
+        }
+
+        function loadDateTime() {
+            var saveError = document.getElementById("dateTimeSaveError");
+            var saveSuccess = document.getElementById("dateTimeSaveSuccess");
+            if (saveError) {
+                saveError.hidden = true;
+            }
+            if (saveSuccess) {
+                saveSuccess.hidden = true;
+            }
+            syncHardwareTimeZoneChrome();
+            return Promise.all([
+                fetch("/api/hardware", { cache: "no-store" }).then(function (response) {
+                    if (!response.ok) {
+                        throw new Error("Hardware " + response.status);
+                    }
+                    return response.json();
+                }),
+                fetch("/api/datetime", { cache: "no-store" }).then(function (response) {
+                    if (!response.ok) {
+                        throw new Error("Datetime " + response.status);
+                    }
+                    return response.json();
+                })
+            ]).then(function (results) {
+                var hardwareSettings = results[0] || {};
+                var datetimeSettings = results[1] || {};
+                var timeZoneSelect = document.getElementById("timeZoneUtcOffsetMin");
+                if (timeZoneSelect) {
+                    var offsetMin = hardwareSettings.timeZoneUtcOffsetMin != null
+                        ? hardwareSettings.timeZoneUtcOffsetMin
+                        : 0;
+                    if (datetimeSettings.timeZoneUtcOffsetMin != null) {
+                        offsetMin = datetimeSettings.timeZoneUtcOffsetMin;
+                    }
+                    timeZoneSelect.value = String(offsetMin);
+                }
+                var dateInput = document.getElementById("routerDateTimeInput");
+                if (dateInput) {
+                    var text = datetimeSettings.routerDateTime != null
+                        ? String(datetimeSettings.routerDateTime)
+                        : "";
+                    dateInput.value = text === "—" ? "" : text;
+                    var manualAllowed = datetimeSettings.manualSetAllowed === true;
+                    dateInput.readOnly = !manualAllowed;
+                    dateInput.disabled = !manualAllowed;
+                }
+                var ntpStatus = document.getElementById("dateTimeNtpStatus");
+                if (ntpStatus) {
+                    ntpStatus.textContent = datetimeSettings.ntpAccessible
+                        ? "NTP: accessible (manual date/time disabled)"
+                        : "NTP: not accessible (manual date/time allowed)";
+                }
+                syncHardwareTimeZoneChrome();
+            }).catch(function (error) {
+                if (saveError) {
+                    saveError.textContent = String(error && error.message ? error.message : error);
+                    saveError.hidden = false;
+                }
+            });
+        }
+
+        function saveDateTime() {
+            var saveError = document.getElementById("dateTimeSaveError");
+            var saveSuccess = document.getElementById("dateTimeSaveSuccess");
+            if (saveError) {
+                saveError.hidden = true;
+            }
+            if (saveSuccess) {
+                saveSuccess.hidden = true;
+            }
+            var body = {};
+            var timeZoneSelect = document.getElementById("timeZoneUtcOffsetMin");
+            if (timeZoneSelect && interconnectNetworkRole !== "Repeater" && !timeZoneSelect.disabled) {
+                body.timeZoneUtcOffsetMin = parseInt(timeZoneSelect.value, 10);
+            }
+            var dateInput = document.getElementById("routerDateTimeInput");
+            if (dateInput && !dateInput.disabled && String(dateInput.value || "").trim()) {
+                body.routerDateTime = String(dateInput.value).trim();
+            }
+            fetch("/api/datetime", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body)
+            }).then(function (response) {
+                return response.text().then(function (text) {
+                    if (!response.ok) {
+                        throw new Error(text || ("HTTP " + response.status));
+                    }
+                    return text;
+                });
+            }).then(function () {
+                if (saveSuccess) {
+                    saveSuccess.textContent = "Saved.";
+                    saveSuccess.hidden = false;
+                }
+                return loadDateTime();
+            }).catch(function (error) {
+                if (saveError) {
+                    saveError.textContent = String(error && error.message ? error.message : error);
+                    saveError.hidden = false;
+                }
+            });
         }
 
         function postHardwareSave(saveErrorId, saveSuccessId, successFallback) {
@@ -24376,6 +24484,10 @@
                                 <span class="status-row-label">rows stored</span>
                                 <p id="statusHistoryValues" class="status-value">—</p>
                             </div>
+                            <div class="status-row">
+                                <span class="status-row-label">Mode</span>
+                                <p id="statusHistoryIngestMode" class="status-value">—</p>
+                            </div>
                             <div class="status-row" id="statusHistorySaveRow" hidden>
                                 <span class="status-row-label">time before save</span>
                                 <p id="statusHistoryTimeBeforeSave" class="status-value">—</p>
@@ -25029,6 +25141,7 @@
                 <button type="button" class="system-tab-btn tab-btn active" data-tab="log" role="tab" onclick="showSystemTab('log')">Log</button>
                 <button type="button" class="system-tab-btn tab-btn" data-tab="update" role="tab" onclick="showSystemTab('update')">Update</button>
                 <button type="button" class="system-tab-btn tab-btn" data-tab="hardware" role="tab" onclick="showSystemTab('hardware')">Hardware</button>
+                <button type="button" class="system-tab-btn tab-btn" data-tab="date-time" role="tab" onclick="showSystemTab('date-time')">Date and Time</button>
                 <button type="button" class="system-tab-btn tab-btn" data-tab="internal-db" role="tab" onclick="showSystemTab('internal-db')">Internal DB</button>
                 <button type="button" class="system-tab-btn tab-btn" data-tab="maintenance" role="tab" onclick="showSystemTab('maintenance')">Maintenance</button>
             </nav>
@@ -25141,11 +25254,6 @@
                             <input id="wsBroadcastRateLimitMs" type="number" min="11" max="3000" step="1" value="500">
                             <p class="field-hint">Minimum interval between live WebSocket broadcasts. First change sends immediately; further changes coalesce into one batched upsert when this interval elapses — even if no new event arrives. Range 11–3000. Default 500.</p>
                         </div>
-                        <div class="field" id="timeZoneUtcOffsetField">
-                            <label for="timeZoneUtcOffsetMin">Time zone</label>
-                            <select id="timeZoneUtcOffsetMin"></select>
-                            <p class="field-hint" id="timeZoneUtcOffsetHint">UTC offset in 30-minute steps (UTC−12:00…UTC+14:00). Applied to NTP wall clock. On Main, Save also pushes to paired Repeaters. Default UTC+00:00.</p>
-                        </div>
                         <div class="field" id="bornIntervalMinField">
                             <label for="bornIntervalMin">BORN_INTERVAL_MIN</label>
                             <input id="bornIntervalMin" type="number" min="5" max="120" step="1" value="20">
@@ -25155,6 +25263,27 @@
                     <div class="dialog-actions hardware-tab-actions">
                         <button type="button" class="btn btn-primary" onclick="saveHardware()">Save</button>
                         <button type="button" class="btn btn-secondary" onclick="loadHardware()">Reset</button>
+                    </div>
+                </div>
+                <div id="system-tab-date-time" class="system-tab-panel tab-panel" role="tabpanel">
+                    <p id="dateTimeSaveError" class="save-error" hidden></p>
+                    <p id="dateTimeSaveSuccess" class="save-success" hidden></p>
+                    <div class="hardware-tab-body">
+                        <div class="field" id="timeZoneUtcOffsetField">
+                            <label for="timeZoneUtcOffsetMin">Time zone</label>
+                            <select id="timeZoneUtcOffsetMin"></select>
+                            <p class="field-hint" id="timeZoneUtcOffsetHint">UTC offset in 30-minute steps (UTC−12:00…UTC+14:00). Applied to NTP wall clock. On Main, Save also pushes to paired Repeaters. Default UTC+00:00. Always editable.</p>
+                        </div>
+                        <div class="field">
+                            <label for="routerDateTimeInput">Date and time</label>
+                            <input id="routerDateTimeInput" type="text" placeholder="dd-MM-yyyy HH:mm:ss" autocomplete="off">
+                            <p class="field-hint" id="routerDateTimeHint">Manual set only when NTP is not accessible. Format dd-MM-yyyy HH:mm:ss in the configured time zone.</p>
+                        </div>
+                        <p class="field-hint" id="dateTimeNtpStatus">NTP: —</p>
+                    </div>
+                    <div class="dialog-actions hardware-tab-actions">
+                        <button type="button" class="btn btn-primary" onclick="saveDateTime()">Save</button>
+                        <button type="button" class="btn btn-secondary" onclick="loadDateTime()">Reset</button>
                     </div>
                 </div>
                 <div id="system-tab-internal-db" class="system-tab-panel tab-panel" role="tabpanel">

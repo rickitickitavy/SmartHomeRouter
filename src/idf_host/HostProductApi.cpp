@@ -19,6 +19,7 @@
 #include "HostMqttProduct.h"
 #include "SdCardStorage.h"
 #include "HostServices.h"
+#include "HostWallClock.h"
 #include "HostWifi.h"
 #include "InterChipHost.h"
 #include "InterconnectStore.h"
@@ -2171,6 +2172,144 @@ static esp_err_t handleHardwarePost(httpd_req_t *request) {
     return sendText(request, "200 OK", "text/plain", "Saved");
 }
 
+static esp_err_t handleDatetimeGet(httpd_req_t *request) {
+    if (!requireSignedIn(request, true) || s_settings == nullptr) {
+        return ESP_OK;
+    }
+    const time_t nowUnix = time(nullptr);
+    char routerDateTime[32] = "—";
+    if (HistoryStore::clockIsSane(nowUnix)) {
+        struct tm timeInfo = {};
+        if (localtime_r(&nowUnix, &timeInfo) != nullptr) {
+            snprintf(
+                routerDateTime,
+                sizeof(routerDateTime),
+                "%02d-%02d-%04d %02d:%02d:%02d",
+                timeInfo.tm_mday,
+                timeInfo.tm_mon + 1,
+                timeInfo.tm_year + 1900,
+                timeInfo.tm_hour,
+                timeInfo.tm_min,
+                timeInfo.tm_sec
+            );
+        }
+    }
+    char json[384];
+    snprintf(
+        json,
+        sizeof(json),
+        "{\"routerDateTime\":\"%s\",\"ntpAccessible\":%s,\"timeZoneUtcOffsetMin\":%d,"
+        "\"historyIngestMode\":\"%s\",\"manualSetAllowed\":%s}",
+        routerDateTime,
+        hostWallClockNtpAccessible() ? "true" : "false",
+        (int)s_settings->timeZoneUtcOffsetMin(),
+        s_history != nullptr ? s_history->ingestMode() : "suspended: no date",
+        hostWallClockNtpAccessible() ? "false" : "true"
+    );
+    return sendText(request, "200 OK", "application/json", json);
+}
+
+static bool parseRouterDateTimeLocal(const char *text, time_t *outUnix) {
+    if (text == nullptr || outUnix == nullptr) {
+        return false;
+    }
+    int day = 0;
+    int month = 0;
+    int year = 0;
+    int hour = 0;
+    int minute = 0;
+    int second = 0;
+    if (sscanf(text, "%d-%d-%d %d:%d:%d", &day, &month, &year, &hour, &minute, &second) != 6) {
+        return false;
+    }
+    if (year < 2023 || month < 1 || month > 12 || day < 1 || day > 31
+        || hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) {
+        return false;
+    }
+    struct tm timeInfo = {};
+    timeInfo.tm_mday = day;
+    timeInfo.tm_mon = month - 1;
+    timeInfo.tm_year = year - 1900;
+    timeInfo.tm_hour = hour;
+    timeInfo.tm_min = minute;
+    timeInfo.tm_sec = second;
+    timeInfo.tm_isdst = -1;
+    const time_t unixSec = mktime(&timeInfo);
+    if (unixSec == (time_t)-1 || !HistoryStore::clockIsSane(unixSec)) {
+        return false;
+    }
+    *outUnix = unixSec;
+    return true;
+}
+
+static esp_err_t handleDatetimePost(httpd_req_t *request) {
+    PsramJsonBuffer body;
+    if (!readBodyPsram(request, &body)) {
+        return ESP_OK;
+    }
+    if (!requireSignedIn(request, true) || s_settings == nullptr) {
+        return ESP_OK;
+    }
+    int timeZoneUtcOffsetMin = s_settings->timeZoneUtcOffsetMin();
+    const bool isRepeaterRole =
+        s_interconnect != nullptr && s_interconnect->settings().role == InterconnectRoleRepeater;
+    const bool haveTimeZone =
+        !isRepeaterRole && extractJsonInt(body.c_str(), "timeZoneUtcOffsetMin", timeZoneUtcOffsetMin);
+    if (haveTimeZone) {
+        const int16_t clampedTimeZone =
+            SettingsManager::clampTimeZoneUtcOffsetMin(timeZoneUtcOffsetMin);
+        s_settings->setTimeZoneUtcOffsetMin(clampedTimeZone);
+        const int hours = clampedTimeZone / 60;
+        const int minsAbs =
+            clampedTimeZone >= 0 ? (clampedTimeZone % 60) : (-(clampedTimeZone % 60));
+        char tz[24];
+        if (minsAbs == 0) {
+            snprintf(tz, sizeof(tz), "UTC%+d", -hours);
+        } else {
+            snprintf(tz, sizeof(tz), "UTC%+d:%02d", -hours, minsAbs);
+        }
+        setenv("TZ", tz, 1);
+        tzset();
+    }
+
+    String dateTimeText;
+    const bool haveDateTime = extractJsonString(body.c_str(), "routerDateTime", dateTimeText);
+    if (haveDateTime) {
+        // Time zone stays editable on Main even when NTP is synced; only manual clock is blocked.
+        if (hostWallClockNtpAccessible()) {
+            return sendText(
+                request,
+                "409 Conflict",
+                "text/plain",
+                "NTP is accessible; manual date/time is disabled"
+            );
+        }
+        time_t unixSec = 0;
+        if (!parseRouterDateTimeLocal(dateTimeText.c_str(), &unixSec)) {
+            return sendText(
+                request,
+                "400 Bad Request",
+                "text/plain",
+                "Need routerDateTime as dd-MM-yyyy HH:mm:ss"
+            );
+        }
+        if (!hostWallClockSetManualUnix(unixSec)) {
+            return sendText(request, "400 Bad Request", "text/plain", "Failed to set date/time");
+        }
+    } else if (!haveTimeZone) {
+        return sendText(
+            request,
+            "400 Bad Request",
+            "text/plain",
+            "Need routerDateTime and/or timeZoneUtcOffsetMin"
+        );
+    }
+    if (haveTimeZone || haveDateTime) {
+        s_settings->saveMain(false);
+    }
+    return sendText(request, "200 OK", "text/plain", "Saved");
+}
+
 static esp_err_t handleLogGet(httpd_req_t *request) {
     if (!requireSignedIn(request, false)) {
         return ESP_OK;
@@ -2287,6 +2426,7 @@ static void registerUri(httpd_handle_t server, const char *uri, httpd_method_t m
 bool hostProductBegin(void) {
     LOGGER.begin();
     LOGGER.setRoleLabel("host");
+    hostWallClockNoteBootRetention();
 
     // With CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE, a new OTA image boots once as
     // PENDING_VERIFY. Confirm here so a later reboot does not roll back.
@@ -2529,6 +2669,8 @@ void hostProductRegisterRoutes(httpd_handle_t server) {
     registerUri(server, "/api/zigbee", HTTP_POST, handleZigbeePost);
     registerUri(server, "/api/hardware", HTTP_GET, handleHardwareGet);
     registerUri(server, "/api/hardware", HTTP_POST, handleHardwarePost);
+    registerUri(server, "/api/datetime", HTTP_GET, handleDatetimeGet);
+    registerUri(server, "/api/datetime", HTTP_POST, handleDatetimePost);
     registerUri(server, "/api/log", HTTP_GET, handleLogGet);
     registerUri(server, "/api/log/download", HTTP_GET, handleLogDownloadGet);
     registerUri(server, "/api/reboot", HTTP_POST, handleRebootPost);
@@ -3020,6 +3162,9 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
         *out += ",\"historyValuesStored\":";
         snprintf(digits, sizeof(digits), "%lu", (unsigned long)historyStats.valuesStored);
         *out += digits;
+        *out += ",\"historyIngestMode\":\"";
+        *out += s_history != nullptr ? s_history->ingestMode() : "suspended: no date";
+        *out += "\"";
         if (s_history != nullptr && s_history->persistOnSd()) {
             *out += ",\"historySdSecondsToSave\":";
             snprintf(digits, sizeof(digits), "%lu", (unsigned long)s_history->sdSecondsToSave());

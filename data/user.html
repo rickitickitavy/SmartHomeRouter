@@ -1529,6 +1529,10 @@
                 "statusHistoryValues",
                 payload && payload.historyValuesStored != null ? String(payload.historyValuesStored) : "—"
             );
+            setStatusText(
+                "statusHistoryIngestMode",
+                payload && payload.historyIngestMode != null ? String(payload.historyIngestMode) : "—"
+            );
             var sdHistoryPersistActive = payload && payload.historySdSecondsToSave != null;
             var flashHistoryPersistActive = payload && payload.historyFlashSecondsToSave != null;
             var historySaveRow = document.getElementById("statusHistorySaveRow");
@@ -1859,6 +1863,7 @@
                 ["Pages", "statusHistoryPages"],
                 ["PSRAM usage", "statusHistoryPsram"],
                 ["rows stored", "statusHistoryValues"],
+                ["Mode", "statusHistoryIngestMode"],
                 ["time before save", "statusHistoryTimeBeforeSave", "statusHistorySaveRow"],
                 ["on-SD size", "statusHistorySdSize", "statusHistorySdSizeRow"],
                 ["On-flash history size", "statusHistoryFlashSize", "statusHistoryFlashSizeRow"]
