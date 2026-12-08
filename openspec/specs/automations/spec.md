@@ -343,15 +343,19 @@ When the selected custom command requires a parameter, the automation action edi
 - **THEN** the automation stores that action with the custom command name and value `25`
 
 ### Requirement: Running a custom command action executes device format
-When actions run a device-target action bound to a registered custom command, the host MUST execute that command on the bound device and channel using the MQTT or Zigbee custom-command payload format for that device’s transport, with the stored parameter value when required.
+When actions run a device-target action bound to a registered custom command, the host MUST execute that command using the MQTT or Zigbee custom-command format for that device’s transport (plain MQTT text, or Zigbee / MQTT-Zigbee-protocol ZCL cluster command), with the runtime parameter value only when `hasParam` is true (Zigbee-path bodies MUST omit `val` when `hasParam` is false). For Zigbee-path commands the body `ep` MUST come from the command’s stored `ep`; the action channel MAY overwrite `ep` only when the device is multichannel. Automation MUST NOT reshape custom-command cluster/command/const fields.
 
 #### Scenario: MQTT custom action fires
 - **WHEN** actions run a custom command `level=40` on an MQTT device
 - **THEN** the host publishes `level=40` on that device’s command topic
 
-#### Scenario: Zigbee custom action fires
-- **WHEN** actions run a no-parameter custom command `identify` on a Zigbee device
-- **THEN** the host issues body `cmd=identify` on that device’s command path
+#### Scenario: Zigbee custom action uses stored ep on single-channel
+- **WHEN** actions run a no-parameter custom command on a single-channel Zigbee device with stored `ep` `2`
+- **THEN** the host issues that ZCL cluster command with `ep=2` regardless of the action channel field
+
+#### Scenario: Zigbee custom action channel overwrites ep on multichannel
+- **WHEN** actions run a custom command on a multichannel Zigbee device with stored `ep` `1` and action channel `4`
+- **THEN** the host issues that ZCL cluster command with `ep=4`
 
 ### Requirement: Operator-initiated Run from console widget
 The host MUST accept an authenticated request that enqueues a named automation’s action list once on the action/command FIFO without requiring that automation’s condition to be true, subject to the existing nested-action depth limit. The HTTP handler MUST NOT apply those actions inline. Place and simple-user console pages MUST be able to invoke this when a widget automation binding control mode is Run.

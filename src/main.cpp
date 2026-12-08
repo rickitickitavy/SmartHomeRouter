@@ -298,8 +298,12 @@ static void applyDeviceConfigPayload(const char *payload) {
                 customCommandsSlice.c_str(),
                 &customValid
             )
-
-            || !customValid) {
+            || !customValid
+            || !deviceCustomCommandDefsValidForPath(
+                    entry->customCommands,
+                    entry->customCommandCount,
+                    deviceCustomCommandPathIsZigbee(entry->transport, entry->zigbeeProtocol)
+                )) {
             LOGGER.error("Invalid customCommands");
             deviceCustomCommandClear(&entry->customCommands, &entry->customCommandCount);
             return;
@@ -432,7 +436,7 @@ static void applyRegisteredDeviceCommand(
     if (entry->debug) {
         LOGGER.info(String("MQTT recv data=") + (payload != nullptr ? payload : ""));
     }
-    if (entry->fullControl) {
+    {
         DeviceTopicMap::ZclWriteFields writeFields;
         if (DeviceTopicMap::parseFullControlBody(action.c_str(), commandEndpoint, &writeFields)
             && writeFields.hasWrite) {

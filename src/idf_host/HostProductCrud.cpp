@@ -1062,7 +1062,13 @@ static esp_err_t handleDevicesPost(httpd_req_t *request) {
                     customCommandsSlice.c_str(),
                     &customValid
                 )
-                || !customValid) {
+                || !customValid
+                || !deviceCustomCommandDefsValidForPath(
+                        entry->customCommands,
+                        entry->customCommandCount,
+                        deviceCustomCommandPathIsZigbee(entry->transport, entry->zigbeeProtocol)
+                    )) {
+                deviceCustomCommandClear(&entry->customCommands, &entry->customCommandCount);
                 return sendText(request, "400 Bad Request", "text/plain", "Invalid customCommands");
             }
         }

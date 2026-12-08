@@ -10,7 +10,7 @@
 #include <stdio.h>
 
 constexpr uint8_t kDeviceCustomCommandMaxCount = 8;
-constexpr size_t kDeviceCustomCommandNameMaxChars = 11;
+constexpr size_t kDeviceCustomCommandNameMaxChars = 20;
 constexpr size_t kDeviceCustomCommandNameMaxLen = kDeviceCustomCommandNameMaxChars + 1;
 constexpr size_t kDeviceCustomCommandValueMaxChars = 15;
 constexpr size_t kDeviceCustomCommandValueMaxLen = kDeviceCustomCommandValueMaxChars + 1;
@@ -26,8 +26,36 @@ enum DeviceCustomCommandParamType : uint8_t {
 struct __attribute__((packed)) DeviceCustomCommandDef {
     uint8_t hasParam;
     uint8_t paramType;
+    uint8_t zigbeeConfigured;
+    uint8_t commandId;
+    uint8_t endpoint; // ZCL ep 0…240; missing/invalid on load defaults to 1
+    uint16_t cluster;
+    uint32_t constValue;
     char name[kDeviceCustomCommandNameMaxLen];
 };
+
+inline bool deviceCustomCommandDeviceIsMultichannel(uint8_t channelCount) {
+    return channelCount >= 2 && channelCount <= DEVICE_CHANNEL_COUNT_MAX;
+}
+
+// Stored command ep is authoritative. Invocation channel overwrites only on
+// multichannel devices (automation / Devices … menu channel pick).
+inline uint8_t deviceCustomCommandResolveEndpoint(
+    const DeviceCustomCommandDef *command,
+    uint8_t invocationChannel,
+    uint8_t deviceChannelCount
+) {
+    uint8_t stored = 1;
+    if (command != nullptr && command->endpoint <= 240) {
+        stored = command->endpoint;
+    }
+    if (deviceCustomCommandDeviceIsMultichannel(deviceChannelCount)
+        && invocationChannel >= 1
+        && invocationChannel <= 240) {
+        return invocationChannel;
+    }
+    return stored;
+}
 
 inline DeviceCustomCommandParamType deviceCustomCommandParamTypeFromText(const char *text) {
     if (text == nullptr || text[0] == '\0') {
@@ -150,6 +178,18 @@ inline bool deviceCustomCommandNameValid(const char *name) {
     return true;
 }
 
+inline bool deviceCustomCommandZigbeePathComplete(const DeviceCustomCommandDef *command) {
+    if (command == nullptr || command->zigbeeConfigured == 0) {
+        return false;
+    }
+    if (command->hasParam) {
+        const DeviceCustomCommandParamType type =
+            (DeviceCustomCommandParamType)command->paramType;
+        return type == DeviceCustomCommandParamInt || type == DeviceCustomCommandParamBool;
+    }
+    return command->paramType == DeviceCustomCommandParamNone;
+}
+
 inline bool deviceCustomCommandDefsValid(
     const DeviceCustomCommandDef *commands,
     uint8_t commandCount
@@ -184,8 +224,41 @@ inline bool deviceCustomCommandDefsValid(
         } else if (commands[index].paramType != DeviceCustomCommandParamNone) {
             return false;
         }
+        if (commands[index].zigbeeConfigured != 0
+            && !deviceCustomCommandZigbeePathComplete(&commands[index])) {
+            return false;
+        }
     }
     return true;
+}
+
+inline bool deviceCustomCommandDefsValidForPath(
+    const DeviceCustomCommandDef *commands,
+    uint8_t commandCount,
+    bool zigbeePath
+) {
+    if (!deviceCustomCommandDefsValid(commands, commandCount)) {
+        return false;
+    }
+    if (!zigbeePath || commandCount == 0) {
+        return true;
+    }
+    if (commands == nullptr) {
+        return false;
+    }
+    for (uint8_t index = 0; index < commandCount; index++) {
+        if (!deviceCustomCommandZigbeePathComplete(&commands[index])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+inline bool deviceCustomCommandPathIsZigbee(uint8_t transport, uint8_t zigbeeProtocol) {
+    if (clampDeviceTransport(transport) != DeviceTransportMqtt) {
+        return true;
+    }
+    return zigbeeProtocol != 0;
 }
 
 inline const char *deviceCustomCommandFindJsonObjectEnd(const char *objectStart) {
@@ -265,9 +338,23 @@ inline uint8_t deviceCustomCommandParseJson(
         String nameText;
         String typeText;
         bool hasParam = false;
+        int clusterValue = 0;
+        int commandValue = 0;
+        int constValue = 0;
+        int endpointValue = 1;
         extractJsonString(object.c_str(), "name", nameText);
         extractJsonBool(object.c_str(), "hasParam", hasParam);
         extractJsonString(object.c_str(), "paramType", typeText);
+        const bool haveCluster = extractJsonInt(object.c_str(), "cluster", clusterValue);
+        bool haveCommand = extractJsonInt(object.c_str(), "command", commandValue);
+        if (!haveCommand) {
+            haveCommand = extractJsonInt(object.c_str(), "cmd", commandValue);
+        }
+        bool haveEndpoint = extractJsonInt(object.c_str(), "ep", endpointValue);
+        if (!haveEndpoint) {
+            haveEndpoint = extractJsonInt(object.c_str(), "endpoint", endpointValue);
+        }
+        extractJsonInt(object.c_str(), "constValue", constValue);
         nameText.trim();
         DeviceCustomCommandDef &command = outCommands[count];
         memset(&command, 0, sizeof(command));
@@ -284,6 +371,22 @@ inline uint8_t deviceCustomCommandParseJson(
         } else {
             command.paramType = DeviceCustomCommandParamNone;
         }
+        if (haveCluster && clusterValue >= 0 && clusterValue <= 0xFFFF) {
+            command.cluster = (uint16_t)clusterValue;
+        }
+        if (haveCommand && commandValue >= 0 && commandValue <= 0xFF) {
+            command.commandId = (uint8_t)commandValue;
+        }
+        if (!haveEndpoint || endpointValue < 0 || endpointValue > 240) {
+            command.endpoint = 1;
+        } else {
+            command.endpoint = (uint8_t)endpointValue;
+        }
+        if (constValue < 0) {
+            constValue = 0;
+        }
+        command.constValue = (uint32_t)constValue;
+        command.zigbeeConfigured = (haveCluster && haveCommand) ? 1 : 0;
         count++;
         cursor = objectEnd + 1;
     }
@@ -341,6 +444,22 @@ inline String deviceCustomCommandsToJson(
                 (DeviceCustomCommandParamType)commands[index].paramType
             );
             json += "\"";
+        }
+        if (commands[index].zigbeeConfigured != 0 || commands[index].cluster != 0) {
+            json += ",\"cluster\":";
+            json += String((unsigned)commands[index].cluster);
+            json += ",\"command\":";
+            json += String((unsigned)commands[index].commandId);
+            json += ",\"ep\":";
+            json += String(
+                (unsigned)(commands[index].endpoint <= 240
+                    ? commands[index].endpoint
+                    : 1)
+            );
+            if (!commands[index].hasParam) {
+                json += ",\"constValue\":";
+                json += String((unsigned long)commands[index].constValue);
+            }
         }
         json += "}";
     }
@@ -436,26 +555,100 @@ inline bool deviceCustomCommandBuildMqttPayload(
     return true;
 }
 
-inline bool deviceCustomCommandBuildZigbeeBody(
-    const char *commandName,
-    bool hasParam,
-    DeviceCustomCommandParamType paramType,
+inline bool deviceCustomCommandResolveCommandValue(
+    const DeviceCustomCommandDef *command,
     const char *valueText,
+    uint32_t *outValue,
+    bool *outHasValue
+) {
+    if (command == nullptr || outValue == nullptr || outHasValue == nullptr) {
+        return false;
+    }
+    *outHasValue = false;
+    *outValue = 0;
+    // ONLY hasParam decides whether a ZCL val is sent.
+    // false → no val= (constValue is not placed on the wire).
+    // true → runtime parameter supplies val (including 0 for bool OFF / int 0).
+    if (!command->hasParam) {
+        return true;
+    }
+    const DeviceCustomCommandParamType paramType =
+        (DeviceCustomCommandParamType)command->paramType;
+    if (valueText == nullptr) {
+        return false;
+    }
+    String trimmed = String(valueText);
+    trimmed.trim();
+    if (trimmed.length() == 0) {
+        return false;
+    }
+    if (paramType == DeviceCustomCommandParamInt) {
+        char *end = nullptr;
+        long parsed = strtol(trimmed.c_str(), &end, 0);
+        if (end == trimmed.c_str() || (end != nullptr && *end != '\0') || parsed < 0) {
+            return false;
+        }
+        *outValue = (uint32_t)parsed;
+        *outHasValue = true;
+        return true;
+    }
+    if (paramType == DeviceCustomCommandParamBool) {
+        if (trimmed.equalsIgnoreCase("ON") || trimmed.equalsIgnoreCase("true")
+            || trimmed == "1") {
+            *outValue = 1;
+            *outHasValue = true;
+            return true;
+        }
+        if (trimmed.equalsIgnoreCase("OFF") || trimmed.equalsIgnoreCase("false")
+            || trimmed == "0") {
+            *outValue = 0;
+            *outHasValue = true;
+            return true;
+        }
+        return false;
+    }
+    return false;
+}
+
+inline bool deviceCustomCommandBuildZclCommandBody(
+    const DeviceCustomCommandDef *command,
+    const char *valueText,
+    uint8_t endpoint,
     char *out,
     size_t outLen
 ) {
-    if (out == nullptr || outLen < 8 || !deviceCustomCommandNameValid(commandName)) {
+    if (out == nullptr || outLen < 20 || !deviceCustomCommandZigbeePathComplete(command)) {
         return false;
     }
-    if (!hasParam) {
-        snprintf(out, outLen, "cmd=%s", commandName);
-        return true;
-    }
-    char encoded[kDeviceCustomCommandValueMaxLen + 8];
-    if (!deviceCustomCommandEncodeValue(paramType, valueText, encoded, sizeof(encoded))) {
+    uint32_t commandValue = 0;
+    bool hasValue = false;
+    if (!deviceCustomCommandResolveCommandValue(command, valueText, &commandValue, &hasValue)) {
         return false;
     }
-    snprintf(out, outLen, "cmd=%s,val=%s", commandName, encoded);
+    uint8_t usableEndpoint = endpoint;
+    if (usableEndpoint > 240) {
+        usableEndpoint = command->endpoint <= 240 ? command->endpoint : 1;
+    }
+    if (hasValue) {
+        snprintf(
+            out,
+            outLen,
+            "cl=0x%04X,cmd=0x%02X,val=%lu,ep=%u",
+            (unsigned)command->cluster,
+            (unsigned)command->commandId,
+            (unsigned long)commandValue,
+            (unsigned)usableEndpoint
+        );
+    } else {
+        snprintf(
+            out,
+            outLen,
+            "cl=0x%04X,cmd=0x%02X,ep=%u",
+            (unsigned)command->cluster,
+            (unsigned)command->commandId,
+            (unsigned)usableEndpoint
+        );
+    }
     return true;
 }
 
@@ -465,7 +658,8 @@ inline bool deviceCustomCommandBuildPayloadForTransport(
     const DeviceCustomCommandDef *command,
     const char *valueText,
     char *out,
-    size_t outLen
+    size_t outLen,
+    uint8_t endpoint = 0
 ) {
     if (command == nullptr) {
         return false;
@@ -473,17 +667,7 @@ inline bool deviceCustomCommandBuildPayloadForTransport(
     const bool hasParam = command->hasParam != 0;
     const DeviceCustomCommandParamType paramType =
         (DeviceCustomCommandParamType)command->paramType;
-    if (clampDeviceTransport(transport) == DeviceTransportMqtt) {
-        if (zigbeeMqttProtocol) {
-            return deviceCustomCommandBuildZigbeeBody(
-                command->name,
-                hasParam,
-                paramType,
-                valueText,
-                out,
-                outLen
-            );
-        }
+    if (clampDeviceTransport(transport) == DeviceTransportMqtt && !zigbeeMqttProtocol) {
         return deviceCustomCommandBuildMqttPayload(
             command->name,
             hasParam,
@@ -493,11 +677,10 @@ inline bool deviceCustomCommandBuildPayloadForTransport(
             outLen
         );
     }
-    return deviceCustomCommandBuildZigbeeBody(
-        command->name,
-        hasParam,
-        paramType,
+    return deviceCustomCommandBuildZclCommandBody(
+        command,
         valueText,
+        endpoint,
         out,
         outLen
     );
