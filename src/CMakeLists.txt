@@ -60,6 +60,7 @@ else()
         "idf_host/EmailSenderIdf.cpp"
         "idf_host/HostFullRestore.cpp"
         "idf_host/HostFirmwareUpload.cpp"
+        "idf_host/HostWallClock.cpp"
         "idf_host/EspHostedHalShim.cpp"
         "idf_host/InterChipSlaveHostStub.cpp"
         "FirmwareOta.cpp"

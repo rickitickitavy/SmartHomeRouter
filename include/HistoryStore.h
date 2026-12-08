@@ -158,6 +158,13 @@ public:
     ) const;
 
     HistoryStoreStats stats() const;
+    // After restore/wipe: newest sample floor for append gating (unset when empty).
+    void recomputeRestoredNewestFloor();
+    bool restoredNewestFloorValid() const { return restoredFloorValid; }
+    uint32_t restoredNewestEpoch2010() const { return restoredNewestEpoch; }
+    // suspended: no date | suspended: wrong date | active
+    const char *ingestMode() const;
+    bool ingestAllowsAppend(time_t nowUnix) const;
     static uint32_t unixToEpoch2010(time_t unixSec);
     static time_t epoch2010ToUnix(uint32_t epoch2010);
     static bool clockIsSane(time_t unixSec);
@@ -230,6 +237,8 @@ private:
     uint16_t flashBackupIntervalMinutes = DEFAULT_HISTORY_FLASH_BACKUP_INTERVAL_MIN;
     unsigned long lastFlashBackupMs = 0;
     mutable uint32_t cachedFlashSnapshotKiB = 0;
+    bool restoredFloorValid = false;
+    uint32_t restoredNewestEpoch = 0;
 
     bool allocSlab(uint16_t maxSizeKiB);
     void freeSlab();

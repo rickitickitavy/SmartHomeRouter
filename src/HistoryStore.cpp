@@ -10,6 +10,9 @@ constexpr size_t kReportableValueTextMaxChars = kHistoryValueTextMaxChars;
 #include "SettingsManager.h"
 #include "UserDataPayload.h"
 #include "ZigbeeDeviceType.h"
+#if defined(BOARD_ROLE_HOST)
+#include "HostWallClock.h"
+#endif
 #include <FS.h>
 #include <LittleFS.h>
 #if defined(BOARD_HOST_P4)
@@ -365,6 +368,87 @@ bool HistoryStore::clockIsSane(time_t unixSec) {
     return unixSec >= kSaneUnixFloor;
 }
 
+static bool historyClockIsTrustworthy(time_t nowUnix) {
+#if defined(HISTORY_STORE_UNIT_TEST)
+    (void)nowUnix;
+    return HistoryStore::clockIsSane(historyWallClockUnix());
+#elif defined(BOARD_ROLE_HOST)
+    return hostWallClockIsTrustworthy() && HistoryStore::clockIsSane(nowUnix);
+#else
+    return HistoryStore::clockIsSane(nowUnix);
+#endif
+}
+
+void HistoryStore::recomputeRestoredNewestFloor() {
+    restoredFloorValid = false;
+    restoredNewestEpoch = 0;
+    if (series == nullptr || seriesCapacity == 0) {
+        return;
+    }
+    uint32_t newestEpoch = 0;
+    bool found = false;
+    for (uint16_t index = 0; index < seriesCapacity; index++) {
+        SeriesRuntime *runtime = &series[index];
+        if (!runtime->used) {
+            continue;
+        }
+        EntryHeader *header = entryHeader(runtime);
+        if (header == nullptr) {
+            continue;
+        }
+        if (header->lastDate != 0 && (!found || header->lastDate > newestEpoch)) {
+            newestEpoch = header->lastDate;
+            found = true;
+        }
+        PageRecord *records = entryPageRecords(runtime);
+        const uint16_t pageCountForEntry = entryPageCount(runtime);
+        if (records == nullptr || pageCountForEntry == 0) {
+            continue;
+        }
+        for (uint16_t pageIndex = 0; pageIndex < pageCountForEntry; pageIndex++) {
+            if (records[pageIndex].pageSlot == 0xFFFFFFFFu) {
+                continue;
+            }
+            if (records[pageIndex].lastDate != 0
+                && (!found || records[pageIndex].lastDate > newestEpoch)) {
+                newestEpoch = records[pageIndex].lastDate;
+                found = true;
+            }
+        }
+    }
+    if (found) {
+        restoredFloorValid = true;
+        restoredNewestEpoch = newestEpoch;
+    }
+}
+
+bool HistoryStore::ingestAllowsAppend(time_t nowUnix) const {
+    if (!historyClockIsTrustworthy(nowUnix)) {
+        return false;
+    }
+    if (restoredFloorValid) {
+        const time_t floorUnix = epoch2010ToUnix(restoredNewestEpoch);
+        if (nowUnix < floorUnix) {
+            return false;
+        }
+    }
+    return true;
+}
+
+const char *HistoryStore::ingestMode() const {
+    const time_t nowUnix = historyWallClockUnix();
+    if (!historyClockIsTrustworthy(nowUnix)) {
+        return "suspended: no date";
+    }
+    if (restoredFloorValid) {
+        const time_t floorUnix = epoch2010ToUnix(restoredNewestEpoch);
+        if (nowUnix < floorUnix) {
+            return "suspended: wrong date";
+        }
+    }
+    return "active";
+}
+
 bool HistoryStore::begin(uint16_t maxSizeKiB, uint16_t entrySizeBytes) {
     end();
     entrySize = entrySizeBytes;
@@ -391,6 +475,8 @@ bool HistoryStore::begin(uint16_t maxSizeKiB, uint16_t entrySizeBytes) {
     seriesCount = 0;
     valuesStored = 0;
     lastSweepMs = millis();
+    // Empty begin / wipe: floor stays unset (recompute finds no samples).
+    recomputeRestoredNewestFloor();
     return true;
 }
 
@@ -411,6 +497,8 @@ void HistoryStore::end() {
     }
     seriesCapacity = 0;
     seriesCount = 0;
+    restoredFloorValid = false;
+    restoredNewestEpoch = 0;
     freeSlab();
 }
 
@@ -915,7 +1003,7 @@ bool HistoryStore::noteFloat(
     HistoryValueType valueType
 ) {
     const time_t nowUnix = historyWallClockUnix();
-    if (!clockIsSane(nowUnix)) {
+    if (!ingestAllowsAppend(nowUnix)) {
         return false;
     }
     SeriesRuntime *runtime = ensureSeries(key, valueType, sizeof(float), epsilon);
@@ -936,7 +1024,7 @@ bool HistoryStore::noteFloat(
 
 bool HistoryStore::noteInt(const HistorySeriesKey &key, int32_t value, float epsilon) {
     const time_t nowUnix = historyWallClockUnix();
-    if (!clockIsSane(nowUnix)) {
+    if (!ingestAllowsAppend(nowUnix)) {
         return false;
     }
     SeriesRuntime *runtime = ensureSeries(key, HistoryValueInt, sizeof(int32_t), epsilon);
@@ -966,7 +1054,7 @@ bool HistoryStore::noteInt(const HistorySeriesKey &key, int32_t value, float eps
 
 bool HistoryStore::noteBool(const HistorySeriesKey &key, bool value) {
     const time_t nowUnix = historyWallClockUnix();
-    if (!clockIsSane(nowUnix)) {
+    if (!ingestAllowsAppend(nowUnix)) {
         return false;
     }
     SeriesRuntime *runtime = ensureSeries(key, HistoryValueBool, 1, 0.0f);
@@ -988,7 +1076,7 @@ bool HistoryStore::noteBool(const HistorySeriesKey &key, bool value) {
 
 bool HistoryStore::noteString(const HistorySeriesKey &key, const char *value) {
     const time_t nowUnix = historyWallClockUnix();
-    if (value == nullptr || !clockIsSane(nowUnix)) {
+    if (value == nullptr || !ingestAllowsAppend(nowUnix)) {
         return false;
     }
     SeriesRuntime *runtime =
@@ -2695,6 +2783,7 @@ bool HistoryStore::applySnapshot(const uint8_t *bytes, size_t len) {
         seriesCount++;
     }
     refreshValuesStored();
+    recomputeRestoredNewestFloor();
     return true;
 }
 

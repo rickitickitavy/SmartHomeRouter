@@ -4,6 +4,7 @@
 
 #include "Defines.h"
 #include "HostProductApi.h"
+#include "HostWallClock.h"
 #include "SettingsManager.h"
 
 #include "esp_event.h"
@@ -266,6 +267,7 @@ static void startNtp(void) {
     esp_sntp_setoperatingmode(SNTP_OPMODE_POLL);
     esp_sntp_setservername(0, "pool.ntp.org");
     esp_sntp_setservername(1, "time.nist.gov");
+    hostWallClockArmNtpSyncNotification();
     esp_sntp_init();
     ESP_LOGI(kLogTag, "NTP started TZ=%s", tz);
 }
