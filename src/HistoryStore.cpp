@@ -5,6 +5,7 @@
 // Match ReportableData.h without pulling host Arduino headers.
 constexpr size_t kReportableValueTextMaxChars = kHistoryValueTextMaxChars;
 #else
+#include "DeviceTopicMap.h"
 #include "Logger.h"
 #include "SdCardStorage.h"
 #include "SettingsManager.h"
@@ -48,7 +49,81 @@ void historyLogWarning(const char *fmt, ...) {
     va_end(args);
     LOGGER.warning(message);
 }
+#else
+void historyLogInfo(const char *fmt, ...) {
+    (void)fmt;
+}
+
+void historyLogWarning(const char *fmt, ...) {
+    (void)fmt;
+}
 #endif
+
+void historyFormatIeee(const uint8_t ieee[8], char *out, size_t outLen) {
+    if (out == nullptr || outLen < 17) {
+        return;
+    }
+    snprintf(
+        out,
+        outLen,
+        "%02X%02X%02X%02X%02X%02X%02X%02X",
+        ieee[0],
+        ieee[1],
+        ieee[2],
+        ieee[3],
+        ieee[4],
+        ieee[5],
+        ieee[6],
+        ieee[7]
+    );
+}
+
+const char *historyDeviceLogName(
+    DeviceTopicMap *deviceMap,
+    const uint8_t ieee[8],
+    char *ieeeFallback,
+    size_t ieeeFallbackLen
+) {
+    historyFormatIeee(ieee, ieeeFallback, ieeeFallbackLen);
+#if !defined(HISTORY_STORE_UNIT_TEST)
+    if (deviceMap != nullptr) {
+        DeviceTopicEntry *entry = deviceMap->findByIeee(ieee);
+        if (entry != nullptr && entry->friendlyName != nullptr && entry->friendlyName[0] != '\0') {
+            return entry->friendlyName;
+        }
+    }
+#else
+    (void)deviceMap;
+#endif
+    return ieeeFallback;
+}
+
+void historyFormatEpoch2010(uint32_t epoch2010, char *out, size_t outLen) {
+    if (out == nullptr || outLen == 0) {
+        return;
+    }
+    if (epoch2010 == 0) {
+        snprintf(out, outLen, "-");
+        return;
+    }
+    const time_t unixSec = HistoryStore::epoch2010ToUnix(epoch2010);
+    struct tm timeInfo = {};
+    if (localtime_r(&unixSec, &timeInfo) == nullptr) {
+        snprintf(out, outLen, "e%lu", (unsigned long)epoch2010);
+        return;
+    }
+    snprintf(
+        out,
+        outLen,
+        "%02d-%02d-%04d %02d:%02d:%02d",
+        timeInfo.tm_mday,
+        timeInfo.tm_mon + 1,
+        timeInfo.tm_year + 1900,
+        timeInfo.tm_hour,
+        timeInfo.tm_min,
+        timeInfo.tm_sec
+    );
+}
 
 constexpr size_t kSeriesCapacityMax = 256;
 constexpr time_t kSaneUnixFloor = 1700000000;
@@ -423,6 +498,9 @@ void HistoryStore::recomputeRestoredNewestFloor() {
 }
 
 bool HistoryStore::ingestAllowsAppend(time_t nowUnix) const {
+    if (persistQuiesced) {
+        return false;
+    }
     if (!historyClockIsTrustworthy(nowUnix)) {
         return false;
     }
@@ -499,6 +577,8 @@ void HistoryStore::end() {
     seriesCount = 0;
     restoredFloorValid = false;
     restoredNewestEpoch = 0;
+    persistQuiesced = false;
+    deviceMapForLogs = nullptr;
     freeSlab();
 }
 
@@ -1209,6 +1289,10 @@ void HistoryStore::syncSeriesFromDevices(DeviceTopicMap *deviceMap) {
         }
     }
 #endif
+}
+
+void HistoryStore::setDeviceMap(DeviceTopicMap *deviceMap) {
+    deviceMapForLogs = deviceMap;
 }
 
 void HistoryStore::setSdBackend(SdCardStorage *sdStorage) {
@@ -2295,6 +2379,7 @@ bool HistoryStore::readSnapshotFile(uint8_t **outBytes, size_t *outLen) const {
     return false;
 #else
     if (outBytes == nullptr || outLen == nullptr) {
+        historyLogWarning("History readSnapshotFile: reject null out pointers");
         return false;
     }
     *outBytes = nullptr;
@@ -2302,6 +2387,7 @@ bool HistoryStore::readSnapshotFile(uint8_t **outBytes, size_t *outLen) const {
 #if defined(BOARD_HOST_P4)
     if (persistOnSd()) {
         if (sdBackend == nullptr || !sdBackend->remount()) {
+            historyLogWarning("History readSnapshotFile: SD remount failed");
             return false;
         }
         File in = SD_MMC.open(kSnapshotPath, "r");
@@ -2313,6 +2399,10 @@ bool HistoryStore::readSnapshotFile(uint8_t **outBytes, size_t *outLen) const {
         }
         const size_t len = in.size();
         if (len < sizeof(SnapshotFileHeader)) {
+            historyLogWarning(
+                "History readSnapshotFile: SD truncated len=%lu",
+                (unsigned long)len
+            );
             in.close();
             sdBackend->clearHistorySnapshotSize();
             sdBackend->refreshSizeCache();
@@ -2324,6 +2414,10 @@ bool HistoryStore::readSnapshotFile(uint8_t **outBytes, size_t *outLen) const {
             bytes = (uint8_t *)malloc(len);
         }
         if (bytes == nullptr) {
+            historyLogWarning(
+                "History readSnapshotFile: SD alloc failed len=%lu",
+                (unsigned long)len
+            );
             in.close();
             sdBackend->unmount();
             return false;
@@ -2331,6 +2425,11 @@ bool HistoryStore::readSnapshotFile(uint8_t **outBytes, size_t *outLen) const {
         const size_t got = in.read(bytes, len);
         in.close();
         if (got != len) {
+            historyLogWarning(
+                "History readSnapshotFile: SD short read got=%lu need=%lu",
+                (unsigned long)got,
+                (unsigned long)len
+            );
             free(bytes);
             sdBackend->unmount();
             return false;
@@ -2349,6 +2448,10 @@ bool HistoryStore::readSnapshotFile(uint8_t **outBytes, size_t *outLen) const {
     }
     const size_t len = in.size();
     if (len < sizeof(SnapshotFileHeader)) {
+        historyLogWarning(
+            "History readSnapshotFile: LittleFS truncated len=%lu",
+            (unsigned long)len
+        );
         in.close();
         return false;
     }
@@ -2357,12 +2460,21 @@ bool HistoryStore::readSnapshotFile(uint8_t **outBytes, size_t *outLen) const {
         bytes = (uint8_t *)malloc(len);
     }
     if (bytes == nullptr) {
+        historyLogWarning(
+            "History readSnapshotFile: LittleFS alloc failed len=%lu",
+            (unsigned long)len
+        );
         in.close();
         return false;
     }
     const size_t got = in.read(bytes, len);
     in.close();
     if (got != len) {
+        historyLogWarning(
+            "History readSnapshotFile: LittleFS short read got=%lu need=%lu",
+            (unsigned long)got,
+            (unsigned long)len
+        );
         free(bytes);
         return false;
     }
@@ -2564,27 +2676,57 @@ bool HistoryStore::buildSnapshot(uint8_t **outBytes, size_t *outLen) const {
 
 bool HistoryStore::applySnapshot(const uint8_t *bytes, size_t len) {
     if (bytes == nullptr || len < sizeof(SnapshotFileHeader) || !available() || series == nullptr) {
+        historyLogWarning(
+            "History applySnapshot: reject unavailable (bytes=%d len=%lu avail=%d)",
+            bytes != nullptr ? 1 : 0,
+            (unsigned long)len,
+            available() ? 1 : 0
+        );
         return false;
     }
     const SnapshotFileHeader *fileHeader = (const SnapshotFileHeader *)bytes;
     if (fileHeader->magic != kSnapshotMagic || fileHeader->formatVersion != kSnapshotFormatVersion) {
+        historyLogWarning(
+            "History applySnapshot: reject magic/version magic=0x%08lx ver=%u",
+            (unsigned long)fileHeader->magic,
+            (unsigned)fileHeader->formatVersion
+        );
         return false;
     }
     if (fileHeader->pageBytes != HISTORY_PAGE_BYTES) {
+        historyLogWarning(
+            "History applySnapshot: reject pageBytes=%u expected=%u",
+            (unsigned)fileHeader->pageBytes,
+            (unsigned)HISTORY_PAGE_BYTES
+        );
         return false;
     }
     if (!historyIsValidEntrySize(fileHeader->entrySize)) {
+        historyLogWarning(
+            "History applySnapshot: reject entrySize=%u",
+            (unsigned)fileHeader->entrySize
+        );
         return false;
     }
     const uint16_t savedEntrySize = fileHeader->entrySize;
     const uint16_t savedMaxPages = maxPagesForEntrySize(savedEntrySize);
     if (savedMaxPages == 0) {
+        historyLogWarning("History applySnapshot: reject savedMaxPages=0 entrySize=%u",
+            (unsigned)savedEntrySize
+        );
         return false;
     }
     const size_t expected = sizeof(SnapshotFileHeader)
         + (size_t)fileHeader->seriesCount * (sizeof(SnapshotSeriesHeader) + (size_t)savedEntrySize)
         + (size_t)fileHeader->packedPageCount * HISTORY_PAGE_BYTES;
     if (len < expected) {
+        historyLogWarning(
+            "History applySnapshot: reject truncated len=%lu expected=%lu series=%u pages=%u",
+            (unsigned long)len,
+            (unsigned long)expected,
+            (unsigned)fileHeader->seriesCount,
+            (unsigned)fileHeader->packedPageCount
+        );
         return false;
     }
     const size_t payloadLen = expected - sizeof(SnapshotFileHeader);
@@ -2592,8 +2734,40 @@ bool HistoryStore::applySnapshot(const uint8_t *bytes, size_t len) {
         crc32Update(0xFFFFFFFFu, bytes + sizeof(SnapshotFileHeader), payloadLen)
     );
     if (crc != fileHeader->payloadCrc) {
+        historyLogWarning(
+            "History applySnapshot: reject CRC got=0x%08lx want=0x%08lx payload=%lu",
+            (unsigned long)crc,
+            (unsigned long)fileHeader->payloadCrc,
+            (unsigned long)payloadLen
+        );
         return false;
     }
+
+    historyLogInfo(
+        "History applySnapshot: begin fileSeries=%u packedPages=%u entrySize=%u fileValues=%lu",
+        (unsigned)fileHeader->seriesCount,
+        (unsigned)fileHeader->packedPageCount,
+        (unsigned)savedEntrySize,
+        (unsigned long)fileHeader->valuesStored
+    );
+
+    // Keep-page scratch must not live on the main-task stack (3x256 uint32 ≈ 3 KiB);
+    // P4 hardware stack guard panics when SP leaves the task stack during large restores.
+    constexpr uint16_t kKeepCap = 256;
+    uint32_t *keepScratch = (uint32_t *)heap_caps_malloc(
+        (size_t)kKeepCap * sizeof(uint32_t) * 3u,
+        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT
+    );
+    if (keepScratch == nullptr) {
+        keepScratch = (uint32_t *)malloc((size_t)kKeepCap * sizeof(uint32_t) * 3u);
+    }
+    if (keepScratch == nullptr) {
+        historyLogWarning("History applySnapshot: reject keepScratch alloc");
+        return false;
+    }
+    uint32_t *keepPacked = keepScratch;
+    uint32_t *keepStart = keepScratch + kKeepCap;
+    uint32_t *keepLast = keepScratch + (kKeepCap * 2u);
 
     const uint8_t *pageBase = bytes + sizeof(SnapshotFileHeader)
         + (size_t)fileHeader->seriesCount * (sizeof(SnapshotSeriesHeader) + (size_t)savedEntrySize);
@@ -2605,6 +2779,12 @@ bool HistoryStore::applySnapshot(const uint8_t *bytes, size_t len) {
         }
     }
     valuesStored = 0;
+
+    uint16_t skippedSeries = 0;
+    uint16_t restoredPages = 0;
+    uint32_t overallStart = 0;
+    uint32_t overallLast = 0;
+    bool haveOverallRange = false;
 
     const uint8_t *cursor = bytes + sizeof(SnapshotFileHeader);
     for (uint16_t seriesIndex = 0; seriesIndex < fileHeader->seriesCount; seriesIndex++) {
@@ -2619,6 +2799,14 @@ bool HistoryStore::applySnapshot(const uint8_t *bytes, size_t len) {
         key.channel = seriesHeader->channel;
         key.cluster = seriesHeader->cluster;
         key.attribute = seriesHeader->attribute;
+
+        char ieeeFallback[20];
+        const char *deviceName = historyDeviceLogName(
+            deviceMapForLogs,
+            key.ieee,
+            ieeeFallback,
+            sizeof(ieeeFallback)
+        );
 
         const EntryHeader *savedHeader = (const EntryHeader *)savedEntry;
         const PageRecord *savedRecords =
@@ -2645,19 +2833,21 @@ bool HistoryStore::applySnapshot(const uint8_t *bytes, size_t len) {
 
         uint16_t keepCount = ringCount;
         if (keepCount > maxPagesPerEntry) {
+            const uint16_t dropped = (uint16_t)(keepCount - maxPagesPerEntry);
             keepCount = maxPagesPerEntry;
+            historyLogInfo(
+                "History shrink entry %s ring=%u keep=%u droppedOldest=%u",
+                deviceName,
+                (unsigned)ringCount,
+                (unsigned)keepCount,
+                (unsigned)dropped
+            );
         }
 
-        // Walk from newest backward to pick keepCount pages.
-        uint32_t keepPacked[256];
-        uint32_t keepStart[256];
-        uint32_t keepLast[256];
         uint16_t keepFilled = 0;
         if (ringCount > 0 && keepCount > 0) {
-            uint16_t pageIndex = savedHeader->newestIndex;
             const uint16_t skipOldest = (uint16_t)(ringCount - keepCount);
-            // Advance from oldest by skipOldest first, then copy keepCount toward newest.
-            pageIndex = savedHeader->oldestIndex;
+            uint16_t pageIndex = savedHeader->oldestIndex;
             for (uint16_t skip = 0; skip < skipOldest; skip++) {
                 pageIndex = (uint16_t)((pageIndex + 1) % savedMaxPages);
             }
@@ -2665,7 +2855,7 @@ bool HistoryStore::applySnapshot(const uint8_t *bytes, size_t len) {
                 const PageRecord &rec = savedRecords[pageIndex];
                 if (rec.pageSlot != 0xFFFFFFFFu
                     && rec.pageSlot < fileHeader->packedPageCount
-                    && keepFilled < 256) {
+                    && keepFilled < kKeepCap) {
                     keepPacked[keepFilled] = rec.pageSlot;
                     keepStart[keepFilled] = rec.startDate;
                     keepLast[keepFilled] = rec.lastDate;
@@ -2675,7 +2865,7 @@ bool HistoryStore::applySnapshot(const uint8_t *bytes, size_t len) {
             }
         }
 
-        // If slab cannot hold these pages, drop oldest of this series until fit.
+        uint16_t slabDropped = 0;
         while (keepFilled > 0) {
             const HistoryStoreStats now = stats();
             const uint16_t freePages =
@@ -2683,16 +2873,31 @@ bool HistoryStore::applySnapshot(const uint8_t *bytes, size_t len) {
             if (freePages >= keepFilled) {
                 break;
             }
-            // Drop oldest kept page.
             for (uint16_t i = 1; i < keepFilled; i++) {
                 keepPacked[i - 1] = keepPacked[i];
                 keepStart[i - 1] = keepStart[i];
                 keepLast[i - 1] = keepLast[i];
             }
             keepFilled--;
+            slabDropped++;
+        }
+        if (slabDropped > 0) {
+            historyLogInfo(
+                "History shrink slab %s droppedOldestPages=%u keep=%u",
+                deviceName,
+                (unsigned)slabDropped,
+                (unsigned)keepFilled
+            );
         }
         if (keepFilled == 0 && ringCount > 0) {
-            // No room for this series' pages — skip series.
+            skippedSeries++;
+            historyLogWarning(
+                "History skip %s ch=%u cl=0x%04x attr=0x%04x reason=slab",
+                deviceName,
+                (unsigned)key.channel,
+                (unsigned)key.cluster,
+                (unsigned)key.attribute
+            );
             continue;
         }
 
@@ -2704,6 +2909,12 @@ bool HistoryStore::applySnapshot(const uint8_t *bytes, size_t len) {
             }
         }
         if (slot == nullptr) {
+            skippedSeries++;
+            historyLogWarning(
+                "History skip %s reason=seriesCapacity full=%u",
+                deviceName,
+                (unsigned)seriesCapacity
+            );
             continue;
         }
         memset(slot, 0, sizeof(SeriesRuntime));
@@ -2718,6 +2929,11 @@ bool HistoryStore::applySnapshot(const uint8_t *bytes, size_t len) {
         slot->lastString = nullptr;
         if (slot->valueType == HistoryValueString) {
             if (!ensureLastStringBuffer(slot)) {
+                skippedSeries++;
+                historyLogWarning(
+                    "History skip %s reason=stringBufferAlloc",
+                    deviceName
+                );
                 continue;
             }
             memcpy(slot->lastString, seriesHeader->lastString, kHistoryValueTextMaxLen);
@@ -2729,6 +2945,12 @@ bool HistoryStore::applySnapshot(const uint8_t *bytes, size_t len) {
                 free(slot->lastString);
                 slot->lastString = nullptr;
             }
+            skippedSeries++;
+            historyLogWarning(
+                "History skip %s reason=entryAlloc entrySize=%u",
+                deviceName,
+                (unsigned)entrySize
+            );
             continue;
         }
         memset(slot->entryBytes, 0, entrySize);
@@ -2747,6 +2969,12 @@ bool HistoryStore::applySnapshot(const uint8_t *bytes, size_t len) {
         for (uint16_t n = 0; n < keepFilled; n++) {
             const int16_t newSlot = acquirePage();
             if (newSlot < 0) {
+                historyLogWarning(
+                    "History pageAlloc fail %s written=%u keep=%u",
+                    deviceName,
+                    (unsigned)written,
+                    (unsigned)keepFilled
+                );
                 break;
             }
             uint8_t *dst = pagePtr((uint16_t)newSlot);
@@ -2764,11 +2992,19 @@ bool HistoryStore::applySnapshot(const uint8_t *bytes, size_t len) {
             written++;
         }
         if (written == 0) {
-            // Still create an empty first page so series is usable.
             const int16_t firstSlot = acquirePage();
             if (firstSlot < 0) {
                 heap_caps_free(slot->entryBytes);
                 slot->entryBytes = nullptr;
+                if (slot->lastString != nullptr) {
+                    free(slot->lastString);
+                    slot->lastString = nullptr;
+                }
+                skippedSeries++;
+                historyLogWarning(
+                    "History skip %s reason=emptyFirstPageAlloc",
+                    deviceName
+                );
                 continue;
             }
             PageHeader *pageHeader = (PageHeader *)pagePtr((uint16_t)firstSlot);
@@ -2781,42 +3017,130 @@ bool HistoryStore::applySnapshot(const uint8_t *bytes, size_t len) {
         }
         slot->used = true;
         seriesCount++;
+        restoredPages = (uint16_t)(restoredPages + (written > 0 ? written : 1));
+
+        uint32_t seriesValues = 0;
+        const uint16_t pageCountForEntry = entryPageCount(slot);
+        for (uint16_t pageIndex = 0; pageIndex < pageCountForEntry; pageIndex++) {
+            if (records[pageIndex].pageSlot == 0xFFFFFFFFu) {
+                continue;
+            }
+            const PageHeader *pageHeader =
+                (const PageHeader *)pagePtr((uint16_t)records[pageIndex].pageSlot);
+            if (pageHeader != nullptr) {
+                seriesValues += pageHeader->recordsCount;
+            }
+        }
+        if (seriesValues > 0 && (header->startDate != 0 || header->lastDate != 0)) {
+            if (!haveOverallRange || header->startDate < overallStart) {
+                overallStart = header->startDate;
+            }
+            if (!haveOverallRange || header->lastDate > overallLast) {
+                overallLast = header->lastDate;
+            }
+            haveOverallRange = true;
+        }
+
+        if (seriesValues == 0) {
+            historyLogInfo(
+                "History %s ch=%u cl=0x%04x attr=0x%04x pages=%u values=0",
+                deviceName,
+                (unsigned)key.channel,
+                (unsigned)key.cluster,
+                (unsigned)key.attribute,
+                (unsigned)(written > 0 ? written : 1)
+            );
+        } else {
+            char startText[24];
+            char lastText[24];
+            historyFormatEpoch2010(header->startDate, startText, sizeof(startText));
+            historyFormatEpoch2010(header->lastDate, lastText, sizeof(lastText));
+            historyLogInfo(
+                "History %s ch=%u cl=0x%04x attr=0x%04x pages=%u values=%lu start=%s last=%s",
+                deviceName,
+                (unsigned)key.channel,
+                (unsigned)key.cluster,
+                (unsigned)key.attribute,
+                (unsigned)(written > 0 ? written : 1),
+                (unsigned long)seriesValues,
+                startText,
+                lastText
+            );
+        }
     }
+
     refreshValuesStored();
     recomputeRestoredNewestFloor();
+
+    if (fileHeader->seriesCount > 0 && seriesCount == 0) {
+        historyLogWarning(
+            "History applySnapshot: incomplete fileSeries=%u restored=0 skipped=%u (not coherent)",
+            (unsigned)fileHeader->seriesCount,
+            (unsigned)skippedSeries
+        );
+        heap_caps_free(keepScratch);
+        return false;
+    }
+
+    char overallStartText[24];
+    char overallLastText[24];
+    historyFormatEpoch2010(haveOverallRange ? overallStart : 0, overallStartText, sizeof(overallStartText));
+    historyFormatEpoch2010(haveOverallRange ? overallLast : 0, overallLastText, sizeof(overallLastText));
+    if (seriesCount == 0) {
+        historyLogInfo("History restore summary: empty (no series in snapshot or after load)");
+    } else {
+        historyLogInfo(
+            "History restore summary: series=%u/%u skipped=%u pages=%u values=%lu start=%s last=%s",
+            (unsigned)seriesCount,
+            (unsigned)fileHeader->seriesCount,
+            (unsigned)skippedSeries,
+            (unsigned)restoredPages,
+            (unsigned long)valuesStored,
+            overallStartText,
+            overallLastText
+        );
+    }
+    heap_caps_free(keepScratch);
     return true;
 }
 
 bool HistoryStore::persistSnapshot() {
     if (!available()) {
-#if !defined(HISTORY_STORE_UNIT_TEST)
-        LOGGER.warning("History persistSnapshot: store unavailable");
-#endif
+        historyLogWarning("History persistSnapshot: store unavailable");
         return false;
     }
+    // Pause live ingest for the whole build/write so the durable image is coherent.
+    struct PersistQuiesceGuard {
+        bool &flag;
+        explicit PersistQuiesceGuard(bool &persistFlag) : flag(persistFlag) {
+            flag = true;
+        }
+        ~PersistQuiesceGuard() {
+            flag = false;
+        }
+    };
+    PersistQuiesceGuard quiesce(persistQuiesced);
+
 #if !defined(HISTORY_STORE_UNIT_TEST)
     // Prefer streaming: near a full slab there is often not a second contiguous SPIRAM copy.
     if (writeSnapshotStreaming()) {
         return true;
     }
-    LOGGER.warning("History persistSnapshot: streaming write failed; trying buffered");
+    historyLogWarning("History persistSnapshot: streaming write failed; trying buffered");
 #endif
     uint8_t *bytes = nullptr;
     size_t len = 0;
     if (!buildSnapshot(&bytes, &len) || bytes == nullptr) {
-#if !defined(HISTORY_STORE_UNIT_TEST)
-        LOGGER.warning("History persistSnapshot: buildSnapshot failed");
-#endif
+        // Intentional: buffered path may OOM on huge stores after streaming fail — logged; file unchanged.
+        historyLogWarning("History persistSnapshot: buildSnapshot failed (buffered OOM or unavailable)");
         return false;
     }
     const bool ok = writeSnapshotFile(bytes, len);
-#if !defined(HISTORY_STORE_UNIT_TEST)
     if (!ok) {
         historyLogWarning("History persistSnapshot: writeSnapshotFile failed (len=%lu)",
             (unsigned long)len
         );
     }
-#endif
     free(bytes);
     return ok;
 }
@@ -2825,6 +3149,8 @@ bool HistoryStore::restoreSnapshot() {
     uint8_t *bytes = nullptr;
     size_t len = 0;
     if (!readSnapshotFile(&bytes, &len) || bytes == nullptr) {
+        // Missing file is normal on cold boot; other failures already logged in readSnapshotFile.
+        historyLogInfo("History restore: no usable snapshot (empty until new samples or next keep-file)");
         return false;
     }
     const bool ok = applySnapshot(bytes, len);
@@ -2832,16 +3158,20 @@ bool HistoryStore::restoreSnapshot() {
     if (ok) {
         // LittleFS delete-after-restore stays on unless SD persist or S3 flash persist is on.
         if (persistOnSd() || persistOnFlash()) {
-#if !defined(HISTORY_STORE_UNIT_TEST)
-            LOGGER.info(
+            historyLogInfo(
                 persistOnSd()
                     ? "History SD restore keep-file (no delete-after-restore)"
                     : "History flash restore keep-file (no delete-after-restore)"
             );
-#endif
         } else {
+            // Intentional product rule: persist-OFF one-shot LittleFS flush deletes after coherent restore.
             discardSnapshotFile();
+            historyLogInfo("History restore: delete-after-restore (persist off)");
         }
+    } else {
+        historyLogWarning(
+            "History restore: apply failed; durable snapshot not deleted as successful restore"
+        );
     }
     return ok;
 }

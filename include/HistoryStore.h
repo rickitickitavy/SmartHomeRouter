@@ -73,6 +73,8 @@ public:
 
     // Snapshot of filled entries + used pages (LittleFS or SD when usable).
     void setSdBackend(SdCardStorage *sdStorage);
+    // Optional name lookup for restore logs (friendlyName); IEEE used if missing.
+    void setDeviceMap(DeviceTopicMap *deviceMap);
     bool persistOnSd() const;
     void setSdBackupIntervalMin(uint16_t minutes);
     uint16_t sdBackupIntervalMin() const { return sdBackupIntervalMinutes; }
@@ -231,6 +233,7 @@ private:
     uint16_t seriesCapacity = 0;
     uint16_t seriesCount = 0;
     SdCardStorage *sdBackend = nullptr;
+    DeviceTopicMap *deviceMapForLogs = nullptr;
     uint16_t sdBackupIntervalMinutes = DEFAULT_HISTORY_SD_BACKUP_INTERVAL_MIN;
     unsigned long lastSdBackupMs = 0;
     bool flashPersistEnabled = false;
@@ -239,6 +242,8 @@ private:
     mutable uint32_t cachedFlashSnapshotKiB = 0;
     bool restoredFloorValid = false;
     uint32_t restoredNewestEpoch = 0;
+    // True while persistSnapshot builds/writes so note* skips appends.
+    bool persistQuiesced = false;
 
     bool allocSlab(uint16_t maxSizeKiB);
     void freeSlab();

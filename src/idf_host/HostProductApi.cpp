@@ -2501,6 +2501,7 @@ bool hostProductBegin(void) {
             s_settings->historySweepIntervalMin()
         );
         s_history->setSdBackend(&s_sdCard);
+        s_history->setDeviceMap(s_settings->deviceMap());
         s_history->setSdBackupIntervalMin(s_settings->historySdBackupIntervalMin());
         s_history->setFlashPersist(
             s_settings->historyPersistFlash(),
@@ -2611,6 +2612,7 @@ void hostProductProbeSdAfterWifi(void) {
     }
     if (s_history != nullptr && s_history->available() && s_settings != nullptr) {
         s_history->setSdBackend(&s_sdCard);
+        s_history->setDeviceMap(s_settings->deviceMap());
         s_history->setSdBackupIntervalMin(s_settings->historySdBackupIntervalMin());
         s_history->setFlashPersist(
             s_settings->historyPersistFlash(),
