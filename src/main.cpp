@@ -2559,6 +2559,7 @@ static void setupHost() {
                 settingsManager->historySweepIntervalMin()
             );
             historyStore.setSdBackend(&sdCardStorage);
+            historyStore.setDeviceMap(settingsManager->deviceMap());
             historyStore.setSdBackupIntervalMin(settingsManager->historySdBackupIntervalMin());
             historyStore.setFlashPersist(
                 settingsManager->historyPersistFlash(),
