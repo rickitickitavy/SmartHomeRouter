@@ -1,12 +1,14 @@
 
+# history-restore-stream (host 5.0.136 / slave 5.0.40): stream restore+Full backup history;
+# quiesce ingest during backup encode; Status read dropped debug-only. Lab: 5.2/5.3 still open.
+
 decrease requirement of minimal width of widget
 hi-res attaches
 cloud (websocket)
 1) hardware brownout
-5) new action: HTTP request
-
-change for P4 and S3. For all type users (Simple and normal).
-values for sensor from history after normal reboot only
+2) new action: HTTP request
+3) add openCam as reaction to icon click. Add ability to add cam to scene with OPTIONAL autoopen small preview. Small preview may be expaned by click on ini preview.
+4) add buttons clear all with choice: e-mail config, wi-fi config, scenes, consoles, users, devices, automations and so on. with dependencies
 
 python3 scripts/firmware_join.py --host .pio/build/esp32-p4-host/firmware.bin --hosted-c6 tools/p4-hosted-c6-update/data/esp32c6-hosted.bin --hosted-c6-version 2.12.11 --host-board p4 -o firmware-joined.zip
 python3 scripts/firmware_join.py --host .pio/build/esp32-p4-host/firmware.bin --slave .pio/build/esp32-c6-slave/firmware.bin  --hosted-c6 tools/p4-hosted-c6-update/data/esp32c6-hosted.bin --hosted-c6-version 2.12.11 --host-board p4 -o firmware-joined.zip
@@ -14,19 +16,13 @@ python3 scripts/firmware_join.py --host .pio/build/esp32-p4-host/firmware.bin  -
 
 pio device monitor -e esp32-p4-host -b 921600
 
-pio run -e esp32-p4-host
+pio run -e esp32-p4-host -e esp32-c6-slave
 
 
-3) add openCam as reaction to icon click. Add ability to add cam to scene with OPTIONAL autoopen small preview. Small preview may be expaned by click on ini preview.
 
-add buttons clear all with choice: e-mail config, wi-fi config, scenes, consoles, users, devices, automations and so on. with dependencies
 
 scripts/.venv-mqtt-load/bin/python scripts/mqtt_load_clients.py --host 192.168.4.248 --port 1883 --interval-sec 1  --devices '/home/dsporynkhin/Downloads/devices (38).json'
 
 
 E (96832) ZB_ESP_MAC: No buffer, handle it in the next iteration
-
-new propose: each device can have custom commands. For MQTT without zigbee protocol is enough just text and parameter but zigbee devices and MQTT with zigbee protocol needs more complicated configuration.
-1) custom command needs name (string 32 char) what will be used as sinonym of command when user choose command in any config, cluster, attribute and value constant or as parameter (like it is now for simple MQTT devices)
-2) check if custom commands exports and imports from/ to config and backups well
 

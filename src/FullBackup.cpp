@@ -77,11 +77,14 @@ void FullBackupStreamSession::closeBakeFile() {
 }
 
 void FullBackupStreamSession::freeHistory() {
-    if (historyBytes != nullptr) {
-        free(historyBytes);
-        historyBytes = nullptr;
+    if (historyFileOpen) {
+        if (historyStore != nullptr) {
+            historyStore->endExportSnapshotFile(historyFile);
+        } else if (historyFile) {
+            historyFile.close();
+        }
+        historyFileOpen = false;
     }
-    historyLength = 0;
 }
 
 bool FullBackupStreamSession::begin(
@@ -105,6 +108,7 @@ bool FullBackupStreamSession::begin(
     bodyLength = 0;
     bodyOffset = 0;
     bodyFromFile = false;
+    historyFileOpen = false;
     bakeFileFromSd = false;
     bakeMemberPath[0] = '\0';
 
@@ -227,24 +231,19 @@ bool FullBackupStreamSession::beginCurrentMember() {
         if (!options.includeHistory || historyStore == nullptr) {
             return false;
         }
-        uint8_t *bytes = nullptr;
-        size_t length = 0;
-        if (!historyStore->exportSnapshotToHeap(&bytes, &length) || bytes == nullptr || length == 0) {
-            // No samples — skip history member.
-            if (bytes != nullptr) {
-                free(bytes);
-            }
+        // Stream from durable file after streaming encode from the live PSRAM slab —
+        // do not allocate a second full snapshot buffer (slab already occupies PSRAM).
+        if (!historyStore->beginExportSnapshotFile(historyFile)) {
+            // No samples or encode failed — skip history member.
             return false;
         }
-        historyBytes = bytes;
-        historyLength = length;
+        historyFileOpen = true;
         if (!encoder.startFile("history/snapshot.bin")) {
             freeHistory();
             fail("Failed to start history member");
             return false;
         }
-        bodyBytes = historyBytes;
-        bodyLength = historyLength;
+        bodyFromFile = true;
         return true;
     }
     return false;
@@ -280,11 +279,16 @@ bool FullBackupStreamSession::advanceAfterMember() {
 
 size_t FullBackupStreamSession::emitBody(uint8_t *out, size_t outMax) {
     if (bodyFromFile) {
-        if (!bakeFileOpen) {
-            fail("Bake file closed");
+        File *sourceFile = nullptr;
+        if (bakeFileOpen) {
+            sourceFile = &bakeFile;
+        } else if (historyFileOpen) {
+            sourceFile = &historyFile;
+        } else {
+            fail("Backup file member closed");
             return 0;
         }
-        const size_t got = bakeFile.read(out, outMax);
+        const size_t got = sourceFile->read(out, outMax);
         if (got > 0) {
             encoder.noteFileBytes(out, got);
         }
