@@ -57,6 +57,7 @@ static esp_err_t sendText(httpd_req_t *request, const char *status, const char *
 
 static esp_err_t sendJsonBuffer(httpd_req_t *request, const PsramJsonBuffer &json) {
     if (!json.ok()) {
+        hostLogJsonAllocOom("sendJsonBuffer");
         return sendText(request, "507 Insufficient Storage", "text/plain", "Out of memory");
     }
     httpd_resp_set_type(request, "application/json");
@@ -166,6 +167,7 @@ static bool readBodyPsram(httpd_req_t *request, PsramJsonBuffer *out) {
         return true;
     }
     if (!out->reserve(total + 1)) {
+        hostLogJsonAllocOom("readBodyPsram.reserve");
         sendText(request, "507 Insufficient Storage", "text/plain", "Out of memory");
         return false;
     }
@@ -175,6 +177,7 @@ static bool readBodyPsram(httpd_req_t *request, PsramJsonBuffer *out) {
         chunk = (uint8_t *)malloc(16 * 1024);
     }
     if (chunk == nullptr) {
+        hostLogJsonAllocOom("readBodyPsram.chunk");
         sendText(request, "507 Insufficient Storage", "text/plain", "Out of memory");
         return false;
     }
@@ -189,6 +192,7 @@ static bool readBodyPsram(httpd_req_t *request, PsramJsonBuffer *out) {
         }
         if (!out->appendBytes(chunk, (size_t)got)) {
             free(chunk);
+            hostLogJsonAllocOom("readBodyPsram.append");
             sendText(request, "507 Insufficient Storage", "text/plain", "Out of memory");
             return false;
         }
@@ -871,7 +875,45 @@ static esp_err_t handleSceneBakeGet(httpd_req_t *request) {
     }
     httpd_resp_set_type(request, contentType != nullptr ? contentType : "image/jpeg");
     httpd_resp_set_hdr(request, "Cache-Control", "no-store");
+#if defined(BOARD_HOST_S3)
+    // S3: one-shot send of a large bake JPEG fills lwIP TCP_SND_BUF from internal
+    // DRAM (lab: console with 2 images dropped free heap ~36 KiB). Chunk + yield
+    // so the stack can drain; bake bytes themselves stay in PSRAM.
+    constexpr size_t kChunkBytes = 4096;
+    esp_err_t err = ESP_OK;
+    size_t offset = 0;
+    while (offset < size) {
+        size_t chunk = size - offset;
+        if (chunk > kChunkBytes) {
+            chunk = kChunkBytes;
+        }
+        err = httpd_resp_send_chunk(
+            request,
+            reinterpret_cast<const char *>(bytes + offset),
+            chunk
+        );
+        if (err != ESP_OK) {
+            ESP_LOGW(
+                kLogTag,
+                "scene bake chunk send failed at %u/%u: %s",
+                (unsigned)offset,
+                (unsigned)size,
+                esp_err_to_name(err)
+            );
+            httpd_resp_send_chunk(request, nullptr, 0);
+            break;
+        }
+        offset += chunk;
+        if (offset < size) {
+            vTaskDelay(1);
+        }
+    }
+    if (err == ESP_OK) {
+        err = httpd_resp_send_chunk(request, nullptr, 0);
+    }
+#else
     const esp_err_t err = httpd_resp_send(request, reinterpret_cast<const char *>(bytes), size);
+#endif
     free(bytes);
     return err;
 }

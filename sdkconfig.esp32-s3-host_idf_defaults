@@ -1,0 +1,25 @@
+# S3-only ESP-IDF host overrides (on top of sdkconfig.host_idf_defaults).
+# Board esp32-s3-devkitc1-n16r8: 16 MB flash + 8 MB OPI PSRAM.
+# Without CONFIG_SPIRAM, PsramJsonBuffer requireExternalMemory paths (Status /
+# Save JSON) always 507 Out of memory — same failure class as P4 before SPIRAM
+# defaults were added in sdkconfig.esp32-p4-host_idf_defaults.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_TYPE_AUTO=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_SPEED=80
+# BOOT_INIT depends on BOOT_HW_INIT. Without HW init, CONFIG_SPIRAM alone leaves
+# heap_caps SPIRAM size at 0 (lab: freeSPIRAM=0 / largestSPIRAM=0 → Status 507).
+CONFIG_SPIRAM_BOOT_HW_INIT=y
+CONFIG_SPIRAM_BOOT_INIT=y
+CONFIG_SPIRAM_USE_MALLOC=y
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096
+CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=32768
+# Match P4: prefer PSRAM for Wi-Fi / lwIP buffers so console image TCP peaks
+# hit SPIRAM first instead of scarce internal DRAM (lab: 97→61 KiB free).
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+
+# Above default 5760 so chunked gzip/bake can complete on S3 STA. Cap at 8192
+# (not P4's 65535) for S3 internal-RAM headroom; chunked sends pace the drain.
+CONFIG_LWIP_TCP_WND_DEFAULT=8192
+CONFIG_LWIP_TCP_SND_BUF_DEFAULT=8192
