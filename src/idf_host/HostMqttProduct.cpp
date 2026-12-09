@@ -9,6 +9,7 @@
 #include "HostDeviceCommand.h"
 #include "HostProductApi.h"
 #include "HostWifi.h"
+#include "InterconnectStore.h"
 #include "JsonField.h"
 #include "WiFi.h"
 #include "Logger.h"
@@ -352,6 +353,12 @@ static void onMqttBrokerLocalMessage(const char *topic, const char *payload) {
     s_mqttClient->onMessage(const_cast<char *>(topic), (byte *)body, (unsigned int)strlen(body));
 }
 
+static bool hostIsRepeaterRole() {
+    InterconnectStore *interconnect = hostProductInterconnectStore();
+    return interconnect != nullptr
+        && interconnect->settings().role == InterconnectRoleRepeater;
+}
+
 static void reconcileMqttObjectsFromSettings() {
     SettingsManager *sm = settingsManager();
     DeviceTopicMap *map = topicMap();
@@ -362,10 +369,12 @@ static void reconcileMqttObjectsFromSettings() {
     if (settings == nullptr) {
         return;
     }
+    // Repeater does not run MQTT client/broker (Arduino main.cpp loop parity).
+    const bool repeaterRole = hostIsRepeaterRole();
     const MqttServerType serverType = settings->mqtt.serverType;
-    const bool needClient =
-        serverType == MqttServerTypeRemote || serverType == MqttServerTypeLocal;
-    const bool needBroker = serverType == MqttServerTypeLocal;
+    const bool needClient = !repeaterRole
+        && (serverType == MqttServerTypeRemote || serverType == MqttServerTypeLocal);
+    const bool needBroker = !repeaterRole && serverType == MqttServerTypeLocal;
 
     if (!needBroker && s_mqttBroker != nullptr) {
         if (s_mqttClient != nullptr) {
@@ -670,12 +679,15 @@ void hostMqttProductTick(void) {
     const bool sta = wifiHasAddress;
 #endif
     (void)sta;
-    if (s_mqttBroker != nullptr) {
-        s_mqttBroker->dispatch(wifiHasAddress);
-    }
-    if (s_mqttClient != nullptr) {
-        s_mqttClient->dispatch(wifiHasAddress);
-        s_mqttClient->serviceBornAnnounce();
+    const bool repeaterRole = hostIsRepeaterRole();
+    if (!repeaterRole) {
+        if (s_mqttBroker != nullptr) {
+            s_mqttBroker->dispatch(wifiHasAddress);
+        }
+        if (s_mqttClient != nullptr) {
+            s_mqttClient->dispatch(wifiHasAddress);
+            s_mqttClient->serviceBornAnnounce();
+        }
     }
     pumpWifiDeviceCommands();
     pumpHostZigbeeStatusCollect();

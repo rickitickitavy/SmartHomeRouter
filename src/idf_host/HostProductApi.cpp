@@ -2449,26 +2449,36 @@ bool hostProductBegin(void) {
 
     s_settings = new SettingsManager();
     s_settings->readSettings();
-    s_settings->loadDeviceFile();
+
+    // Load interconnect early so Repeater can skip devices, history, and other configs
+    // (Arduino main.cpp parity).
+    s_interconnect = new InterconnectStore();
+    s_interconnect->begin(true);
+    const bool loadOperatorFeatureStores =
+        s_interconnect->settings().role != InterconnectRoleRepeater;
+    if (loadOperatorFeatureStores) {
+        s_settings->loadDeviceFile();
+    } else {
+        s_settings->deviceMap()->clearAll();
+        LOGGER.info("Device list skipped on Repeater");
+    }
 
     s_users = new UserStore();
     s_users->begin(true);
 
     s_consoles = new ConsoleStore();
-    s_consoles->begin(true);
+    s_consoles->begin(loadOperatorFeatureStores);
 
     s_automations = new AutomationStore();
     s_automations->setDeviceMap(s_settings->deviceMap());
-    s_automations->begin(true);
+    s_automations->begin(loadOperatorFeatureStores);
 
     s_scenes = new SceneStore();
-    s_scenes->begin(true);
+    s_scenes->begin(loadOperatorFeatureStores);
 
     s_cameras = new CameraStore();
-    s_cameras->begin(true);
+    s_cameras->begin(loadOperatorFeatureStores);
 
-    s_interconnect = new InterconnectStore();
-    s_interconnect->begin(true);
     s_routerIc = new RouterInterconnect(s_interconnect);
     hostInterconnectMainSetRouter(s_routerIc);
     s_routerIc->setLiveChangedHandler([]() {
@@ -2493,52 +2503,72 @@ bool hostProductBegin(void) {
     }
 
     s_history = new HistoryStore();
-    if (!s_history->begin(s_settings->historyMaxSizeKiB(), s_settings->historyEntrySize())) {
-        LOGGER.warning("History store slab unavailable");
-    } else {
-        s_history->setRetention(
-            s_settings->historyMaxStoreDays(),
-            s_settings->historySweepIntervalMin()
-        );
-        s_history->setSdBackend(&s_sdCard);
-        s_history->setDeviceMap(s_settings->deviceMap());
-        s_history->setSdBackupIntervalMin(s_settings->historySdBackupIntervalMin());
-        s_history->setFlashPersist(
-            s_settings->historyPersistFlash(),
-            s_settings->historyFlashBackupIntervalMin()
-        );
-        ZIGBEE_SPI_PROXY.setHistoryStore(s_history);
-        // Arduino: persistSnapshot in setPreRestartHandler before ESP.restart.
-        // Without this, full-restore imports RAM-only then reboot wipes history.
-        s_settings->setPreRestartHandler([]() {
-            if (s_history == nullptr || !s_history->available()) {
-                return;
-            }
-            if (!s_history->persistSnapshot()) {
-                LOGGER.warning("History snapshot flush skipped or failed");
-            } else {
-                LOGGER.info(
-                    s_history->persistOnSd()
-                        ? "History snapshot saved to SD before restart"
-                        : "History snapshot saved to LittleFS before restart"
+    if (loadOperatorFeatureStores) {
+        if (!s_history->begin(s_settings->historyMaxSizeKiB(), s_settings->historyEntrySize())) {
+            LOGGER.warning("History store slab unavailable");
+        } else {
+            {
+                const size_t freeInternal =
+                    heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+                const size_t freeSpiram = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+                const size_t largestSpiram =
+                    heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM);
+                ESP_LOGI(
+                    kLogTag,
+                    "After history begin: freeInternal=%u freeSPIRAM=%u largestSPIRAM=%u historyKiB=%u",
+                    (unsigned)freeInternal,
+                    (unsigned)freeSpiram,
+                    (unsigned)largestSpiram,
+                    (unsigned)s_settings->historyMaxSizeKiB()
                 );
             }
-        });
+            s_history->setRetention(
+                s_settings->historyMaxStoreDays(),
+                s_settings->historySweepIntervalMin()
+            );
+            s_history->setSdBackend(&s_sdCard);
+            s_history->setDeviceMap(s_settings->deviceMap());
+            s_history->setSdBackupIntervalMin(s_settings->historySdBackupIntervalMin());
+            s_history->setFlashPersist(
+                s_settings->historyPersistFlash(),
+                s_settings->historyFlashBackupIntervalMin()
+            );
+            ZIGBEE_SPI_PROXY.setHistoryStore(s_history);
 #if !defined(BOARD_HOST_P4)
-        // S3: LittleFS/flash persist — restore now. P4 waits for SD probe.
-        if (s_history->snapshotFilePresent()) {
-            if (s_history->restoreSnapshot()) {
-                LOGGER.info("History snapshot restored from LittleFS");
-            } else {
-                LOGGER.warning("History snapshot restore failed; discarding");
-                s_history->discardSnapshotFile();
+            // S3: LittleFS/flash persist — restore now. P4 waits for SD probe.
+            if (s_history->snapshotFilePresent()) {
+                if (s_history->restoreSnapshot()) {
+                    LOGGER.info("History snapshot restored from LittleFS");
+                } else {
+                    LOGGER.warning("History snapshot restore failed; discarding");
+                    s_history->discardSnapshotFile();
+                }
             }
-        }
-        s_history->syncSeriesFromDevices(s_settings->deviceMap());
-        ZIGBEE_SPI_PROXY.retainRegisteredTelemetry(s_settings->deviceMap());
-        ZIGBEE_SPI_PROXY.seedLiveCacheFromHistory(s_history);
+            s_history->syncSeriesFromDevices(s_settings->deviceMap());
+            ZIGBEE_SPI_PROXY.retainRegisteredTelemetry(s_settings->deviceMap());
+            ZIGBEE_SPI_PROXY.seedLiveCacheFromHistory(s_history);
 #endif
+        }
+    } else {
+        LOGGER.info("History store skipped on Repeater");
+        ZIGBEE_SPI_PROXY.retainRegisteredTelemetry(s_settings->deviceMap());
     }
+    // Arduino: persistSnapshot in setPreRestartHandler before ESP.restart.
+    // Without this, full-restore imports RAM-only then reboot wipes history.
+    s_settings->setPreRestartHandler([]() {
+        if (s_history == nullptr || !s_history->available()) {
+            return;
+        }
+        if (!s_history->persistSnapshot()) {
+            LOGGER.warning("History snapshot flush skipped or failed");
+        } else {
+            LOGGER.info(
+                s_history->persistOnSd()
+                    ? "History snapshot saved to SD before restart"
+                    : "History snapshot saved to LittleFS before restart"
+            );
+        }
+    });
 
     s_emailSender = new EmailSender(s_settings);
     s_automationEngine = new AutomationEngine();
@@ -2824,6 +2854,7 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
     out->clear();
     out->requireExternalMemory();
     if (!out->reserve(2048)) {
+        hostLogJsonAllocOom("gateway_status.reserve");
         return false;
     }
 
@@ -3255,6 +3286,8 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
 }
 
 void hostProductTick(void) {
+    const bool hostIsRepeater =
+        s_interconnect != nullptr && s_interconnect->settings().role == InterconnectRoleRepeater;
     STATUS_RGB.service();
     s_cpuUsage.sample();
     ZIGBEE_SPI_PROXY.pumpOnlineWindows();
@@ -3268,16 +3301,16 @@ void hostProductTick(void) {
         }
     }
     STATUS_RGB.setUpdateHeld(FIRMWARE_OTA.busy());
-    if (s_automationEngine != nullptr) {
+    if (s_automationEngine != nullptr && !hostIsRepeater) {
         s_automationEngine->tick();
     }
-    if (s_emailSender != nullptr) {
+    if (s_emailSender != nullptr && !hostIsRepeater) {
         s_emailSender->tick();
     }
-    if (s_history != nullptr) {
+    if (s_history != nullptr && !hostIsRepeater) {
         s_history->loop();
     }
-    if (s_cameras != nullptr) {
+    if (s_cameras != nullptr && !hostIsRepeater) {
         s_cameras->tickDiscovery();
     }
     if (s_consoles != nullptr) {
@@ -3309,9 +3342,7 @@ void hostProductTick(void) {
     }
     if (!s_hostPreparationLatched && wifiUsable && INTER_CHIP_HOST.isNormal()) {
         s_hostPreparationLatched = true;
-        const bool isRepeater =
-            s_interconnect != nullptr && s_interconnect->settings().role == InterconnectRoleRepeater;
-        if (s_emailSender != nullptr && !isRepeater) {
+        if (s_emailSender != nullptr && !hostIsRepeater) {
             s_emailSender->requestAccountCheck();
         }
     }

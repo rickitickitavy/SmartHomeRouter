@@ -377,7 +377,43 @@ static esp_err_t sendGzipAsset(
     httpd_resp_set_type(request, mime);
     httpd_resp_set_hdr(request, "Content-Encoding", "gzip");
     httpd_resp_set_hdr(request, "Cache-Control", "no-cache");
+#if defined(BOARD_HOST_S3)
+    // S3 native Wi-Fi + small default TCP windows: one-shot httpd_resp_send of
+    // ~180 KiB index.gz stalls mid-transfer (lab: curl 5s timeout at ~88 KiB;
+    // /api/status OK). Chunked send yields between pieces so the Wi-Fi/TCP stack
+    // can drain; P4 keeps the single-send path (Hosted Wi-Fi + 64 KiB windows).
+    constexpr size_t kChunkBytes = 4096;
+    size_t offset = 0;
+    while (offset < payloadLen) {
+        size_t chunk = payloadLen - offset;
+        if (chunk > kChunkBytes) {
+            chunk = kChunkBytes;
+        }
+        const esp_err_t err = httpd_resp_send_chunk(
+            request,
+            reinterpret_cast<const char *>(payload + offset),
+            chunk
+        );
+        if (err != ESP_OK) {
+            ESP_LOGW(
+                kLogTag,
+                "gzip asset chunk send failed at %u/%u: %s",
+                (unsigned)offset,
+                (unsigned)payloadLen,
+                esp_err_to_name(err)
+            );
+            httpd_resp_send_chunk(request, nullptr, 0);
+            return err;
+        }
+        offset += chunk;
+        if (offset < payloadLen) {
+            vTaskDelay(1);
+        }
+    }
+    return httpd_resp_send_chunk(request, nullptr, 0);
+#else
     return httpd_resp_send(request, reinterpret_cast<const char *>(payload), payloadLen);
+#endif
 }
 
 static esp_err_t handleRootGet(httpd_req_t *request) {
@@ -634,6 +670,7 @@ static esp_err_t handleAuthLogoutPost(httpd_req_t *request) {
 static esp_err_t handleGatewayStatusGet(httpd_req_t *request) {
     PsramJsonBuffer json;
     if (!hostProductBuildGatewayStatusJson(&json) || !json.ok()) {
+        hostLogJsonAllocOom("gateway_status");
         httpd_resp_set_status(request, "507 Insufficient Storage");
         return httpd_resp_send(request, "Out of memory", HTTPD_RESP_USE_STRLEN);
     }

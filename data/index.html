@@ -195,6 +195,21 @@
         }
 
         var statusPollTimer = null;
+        var lastGoodGatewayStatus = null;
+
+        function setStatusFetchError(message) {
+            var banner = document.getElementById("statusFetchError");
+            if (!banner) {
+                return;
+            }
+            if (message) {
+                banner.hidden = false;
+                banner.textContent = message;
+            } else {
+                banner.hidden = true;
+                banner.textContent = "";
+            }
+        }
 
         function stopStatusPolling() {
             if (statusPollTimer != null) {
@@ -671,10 +686,33 @@
 
         function refreshGatewayStatus() {
             fetch("/api/status", { cache: "no-store" }).then(function (response) {
+                if (!response.ok) {
+                    var statusCode = response.status;
+                    return response.text().then(function (text) {
+                        var detail = (text || "").trim();
+                        var message = "Status unavailable (HTTP " + statusCode + ")";
+                        if (statusCode === 507 || /out of memory/i.test(detail)) {
+                            message = "Status unavailable: out of memory";
+                        } else if (detail) {
+                            message = "Status unavailable: " + detail.slice(0, 80);
+                        }
+                        throw new Error(message);
+                    });
+                }
                 return response.json();
             }).then(function (payload) {
+                lastGoodGatewayStatus = payload;
+                setStatusFetchError(null);
                 applyGatewayStatus(payload);
-            }).catch(function () {
+            }).catch(function (error) {
+                if (lastGoodGatewayStatus) {
+                    applyGatewayStatus(lastGoodGatewayStatus);
+                }
+                setStatusFetchError(
+                    error && error.message
+                        ? String(error.message)
+                        : "Status unavailable"
+                );
             });
         }
 
@@ -24802,6 +24840,7 @@
     <div class="main-panel">
         <section id="section-status" class="section-panel active" aria-label="Status">
             <h2 class="section-title">Status</h2>
+            <div id="statusFetchError" class="save-error" hidden></div>
             <div class="settings-scroll">
                 <div class="status-stack">
                     <div class="status-column">

@@ -218,13 +218,22 @@ void hostDeviceRegistryPushAll(void) {
         }
         slotIndex = topicMap->nextUsedIndex(slotIndex + 1);
     }
-    if (pushed > 0) {
-        const uint8_t lastFlags = SPI_DEVICE_SYNC_LAST;
-        if (!INTER_CHIP_HOST.tryEnqueue(SpiCmdSetDevice, &lastFlags, 1)) {
-            LOGGER.warning("Device registry LAST sync frame dropped");
+    if (pushed == 0) {
+        // Authoritative empty list (Repeater / no local Zigbee devices): clear leftover
+        // slave rows; slave stays registry-not-ready so RX/TX work without a device list.
+        const uint8_t resetFlags = SPI_DEVICE_SYNC_RESET;
+        if (!INTER_CHIP_HOST.tryEnqueue(SpiCmdSetDevice, &resetFlags, 1)) {
+            LOGGER.warning("Failed to queue slave device registry clear");
+        } else {
+            LOGGER.info("Slave device registry cleared (empty host list)");
         }
-        LOGGER.info(String("Pushed ") + String(pushed) + " device(s) to slave registry");
+        return;
     }
+    const uint8_t lastFlags = SPI_DEVICE_SYNC_LAST;
+    if (!INTER_CHIP_HOST.tryEnqueue(SpiCmdSetDevice, &lastFlags, 1)) {
+        LOGGER.warning("Device registry LAST sync frame dropped");
+    }
+    LOGGER.info(String("Pushed ") + String(pushed) + " device(s) to slave registry");
 }
 
 void hostDeviceRegistryUpsert(const uint8_t ieee[8]) {

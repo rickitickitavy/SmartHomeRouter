@@ -98,6 +98,21 @@ bool hostPsramAllocFailedRecently(void) {
     return s_psramAllocFailed;
 }
 
+void hostLogJsonAllocOom(const char *where) {
+    const size_t freeInternal = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    const size_t freeSpiram = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+    const size_t largestSpiram = heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM);
+    ESP_LOGE(
+        kLogTag,
+        "JSON OOM where=%s freeInternal=%u freeSPIRAM=%u largestSPIRAM=%u failsafeLatched=%d",
+        where != nullptr ? where : "?",
+        (unsigned)freeInternal,
+        (unsigned)freeSpiram,
+        (unsigned)largestSpiram,
+        s_failsafeLatched ? 1 : 0
+    );
+}
+
 void hostFailsafeSetThresholdKb(uint16_t thresholdKb) {
     if (thresholdKb < 10) {
         thresholdKb = 10;
