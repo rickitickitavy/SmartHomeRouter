@@ -79,8 +79,8 @@ private:
     size_t bodyOffset = 0;
     bool bodyFromFile = false;
 
-    uint8_t *historyBytes = nullptr;
-    size_t historyLength = 0;
+    File historyFile;
+    bool historyFileOpen = false;
 
     Stage stage = StageManifest;
     StagePhase stagePhase = StagePhaseBegin;

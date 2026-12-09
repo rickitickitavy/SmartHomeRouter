@@ -2551,7 +2551,13 @@ void ZigbeeCoordinator::pumpStatusReads() {
             continue;
         }
         if (!item->inFlight && (long)(nowMs - item->giveUpMs) >= 0) {
-            LOGGER.warning("Status read dropped ep=" + String(item->endpoint));
+            // Do not log each give-up (bursts of "Status read dropped ep=…" spam the console).
+            // Mirror status-read timeout: emit only when the device has debug enabled.
+            const DeviceTopicEntry *dropEntry =
+                registeredMap != nullptr ? registeredMap->findByIeee(item->ieee) : nullptr;
+            if (dropEntry != nullptr && dropEntry->debug != 0) {
+                LOGGER.warning("Status read dropped ep=" + String(item->endpoint));
+            }
             if (item->clusterId == kZigbeeClusterBasic) {
                 BoundZigbeeDevice *bound = findByIeee(item->ieee);
                 if (bound != nullptr && bound->pendingBasicAttributeId == item->attributeId) {

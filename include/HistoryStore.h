@@ -3,6 +3,9 @@
 #include "Defines.h"
 
 #include <Arduino.h>
+#if !defined(HISTORY_STORE_UNIT_TEST)
+#include <FS.h>
+#endif
 #include <stddef.h>
 #include <stdint.h>
 #include <time.h>
@@ -90,7 +93,13 @@ public:
     void discardSnapshotFile();
     bool snapshotFilePresent() const;
     // Full backup/restore: export/import snapshot bytes; wipe RAM + on-disk snapshot.
+    // Buffered heap export — only for small stores / tests. Large Full backup MUST use
+    // beginExportSnapshotFile (slab already occupies PSRAM; a second full copy often OOMs).
     bool exportSnapshotToHeap(uint8_t **outBytes, size_t *outLen) const;
+    // Stream-encode snapshot to a temp durable file, then open it for read (bounded RAM).
+    // Leaves SD mounted when persistOnSd(); caller must endExportSnapshotFile.
+    bool beginExportSnapshotFile(File &outReadFile);
+    void endExportSnapshotFile(File &outReadFile);
     bool importSnapshotFromHeap(const uint8_t *bytes, size_t len);
     bool wipeAllSamples(uint16_t maxSizeKiB, uint16_t entrySizeBytes);
 
@@ -284,11 +293,14 @@ private:
     uint32_t crc32Finish(uint32_t crc) const;
     bool littleFsHasConfigSafeSpace(size_t extraBytes) const;
     bool writeSnapshotFile(const uint8_t *bytes, size_t len) const;
-    // Stream series+pages to storage without a second full-size RAM copy (needed near slab full).
+    // Stream series+pages to storage without a second full-size RAM copy (slab already in PSRAM).
     bool writeSnapshotStreaming() const;
     bool readSnapshotFile(uint8_t **outBytes, size_t *outLen) const;
     bool buildSnapshot(uint8_t **outBytes, size_t *outLen) const;
     bool applySnapshot(const uint8_t *bytes, size_t len);
+    // Boot restore: stream file into existing slab (no second full-file alloc).
+    bool restoreSnapshotStreaming();
+    bool applySnapshotFromFile(File &in, size_t fileLen);
 };
 
 void historyNoteReportableValue(
