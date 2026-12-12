@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini-HA — Daylight</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip-link" href="#now">Skip to content</a>
+<header class="top">
+  <a class="brand" href="?screen=overview" data-nav="overview"><span class="mark" data-icon="system.sun" data-size="18"></span><span><b>Mini-HA</b><small>Daylight</small></span></a>
+  <span class="today">Saturday · 12 Dec · 19:42</span>
+  <label class="search"><span data-icon="action.search" data-size="15"></span><input type="search" placeholder="Search devices and actions" aria-label="Search devices and actions" data-global-search><span class="kbd">⌘K</span></label>
+  <span class="health" data-health><span data-icon="state.ok" data-size="13"></span><span data-health-text>Checking</span></span>
+  <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch to dark theme"><span data-icon="system.moon" data-size="17"></span></button>
+  <span class="avatar" aria-hidden="true">D</span>
+</header>
+
+<div class="layout">
+  <aside class="index">
+    <div class="label">Now</div>
+    <nav aria-label="Primary">
+      <button type="button" data-nav="overview"><span data-icon="system.sun" data-size="18"></span>Today<span class="count" data-alert-count></span></button>
+      <button type="button" data-nav="rooms"><span data-icon="nav.rooms" data-size="18"></span>Rooms</button>
+      <button type="button" data-nav="devices"><span data-icon="nav.devices" data-size="18"></span>Devices<span class="count" data-device-count></span></button>
+      <button type="button" data-nav="automations"><span data-icon="nav.automations" data-size="18"></span>Automations</button>
+      <button type="button" data-nav="system"><span data-icon="nav.system" data-size="18"></span>System</button>
+    </nav>
+    <div class="label">Rooms</div>
+    <nav aria-label="Rooms" data-room-index></nav>
+    <div class="foot"><b data-gateway>Gateway online</b><span data-foot-meta>34 devices</span></div>
+  </aside>
+
+  <main class="now" id="now"></main>
+  <aside class="brief" id="brief"></aside>
+</div>
+
+<div class="palette" data-palette hidden>
+  <div class="palette-box" role="dialog" aria-modal="true" aria-label="Command palette">
+    <input type="search" placeholder="Search devices, rooms and actions" aria-label="Search devices, rooms and actions" data-palette-input>
+    <div class="palette-list" data-palette-list></div>
+  </div>
+</div>
+
+<nav class="mobile-nav" aria-label="Primary mobile">
+  <button type="button" data-nav="overview"><span data-icon="system.sun" data-size="20"></span>Today</button>
+  <button type="button" data-nav="rooms"><span data-icon="nav.rooms" data-size="20"></span>Rooms</button>
+  <button type="button" data-nav="devices"><span data-icon="nav.devices" data-size="20"></span>Devices</button>
+  <button type="button" data-nav="automations"><span data-icon="nav.automations" data-size="20"></span>Rules</button>
+</nav>
+
+<script type="module">
+import { load, api, params, screen, go, rooms, deviceValue, isOn, deviceKind, command, ruleSentence, ago, exceptions, escapeHtml } from '../_shared/data.js';
+import { ensureSprite, icon } from '/__design/shared/icons.js';
+import { deviceIconKey, roomIconKey, stateKey, stateLabel, batteryKey, signalKey, signalLabel } from '/__design/shared/device-icons.js';
+import { openRuleDialog, openModal, showToast } from '/__design/shared/primitives.js';
+
+const state = {
+  data: null, screen: screen(), theme: params.get('theme') || localStorage.getItem('daylight3-theme') || 'light',
+  room: params.get('room') || null, device: params.get('device') || null, tab: 'overview',
+  filter: params.get('filter') || 'all', query: params.get('q') || '', rule: null, log: [],
+};
+function applyTheme() {
+  document.documentElement.dataset.theme = state.theme;
+  localStorage.setItem('daylight3-theme', state.theme);
+  const t = document.querySelector('[data-theme-toggle]');
+  if (t) t.innerHTML = icon(state.theme === 'dark' ? 'system.sun' : 'system.moon', 17);
+}
+function hydrate(root = document) { root.querySelectorAll('[data-icon]').forEach((n) => { n.innerHTML = icon(n.dataset.icon, Number(n.dataset.size || 18)); }); }
+function canControl() { const me = state.data && state.data.me; return Boolean(me && (me.isAdmin || me.controlDevices)); }
+function name(d) { return d.name || d.friendlyName || d.ieee; }
+function allRooms() { return rooms(state.data.devices); }
+function room() { return allRooms().find((r) => r.id === state.room) || allRooms()[0] || null; }
+function device() { return state.data.devices.find((d) => d.ieee === state.device) || state.data.devices[0] || null; }
+function roomDevices(r) { return r ? r.devices : []; }
+function tempOf(devices) { const s = devices.find((d) => typeof (d.state || {}).temperature === 'number'); return s ? s.state.temperature : null; }
+function thermostatOf(devices) { return devices.find((d) => typeof (d.state || {}).occupied_heating_setpoint === 'number'); }
+function houseThermostat() { return state.data.devices.find((d) => typeof (d.state || {}).occupied_heating_setpoint === 'number'); }
+function onCount(devices) { return devices.filter(isOn).length; }
+function tone(d) { const k = stateKey(d); return k === 'state.offline' ? 'bad' : k === 'state.warning' || k === 'state.error' ? 'warn' : ''; }
+function typeLine(d) { const map = { light:'Light', plug:'Plug', sensor:'Sensor', lock:'Lock', cover:'Cover', other:'Device' }; return (map[deviceKind(d)] || 'Device') + ' · ' + (d.transport === 'mqtt' ? 'Bus' : 'Zigbee'); }
+
+/* ------------------------------------------------------------------ header */
+function renderStatus() {
+  const offline = state.data.devices.filter((d) => d.online === false).length;
+  const health = document.querySelector('[data-health]');
+  if (health) { health.classList.toggle('warn', Boolean(offline)); health.innerHTML = icon(offline ? 'state.warning' : 'state.ok', 13) + '<span data-health-text>' + (offline ? offline + ' offline' : 'All online') + '</span>'; }
+  const count = document.querySelector('[data-device-count]'); if (count) count.textContent = state.data.devices.length;
+  const alert = document.querySelector('[data-alert-count]'); if (alert) alert.textContent = exceptions(state.data).length || '';
+  const gateway = document.querySelector('[data-gateway]'); if (gateway) gateway.textContent = offline ? 'Attention needed' : 'Gateway online';
+  const meta = document.querySelector('[data-foot-meta]'); if (meta) meta.textContent = state.data.devices.length + ' devices · ' + offline + ' offline';
+}
+
+/* ------------------------------------------------------------- room index */
+function roomIndex() {
+  const host = document.querySelector('[data-room-index]'); if (!host) return;
+  host.innerHTML = allRooms().map((r) => '<button type="button" data-open-room="' + r.id + '" class="' + (state.room === r.id ? 'active' : '') + '"><i class="dot ' + (r.devices.filter(isOn).length ? 'on' : '') + '"></i>' + escapeHtml(r.name) + '<span class="count">' + r.devices.filter(isOn).length + '/' + r.devices.length + '</span></button>').join('');
+}
+
+/* --------------------------------------------------------------- controls */
+function lightLines(r) {
+  const lights = r.devices.filter((d) => deviceKind(d) === 'light');
+  if (!lights.length) return '<p style="color:var(--muted);font-size:12px;padding:10px 0">No lights in this room.</p>';
+  return lights.map((d) => { const v = deviceValue(d); const enabled = canControl() && d.online !== false; return '<div class="light-line ' + (isOn(d) ? 'on' : '') + '" data-device="' + d.ieee + '">' + icon(deviceIconKey(d), 17) + '<span class="n">' + escapeHtml(name(d)) + '</span><span class="v">' + (d.online === false ? 'Offline' : escapeHtml(v.label) + (v.unit ? ' ' + escapeHtml(v.unit) : '')) + '</span>' + (enabled ? '<button class="switch" type="button" role="switch" aria-checked="' + String(isOn(d)) + '" aria-label="Toggle ' + escapeHtml(name(d)) + '" data-toggle="' + d.ieee + '"><i></i></button>' : '<span></span>') + '</div>'; }).join('');
+}
+function board(r) {
+  const lights = r.devices.filter((d) => deviceKind(d) === 'light' && d.online !== false);
+  const lit = lights.filter(isOn);
+  const pct = lit.length ? Math.round(lit.reduce((n, d) => n + (Number((d.state || {}).brightness) || 0), 0) / lit.length / 254 * 100) : 0;
+  const thermostat = thermostatOf(r.devices) || houseThermostat();
+  const temp = tempOf(r.devices);
+  const humidity = r.devices.find((d) => typeof (d.state || {}).humidity === 'number');
+  const setpoint = thermostat ? Number(thermostat.state.occupied_heating_setpoint) : 21;
+  const control = canControl();
+  return '<section class="board"><header class="board-head"><h2>Room controls</h2><span class="meta">' + onCount(r.devices) + ' of ' + r.devices.length + ' active</span><div class="right"><button class="btn small" type="button" data-alloff="' + r.id + '">All off</button><button class="btn small" type="button" data-open-room="' + r.id + '">Open room</button></div></header>' +
+    '<div class="board-grid"><div class="panel"><div class="control-title">' + icon('device.light', 15) + 'Lighting</div><div class="brightness"><b data-master-label>' + pct + '</b><span>%</span></div><input class="slider" type="range" min="0" max="100" value="' + pct + '" style="--pct:' + pct + '%" data-master aria-label="Room brightness" ' + (control ? '' : 'disabled') + '><div class="presets">' + [25,50,75,100].map((p) => '<button class="preset" type="button" data-preset="' + p + '">' + p + '%</button>').join('') + '</div>' + lightLines(r) + '</div>' +
+    '<div class="panel climate-block"><div class="control-title">' + icon('device.thermostat', 15) + 'Climate</div><div class="temp"><b>' + (temp == null ? '—' : temp.toFixed(1) + '°') + '</b><span>inside</span></div><p class="cond">' + (thermostat ? (thermostatOf(r.devices) ? 'Heating zone' : 'Via ' + escapeHtml(name(thermostat))) + ' · target ' + setpoint.toFixed(1) + '°' : 'No heating control') + (humidity ? ' · ' + Math.round(humidity.state.humidity) + '% RH' : '') + '</p>' +
+    (thermostat ? '<div class="setpoint"><span class="label">Target</span><span class="val" data-setpoint-label>' + setpoint.toFixed(1) + '°</span><span class="stepper"><button type="button" data-setpoint="-0.5" aria-label="Lower target">−</button><button type="button" data-setpoint="0.5" aria-label="Raise target">+</button></span></div>' : '') +
+    '</div></div></section>';
+}
+function openings(r) {
+  const covers = r.devices.filter((d) => deviceKind(d) === 'cover');
+  const locks = r.devices.filter((d) => deviceKind(d) === 'lock');
+  const all = [...covers, ...locks];
+  if (!all.length) return '<p style="color:var(--muted);font-size:12px">No covers or locks in this room. House access is managed from the device register.</p>';
+  return '<div class="openings">' + all.map((d) => {
+    const state = d.state || {};
+    if (deviceKind(d) === 'cover') {
+      const pct = Number(state.position) || 0;
+      return '<div class="opening"><div class="top">' + icon(deviceIconKey(d), 16) + '<span>' + escapeHtml(name(d)) + '</span><span class="val">' + (pct >= 100 ? 'Open' : pct <= 0 ? 'Closed' : pct + '%') + '</span></div><input class="slider" type="range" min="0" max="100" value="' + pct + '" style="--pct:' + pct + '%" data-position="' + d.ieee + '" aria-label="Position of ' + escapeHtml(name(d)) + '" ' + (canControl() && d.online !== false ? '' : 'disabled') + '><div class="presets"><button class="preset" type="button" data-cover-preset="' + d.ieee + '" data-cover-value="0">Closed</button><button class="preset" type="button" data-cover-preset="' + d.ieee + '" data-cover-value="50">Half</button><button class="preset" type="button" data-cover-preset="' + d.ieee + '" data-cover-value="100">Open</button></div></div>';
+    }
+    const locked = state.state === 'LOCKED';
+    return '<div class="opening"><div class="top">' + icon(deviceIconKey(d), 16) + '<span>' + escapeHtml(name(d)) + '</span><span class="val">' + (locked ? 'Locked' : 'Unlocked') + '</span><button class="btn small" type="button" data-lock="' + d.ieee + '" ' + (canControl() && d.online !== false ? '' : 'disabled') + '>' + (locked ? 'Unlock' : 'Lock') + '</button></div></div>';
+  }).join('') + '</div>';
+}
+function scenes() {
+  const defs = [
+    ['morning','Morning','Soft lights','system.sun'],
+    ['evening','Evening','Dim the room','system.moon'],
+    ['alloff','Lights off','Everything off','action.power'],
+    ['away','Away','Lock and darken','device.lock'],
+  ];
+  return '<div class="scenes">' + defs.map(([id,title,sub,ic]) => '<button class="scene" type="button" data-scene="' + id + '">' + icon(ic, 18) + '<span><b>' + title + '</b><small>' + sub + '</small></span></button>').join('') + '</div>';
+}
+function recent() {
+  const rows = state.log.filter((line) => !/mock backend/i.test(line)).slice(0, 4);
+  return '<div class="recent-list">' + (rows.length ? rows.map((line) => { const m = line.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) \[(\w+)\] (.*)$/); return m ? '<div class="recent-row"><time>' + m[2].slice(0,5) + '</time><span class="msg"><span class="src">' + m[3] + '</span> ' + escapeHtml(m[4].replace(/\s*\([^)]*\)/g,'')) + '</span><button class="go" type="button" data-nav="' + (m[3] === 'automation' ? 'automations' : 'devices') + '" aria-label="Open">' + icon('action.chevron-right', 13) + '</button></div>' : ''; }).join('') : '<div class="recent-row" style="color:var(--muted)">No activity yet.</div>') + '</div>';
+}
+
+/* ----------------------------------------------------------------- screens */
+function overview() {
+  if (!state.data.devices.length) return emptyState();
+  const r = room();
+  const alerts = exceptions(state.data);
+  const temp = tempOf(r.devices);
+  return '<div class="page-head"><div><h1>' + escapeHtml(r.name) + '</h1><p class="sub">' + onCount(r.devices) + ' of ' + r.devices.length + ' active' + (temp == null ? '' : ' · ' + temp.toFixed(1) + '° inside') + ' · ' + (alerts.length ? alerts.length + ' need attention' : 'house is calm') + '</p></div><div class="right"><button class="btn small" type="button" data-nav="rooms">All rooms</button><button class="btn small" type="button" data-nav="devices">Devices</button></div></div>' +
+    (alerts.length ? '<div class="alert-strip">' + icon('state.warning', 17) + '<div class="t"><b>' + alerts.length + ' things need attention</b> <span>· ' + escapeHtml(alerts.slice(0, 2).map((a) => a.text).join(', ')) + '</span></div><button class="btn small" type="button" data-nav="devices">Review</button></div>' : '') +
+    board(r) + '<div class="lower-grid"><section class="board"><header class="board-head"><h2>Scenes</h2><span class="meta">One tap</span></header><div class="panel">' + scenes() + '</div></section>' +
+    '<section class="board"><header class="board-head"><h2>Openings</h2><span class="meta">Covers and locks</span></header><div class="panel">' + openings(r) + '</div></section></div>';
+}
+function roomsScreen() {
+  if (!state.data.devices.length) return emptyState();
+  const r = room();
+  return '<div class="page-head"><div><h1>Rooms</h1><p class="sub">Select a room, then act. The index and brief follow the selection.</p></div><div class="right"><button class="btn small" type="button" data-nav="devices">Device list</button></div></div>' +
+    '<div style="display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:start"><section class="board"><header class="board-head"><h2>Spaces</h2><span class="meta">' + allRooms().length + '</span></header><div class="panel" style="padding-top:4px"><div class="rooms-list">' + allRooms().map((item) => '<div class="room-row" data-open-room="' + item.id + '" role="button" tabindex="0"><span class="icon">' + icon(roomIconKey(item.id, item.name), 18) + '</span><span class="name">' + escapeHtml(item.name) + '<span class="meta" style="display:block">' + item.devices.length + ' devices · ' + onCount(item.devices) + ' on</span></span><span class="bar"><i style="width:' + (item.devices.length ? Math.round(onCount(item.devices) / item.devices.length * 100) : 0) + '%"></i></span><span class="chev">' + icon('action.chevron-right', 14) + '</span></div>').join('') + '</div></div></section>' +
+    '<div>' + board(r) + '</div></div>';
+}
+function devicesScreen() {
+  if (!state.data.devices.length) return emptyState();
+  let list = state.data.devices.slice();
+  if (state.query) { const q = state.query.toLowerCase(); list = list.filter((d) => (name(d) + ' ' + (d.room || '') + ' ' + (d.model || '')).toLowerCase().includes(q)); }
+  if (state.filter === 'offline') list = list.filter((d) => d.online === false);
+  else if (state.filter === 'on') list = list.filter(isOn);
+  else if (state.filter === 'low') list = list.filter((d) => typeof d.battery === 'number' && d.battery <= 20);
+  const selected = list.find((d) => d.ieee === state.device) || list[0] || null;
+  if (selected) state.device = selected.ieee;
+  return '<div class="page-head"><div><h1>Devices</h1><p class="sub">' + state.data.devices.length + ' connected · ' + state.data.devices.filter((d) => d.online === false).length + ' offline</p></div></div>' +
+    '<div class="toolbar"><div class="seg" role="group" aria-label="Status filter">' + [['all','All'],['on','On'],['offline','Offline'],['low','Low battery']].map(([id,label]) => '<button type="button" data-filter="' + id + '" aria-pressed="' + String(state.filter === id) + '">' + label + '</button>').join('') + '</div><label class="search-field">' + icon('action.search', 15) + '<input type="search" value="' + escapeHtml(state.query) + '" placeholder="Filter devices" data-search aria-label="Filter devices"></label><span class="count">' + list.length + ' shown</span></div>' +
+    (list.length ? '<div class="device-list">' + list.map((d) => { const v = deviceValue(d); const enabled = canControl() && (deviceKind(d) === 'light' || deviceKind(d) === 'plug') && d.online !== false; return '<div class="dev-row ' + (selected && selected.ieee === d.ieee ? 'selected' : '') + '" data-select="' + d.ieee + '">' + icon(deviceIconKey(d), 18) + '<button class="name-btn" type="button" data-open-device="' + d.ieee + '"><span class="name">' + escapeHtml(name(d)) + '<small>' + escapeHtml(d.room || '') + ' · ' + escapeHtml(d.model || '') + '</small></span></button><span class="v ' + tone(d) + '">' + (d.online === false ? 'Offline' : escapeHtml(v.label) + (v.unit ? ' ' + escapeHtml(v.unit) : '')) + '</span>' + (typeof d.battery === 'number' ? '<span class="batt">' + icon(batteryKey(d.battery), 12) + d.battery + '%</span>' : '<span class="batt">Mains</span>') + (enabled ? '<button class="switch" type="button" role="switch" aria-checked="' + String(isOn(d)) + '" aria-label="Toggle ' + escapeHtml(name(d)) + '" data-toggle="' + d.ieee + '"><i></i></button>' : '<span>' + icon('action.chevron-right', 14) + '</span>') + '</div>'; }).join('') + '</div>' : '<p style="color:var(--muted)">No devices match this filter.</p>');
+}
+function automationsScreen() {
+  if (!state.data.automations.length) return '<div class="page-head"><div><h1>Automations</h1><p class="sub">No rules yet.</p></div><div class="right"><button class="btn btn-primary" type="button" data-new-rule>New rule</button></div></div>';
+  if (!state.rule) state.rule = state.data.automations[0].name;
+  return '<div class="page-head"><div><h1>Automations</h1><p class="sub">' + state.data.automations.filter((r) => r.active).length + ' armed · ' + state.data.automations.length + ' total</p></div><div class="right"><button class="btn btn-primary" type="button" data-new-rule>New rule</button></div></div>' +
+    '<div style="border-top:1px solid var(--line)">' + state.data.automations.map((r) => { const s = ruleSentence(r, state.data.devices); return '<div class="rule-row ' + (r.name === state.rule ? 'selected' : '') + '" data-select-rule="' + escapeHtml(r.name) + '"><div><div class="name">' + escapeHtml(r.name) + '</div><div class="meta">' + escapeHtml(r.group) + ' · ' + (r.lastRun ? 'last ' + ago(r.lastRun, state.data.now) : 'never ran') + ' · ' + (r.runCount || 0) + ' runs</div><div class="sentence">When <b>' + escapeHtml(s.when) + '</b> → <b>' + escapeHtml(s.then) + '</b></div></div><div class="side"><span class="last">' + (r.active ? 'Armed' : 'Paused') + '</span><button class="switch" type="button" role="switch" aria-checked="' + String(r.active) + '" aria-label="' + (r.active ? 'Pause ' : 'Arm ') + escapeHtml(r.name) + '" data-rule="' + escapeHtml(r.name) + '"><i></i></button></div></div>'; }).join('') + '</div>';
+}
+function detailScreen() {
+  const d = device(); if (!d) return emptyState();
+  const v = deviceValue(d);
+  const kind = deviceKind(d);
+  const control = canControl() && d.online !== false;
+  const tabs = [['overview','Overview'],['history','History'],['technical','Technical']];
+  let body = '';
+  if (state.tab === 'history') body = '<div id="historyChart" class="history"></div>';
+  else if (state.tab === 'technical') body = '<div class="facts"><span class="k">IEEE</span><span class="v mono">' + escapeHtml(d.ieee) + '</span><span class="k">Transport</span><span class="v">' + escapeHtml(d.transport || '—') + '</span><span class="k">Firmware</span><span class="v">' + escapeHtml(d.firmware || '—') + '</span><span class="k">State topic</span><span class="v mono">' + escapeHtml((d.topics || {}).state || '—') + '</span><span class="k">Command topic</span><span class="v mono">' + escapeHtml((d.topics || {}).set || '—') + '</span></div>';
+  else body = '<div class="facts"><span class="k">Room</span><span class="v">' + escapeHtml(d.room || '—') + '</span><span class="k">Manufacturer</span><span class="v">' + escapeHtml(d.manufacturer || '—') + '</span><span class="k">Model</span><span class="v">' + escapeHtml(d.model || '—') + '</span><span class="k">Signal</span><span class="v">' + (d.transport === 'mqtt' ? 'Bus' : (d.rssi || '—') + ' dBm') + '</span><span class="k">Battery</span><span class="v">' + (typeof d.battery === 'number' ? d.battery + '%' : 'Mains') + '</span><span class="k">Last seen</span><span class="v">' + (d.lastSeen ? ago(d.lastSeen, state.data.now) : '—') + '</span></div>';
+  return '<button class="back" type="button" data-nav="devices">' + icon('action.arrow-left', 14) + 'Devices</button><div class="detail-head">' + icon(deviceIconKey(d), 26) + '<div><h1>' + escapeHtml(name(d)) + '</h1><p class="sub">' + escapeHtml(d.room || '') + ' · ' + escapeHtml(d.manufacturer || '') + ' ' + escapeHtml(d.model || '') + '</p></div><div class="right"><button class="btn small" type="button" data-nav="devices">Register</button></div></div>' +
+    '<section class="detail-card"><div class="dstate"><b>' + escapeHtml(v.label) + (v.unit ? ' ' + escapeHtml(v.unit) : '') + '</b><span>' + (d.online === false ? 'Offline' : 'Ready') + '</span></div>' +
+    (control && (kind === 'light' || kind === 'plug') ? '<div class="control-row"><span class="label">Power</span><span class="num">' + (isOn(d) ? 'On' : 'Off') + '</span><button class="switch" type="button" role="switch" aria-checked="' + String(isOn(d)) + '" aria-label="Toggle power" data-detail-toggle="' + d.ieee + '"><i></i></button></div>' : '') +
+    (control && typeof (d.state || {}).brightness === 'number' ? '<div class="control-row" style="display:block"><div style="display:flex;justify-content:space-between"><span class="label">Brightness</span><span class="num">' + Math.round((d.state.brightness || 0) / 254 * 100) + '%</span></div><input class="slider" type="range" min="0" max="254" value="' + (d.state.brightness || 0) + '" style="--pct:' + Math.round((d.state.brightness || 0) / 254 * 100) + '%" data-brightness="' + d.ieee + '" aria-label="Brightness"></div>' : '') +
+    (kind === 'cover' ? '<div class="control-row" style="display:block"><div style="display:flex;justify-content:space-between"><span class="label">Position</span><span class="num">' + (Number((d.state || {}).position) || 0) + '%</span></div><input class="slider" type="range" min="0" max="100" value="' + (Number((d.state || {}).position) || 0) + '" style="--pct:' + (Number((d.state || {}).position) || 0) + '%" data-position="' + d.ieee + '" aria-label="Position"></div>' : '') +
+    '<div class="tabs" role="tablist">' + tabs.map(([id,label]) => '<button type="button" role="tab" class="' + (state.tab === id ? 'active' : '') + '" data-tab="' + id + '" aria-selected="' + String(state.tab === id) + '">' + label + '</button>').join('') + '</div><div class="tab-body">' + body + '</div></section>';
+}
+
+/* ------------------------------------------------------------------- brief */
+function brief() {
+  const host = document.getElementById('brief'); if (!host) return;
+  if (state.screen === 'devices' || state.screen === 'device') {
+    const d = device(); if (!d) { host.innerHTML = ''; return; }
+    const v = deviceValue(d);
+    const rules = state.data.automations.filter((r) => JSON.stringify(r).includes(d.ieee)).slice(0, 4);
+    host.innerHTML = '<div class="eyebrow">' + (state.screen === 'device' ? 'Related' : 'Device') + '</div><h2>' + escapeHtml(name(d)) + '</h2><p class="lede">' + escapeHtml(d.room || '') + ' · ' + escapeHtml(typeLine(d)) + '</p>' +
+      (state.screen === 'devices' ? '<div class="brief-section"><h3>State</h3><div style="font-size:26px;letter-spacing:-.04em;font-weight:600" class="num">' + escapeHtml(v.label) + (v.unit ? ' ' + escapeHtml(v.unit) : '') + '</div><p style="color:var(--muted);font-size:11.5px;margin:4px 0 0">' + escapeHtml(stateLabel(d)) + ' · ' + (d.lastSeen ? ago(d.lastSeen, state.data.now) : '—') + '</p><div style="margin-top:10px"><button class="btn small" type="button" data-open-device="' + d.ieee + '">Open detail</button></div></div>' : '') +
+      '<div class="brief-section"><h3>Radio</h3><div class="facts"><span class="k">Signal</span><span class="v">' + (d.transport === 'mqtt' ? 'Bus' : signalLabel(d.rssi)) + '</span><span class="k">Battery</span><span class="v">' + (typeof d.battery === 'number' ? d.battery + '%' : 'Mains') + '</span><span class="k">Transport</span><span class="v">' + escapeHtml(d.transport || '—') + '</span></div></div>' +
+      '<div class="brief-section"><h3>Used by</h3>' + (rules.length ? rules.map((r) => '<div class="upcoming-row"><span class="n">' + escapeHtml(r.name) + '</span><span class="m">' + (r.active ? 'armed' : 'paused') + '</span></div>').join('') : '<p style="color:var(--muted);font-size:11.5px;margin:0">No automation references this device.</p>') + '</div>';
+    return;
+  }
+  if (state.screen === 'rooms') {
+    const r = room();
+    if (!r) { host.innerHTML = ''; return; }
+    const alerts = exceptions(state.data).filter((a) => (a.text || '').toLowerCase().includes((r.name || '').toLowerCase()) || (a.meta || '').toLowerCase().includes((r.name || '').toLowerCase()));
+    host.innerHTML = '<div class="eyebrow">Room brief</div><h2>' + escapeHtml(r.name) + '</h2><p class="lede">' + r.devices.length + ' devices · ' + onCount(r.devices) + ' active · ' + (tempOf(r.devices) == null ? 'no climate reading' : tempOf(r.devices).toFixed(1) + '° inside') + '</p>' +
+      '<div class="brief-section"><h3>In this room</h3>' + r.devices.slice(0, 6).map((d) => '<div class="upcoming-row"><span class="n">' + escapeHtml(name(d)) + '</span><span class="m">' + (d.online === false ? 'offline' : escapeHtml(deviceValue(d).label) + (deviceValue(d).unit ? ' ' + escapeHtml(deviceValue(d).unit) : '')) + '</span></div>').join('') + '</div>' +
+      '<div class="brief-section"><h3>Attention here</h3>' + (alerts.length ? alerts.map((a) => '<div class="brief-alert ' + (a.tone === 'bad' ? 'bad' : '') + '">' + icon(a.tone === 'bad' ? 'state.error' : 'state.warning', 15) + '<div><div class="t">' + escapeHtml(a.text) + '</div><div class="m">' + escapeHtml(a.meta) + '</div></div></div>').join('') : '<p style="color:var(--muted);font-size:12.5px;margin:0">Nothing in this room needs attention.</p>') + '</div>' +
+      '<div class="brief-note">Updated live · ' + r.devices.filter((d) => d.online === false).length + ' offline in this room</div>';
+    return;
+  }
+  if (state.screen === 'automations') {
+    const rule = state.data.automations.find((r) => r.name === state.rule) || state.data.automations[0];
+    if (!rule) { host.innerHTML = ''; return; }
+    const s = ruleSentence(rule, state.data.devices);
+    host.innerHTML = '<div class="eyebrow">Rule</div><h2>' + escapeHtml(rule.name) + '</h2><p class="lede">' + escapeHtml(rule.group) + ' · ' + (rule.active ? 'armed' : 'paused') + '</p><div class="brief-section"><h3>When</h3><p style="font-size:12.5px;margin:0 0 10px">' + escapeHtml(s.when) + '</p><h3>Then</h3><p style="font-size:12.5px;margin:0 0 10px">' + escapeHtml(s.then) + '</p><h3>Last run</h3><p style="font-size:12.5px;margin:0">' + (rule.lastRun ? ago(rule.lastRun, state.data.now) : 'Never') + ' · ' + (rule.runCount || 0) + ' runs</p></div>';
+    return;
+  }
+  const alerts = exceptions(state.data);
+  const nowTime = String((state.data.status && state.data.status.routerDateTime) || '2026-12-12T19:42:00').slice(11,16);
+  const nowMinutes = Number(nowTime.slice(0,2))*60 + Number(nowTime.slice(3,5));
+  const upcoming = state.data.automations.filter((r) => r.active && (r.triggers||[]).some((t) => t.kind === 'time')).map((r) => { const at = r.triggers.find((t) => t.kind === 'time').at; const min = Number(at.slice(0,2))*60 + Number(at.slice(3,5)); return { r, at, next: min > nowMinutes ? min : min + 1440 }; }).sort((a,b) => a.next - b.next).slice(0,4);
+  const log = state.log.filter((line) => !/mock backend/i.test(line)).filter((line) => !/\[(host|slave)\]/i.test(line) || /error|fail|lost|dropped|low/i.test(line)).slice(0,4);
+  host.innerHTML = '<div class="eyebrow">Saturday · 12 December</div><h2>Brief</h2><p class="lede">' + (alerts.length ? alerts.length + ' things need attention. The rest of the house is responding.' : 'Nothing needs you right now. The house is calm.') + '</p>' +
+    '<div class="brief-section"><h3>Attention</h3>' + (alerts.length ? alerts.slice(0,4).map((a) => '<div class="brief-alert ' + (a.tone === 'bad' ? 'bad' : '') + '">' + icon(a.tone === 'bad' ? 'state.error' : 'state.warning', 15) + '<div><div class="t">' + escapeHtml(a.text) + '</div><div class="m">' + escapeHtml(a.meta) + '</div></div><button class="go" type="button" data-nav="devices">Inspect</button></div>').join('') : '<div class="brief-alert" style="grid-template-columns:17px 1fr">' + icon('state.ok',15) + '<div class="t">No open items.</div></div>') + '</div>' +
+    '<div class="brief-section"><h3>Coming up</h3>' + (upcoming.length ? upcoming.map((item) => '<div class="upcoming-row"><time>' + (item.next > 1440 ? 'Tomorrow' : item.at) + '</time><span class="n">' + escapeHtml(item.r.name) + '</span><span class="m">' + (item.next > 1440 ? item.at : '') + '</span></div>').join('') : '<div class="upcoming-row" style="color:var(--muted)">No scheduled rules.</div>') + '</div>' +
+    '<div class="brief-section"><h3>Recent</h3>' + (log.length ? log.map((line) => { const m = line.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) \[(\w+)\] (.*)$/); return m ? '<div class="brief-recent"><time>' + m[2].slice(0,5) + '</time><div class="msg">' + escapeHtml(m[4].replace(/\s*\([^)]*\)/g,'')) + '<span class="src">' + m[3] + '</span></div></div>' : ''; }).join('') : '') + '</div><div class="brief-note">Updated live from the gateway · Saturday 19:42</div>';
+}
+
+/* ------------------------------------------------------------------ palette */
+const paletteActions = () => {
+  const list = [
+    { label:'Open today', kind:'Navigate', screen:'overview' },
+    { label:'Open rooms', kind:'Navigate', screen:'rooms' },
+    { label:'Open devices', kind:'Navigate', screen:'devices' },
+    { label:'Open automations', kind:'Navigate', screen:'automations' },
+    { label:'Open system', kind:'Navigate', screen:'system' },
+    { label:'All lights off', kind:'Action', action:'alloff' },
+  ];
+  state.data.devices.slice(0,8).forEach((d) => list.push({ label:name(d), kind:typeLine(d), device:d.ieee }));
+  return list;
+};
+function renderPalette(q = '') {
+  const host = document.querySelector('[data-palette-list]'); if (!host) return;
+  const query = q.toLowerCase();
+  const items = paletteActions().filter((item) => !query || item.label.toLowerCase().includes(query) || item.kind.toLowerCase().includes(query)).slice(0,14);
+  host.innerHTML = items.length ? items.map((item,i) => '<button type="button" class="palette-item" data-pick="' + i + '">' + icon(item.device ? deviceIconKey(state.data.devices.find((d) => d.ieee === item.device)) : item.action ? 'action.power' : 'action.chevron-right', 16) + '<span>' + escapeHtml(item.label) + '</span><span class="kind">' + escapeHtml(item.kind) + '</span></button>').join('') : '<div class="palette-empty">Nothing matches.</div>';
+  host.querySelectorAll('[data-pick]').forEach((b) => b.onclick = () => runPalette(items[Number(b.dataset.pick)]));
+}
+function openPalette() { const w = document.querySelector('[data-palette]'); if (!w) return; w.hidden = false; w.onclick = (e) => { if (e.target === w) closePalette(); }; renderPalette(''); const i = w.querySelector('input'); i.value=''; i.focus(); }
+function closePalette() { const w = document.querySelector('[data-palette]'); if (w) w.hidden = true; }
+async function runPalette(item) {
+  closePalette(); if (!item) return;
+  if (item.device) { state.device = item.device; state.screen = 'device'; go('device', { device:item.device }); return; }
+  if (item.action === 'alloff') { for (const d of state.data.devices.filter((d) => deviceKind(d) === 'light' && isOn(d) && d.online !== false)) await command(d.ieee, 'state=OFF').catch(() => {}); showToast('All lights off'); await refresh(); return; }
+  if (item.screen) go(item.screen);
+}
+
+/* ------------------------------------------------------------------ states */
+function emptyState() { return '<div class="empty-state">' + icon('system.sun', 30) + '<h1>Nothing to report yet</h1><p>No devices are paired. The brief stays honest until the house has something to say.</p><button class="btn btn-primary" type="button" data-pair>Pair first device</button></div>'; }
+function errorState(message) {
+  const friendly = !message || /\/api\//.test(message) ? 'The gateway did not respond. Check the connection and try again.' : message;
+  return '<div class="error-state">' + icon('state.error', 26) + '<h1>The house is unreachable</h1><p>' + escapeHtml(friendly) + '</p><button class="btn" type="button" data-retry>Try again</button></div>';
+}
+function loadingState() { return '<div class="loading-state"><div class="spinner"></div>Reading the house…</div>'; }
+
+/* ----------------------------------------------------------------- actions */
+async function refresh() { state.data = await load(); render(); }
+async function toggle(ieee) { const d = state.data.devices.find((x) => x.ieee === ieee); if (!d || !canControl()) return; const next = !isOn(d); await command(d.ieee, 'state=' + (next ? 'ON' : 'OFF')); showToast(name(d) + (next ? ' on' : ' off')); await refresh(); }
+async function allOff(roomId) { const r = allRooms().find((x) => x.id === roomId); if (!r) return; for (const d of r.devices.filter((x) => deviceKind(x) === 'light' && x.online !== false)) await command(d.ieee, 'state=OFF').catch(() => {}); showToast('All off · ' + r.name); await refresh(); }
+async function setBrightness(pct) { const r = room(); if (!r) return; for (const d of r.devices.filter((x) => deviceKind(x) === 'light' && x.online !== false)) await command(d.ieee, pct <= 0 ? 'state=OFF' : 'state=ON,brightness=' + Math.round(pct * 2.54)).catch(() => {}); showToast('Room brightness ' + pct + '%'); await refresh(); }
+async function runScene(id) {
+  const devices = state.data.devices; const lights = devices.filter((d) => deviceKind(d) === 'light' && d.online !== false);
+  if (id === 'alloff' || id === 'away') { for (const d of lights) await command(d.ieee, 'state=OFF').catch(() => {}); if (id === 'away') for (const l of devices.filter((d) => deviceKind(d) === 'lock')) await command(l.ieee, 'state=LOCKED').catch(() => {}); }
+  else if (id === 'morning') { for (const d of lights.slice(0,4)) await command(d.ieee, 'state=ON,brightness=190').catch(() => {}); }
+  else { for (const d of lights.slice(0,4)) await command(d.ieee, 'state=ON,brightness=70').catch(() => {}); }
+  showToast('Scene applied'); await refresh();
+}
+
+/* ------------------------------------------------------------------- render */
+function render() {
+  applyTheme();
+  document.querySelectorAll('[data-nav]').forEach((b) => b.classList.toggle('active', b.dataset.nav === state.screen));
+  const main = document.getElementById('now');
+  if (state.screen === 'rooms') main.innerHTML = roomsScreen();
+  else if (state.screen === 'devices') main.innerHTML = devicesScreen();
+  else if (state.screen === 'automations') main.innerHTML = automationsScreen();
+  else if (state.screen === 'device') main.innerHTML = detailScreen();
+  else if (state.screen === 'system') main.innerHTML = '<div class="page-head"><div><h1>System</h1><p class="sub">Gateway and radio.</p></div></div><section class="detail-card"><div class="facts"><span class="k">Host</span><span class="v">' + escapeHtml(state.data.status.version) + '</span><span class="k">Radio</span><span class="v">' + escapeHtml(state.data.status.slaveVersion) + '</span><span class="k">Zigbee</span><span class="v">' + state.data.status.zigbeeOnline + ' / ' + state.data.status.zigbeeDevices + '</span><span class="k">MQTT</span><span class="v">' + (state.data.status.mqttConnected ? 'Connected' : 'Offline') + '</span><span class="k">Uptime</span><span class="v">' + escapeHtml(state.data.status.uptimeText || '—') + '</span></div></section>';
+  else main.innerHTML = overview();
+  hydrate(main); roomIndex(); brief(); renderStatus(); wire();
+  if (state.screen === 'device' && state.tab === 'history') drawHistory(device());
+}
+function wire() {
+  document.querySelectorAll('[data-nav]').forEach((b) => b.onclick = (event) => { if (b.tagName === 'A') event.preventDefault(); go(b.dataset.nav); });
+  document.querySelectorAll('[data-theme-toggle]').forEach((b) => b.onclick = () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; render(); });
+  document.querySelectorAll('[data-open-room]').forEach((b) => { b.onclick = () => { state.room = b.dataset.openRoom; if (state.screen === 'rooms') render(); else go('rooms', { room:state.room }); }; b.onkeydown = (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); b.click(); } }; });
+  document.querySelectorAll('[data-device]').forEach((row) => row.onclick = (event) => { if (!event.target.closest('[data-toggle]')) { state.device = row.dataset.device; state.screen = 'device'; go('device', { device:state.device }); } });
+  document.querySelectorAll('[data-select]').forEach((row) => row.onclick = (event) => { if (event.target.closest('[data-open-device]')) return; state.device = row.dataset.select; render(); });
+  document.querySelectorAll('[data-open-device]').forEach((b) => b.onclick = (event) => { event.stopPropagation(); state.device = b.dataset.openDevice; state.screen = 'device'; state.tab = 'overview'; go('device', { device:state.device }); });
+  document.querySelectorAll('[data-toggle]').forEach((b) => b.onclick = async (event) => { event.stopPropagation(); b.disabled = true; try { await toggle(b.dataset.toggle); } catch (e) { b.disabled = false; showToast('Command failed'); } });
+  document.querySelectorAll('[data-cover-preset]').forEach((b) => b.onclick = async () => { await command(b.dataset.coverPreset, 'position=' + b.dataset.coverValue).catch(() => {}); await refresh(); });
+  document.querySelectorAll('[data-lock]').forEach((b) => b.onclick = async () => { const d = state.data.devices.find((x) => x.ieee === b.dataset.lock); const locked = (d.state || {}).state === 'LOCKED'; await command(d.ieee, 'state=' + (locked ? 'UNLOCKED' : 'LOCKED')).catch(() => {}); await refresh(); });
+  document.querySelectorAll('[data-alloff]').forEach((b) => b.onclick = () => allOff(b.dataset.alloff));
+  document.querySelectorAll('[data-scene]').forEach((b) => b.onclick = () => runScene(b.dataset.scene));
+  const master = document.querySelector('[data-master]');
+  if (master) { master.oninput = () => { master.style.setProperty('--pct', master.value + '%'); const l = document.querySelector('[data-master-label]'); if (l) l.textContent = master.value; }; master.onchange = () => setBrightness(Number(master.value)); }
+  document.querySelectorAll('[data-preset]').forEach((b) => b.onclick = () => setBrightness(Number(b.dataset.preset)));
+  document.querySelectorAll('[data-setpoint]').forEach((b) => b.onclick = async () => { const r = room(); const t = thermostatOf(r.devices) || houseThermostat(); if (!t) return; const next = Number(t.state.occupied_heating_setpoint) + Number(b.dataset.setpoint); await command(t.ieee, 'occupied_heating_setpoint=' + next.toFixed(1)).catch(() => {}); await refresh(); });
+  document.querySelectorAll('[data-filter]').forEach((b) => b.onclick = () => { state.filter = b.dataset.filter; render(); });
+  const search = document.querySelector('[data-search]'); if (search) search.oninput = () => { state.query = search.value; const pos = search.selectionStart; render(); const n = document.querySelector('[data-search]'); if (n) { n.focus(); n.setSelectionRange(pos,pos); } };
+  const gs = document.querySelector('[data-global-search]'); if (gs) gs.onkeydown = (e) => { if (e.key === 'Enter' && gs.value.trim()) go('devices', { q:gs.value.trim() }); };
+  document.querySelectorAll('[data-select-rule]').forEach((row) => row.onclick = () => { state.rule = row.dataset.selectRule; render(); });
+  document.querySelectorAll('[data-rule]').forEach((b) => b.onclick = async (event) => { event.stopPropagation(); const r = state.data.automations.find((x) => x.name === b.dataset.rule); try { await api('/api/automations/active',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:r.name,active:!r.active})}); await refresh(); } catch (e) { showToast('Not permitted'); } });
+  document.querySelectorAll('[data-new-rule]').forEach((b) => b.onclick = () => openRuleDialog({ devices:state.data.devices, groups:[...new Set(state.data.automations.map((r) => r.group))], onCreated:refresh }));
+  document.querySelectorAll('[data-pair]').forEach((b) => b.onclick = () => openModal({ title:'Pair a device', description:'Radio pairing is outside this prototype.', body:'<div class="field-note">Put the device in pairing mode, then approve it on the gateway.</div>', submitLabel:'Close' }));
+  document.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { state.tab = b.dataset.tab; render(); });
+  document.querySelectorAll('[data-detail-toggle]').forEach((b) => b.onclick = async () => { const d = device(); const next = !isOn(d); await command(d.ieee, 'state=' + (next ? 'ON' : 'OFF')); await refresh(); });
+  document.querySelectorAll('[data-brightness]').forEach((i) => i.onchange = async () => { const d = device(); await command(d.ieee, 'brightness=' + i.value).catch(() => {}); await refresh(); });
+  document.querySelectorAll('[data-position]').forEach((i) => i.onchange = async () => { const d = state.data.devices.find((x) => x.ieee === i.dataset.position); if (!d) return; await command(d.ieee, 'position=' + i.value).catch(() => {}); await refresh(); });
+  document.querySelectorAll('[data-retry]').forEach((b) => b.onclick = boot);
+  document.querySelectorAll('[data-palette-input]').forEach((i) => i.oninput = () => renderPalette(i.value));
+}
+async function drawHistory(d) {
+  const target = document.getElementById('historyChart'); if (!target || !d) return;
+  try { const payload = await api('/api/history?ieee=' + encodeURIComponent(d.ieee) + '&param=state&from=' + (state.data.now - 86400) + '&to=' + state.data.now); const vals = (payload.points || []).slice(-96).map((p) => Number(p.v) || 0); if (!vals.length) { target.innerHTML = '<p style="color:var(--muted)">No history.</p>'; return; }
+    const min = Math.min(...vals), max = Math.max(...vals), w=620,h=150,pad=8; const path = vals.map((v,i)=>{const x=pad+i/Math.max(1,vals.length-1)*(w-pad*2);const y=h-pad-(v-min)/Math.max(0.001,max-min)*(h-pad*2);return (i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1);}).join(' ');
+    target.innerHTML = '<svg viewBox="0 0 620 150" width="100%" height="160" role="img" aria-label="24 hour history"><line x1="8" y1="142" x2="612" y2="142" stroke="var(--line)"/><path d="' + path + '" fill="none" stroke="var(--cobalt)" stroke-width="2"/></svg>';
+  } catch (e) { target.innerHTML = '<p style="color:var(--muted)">History unavailable.</p>'; }
+}
+document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); } if (e.key === 'Escape') closePalette(); });
+async function boot() {
+  ensureSprite(); applyTheme(); document.getElementById('now').innerHTML = loadingState(); hydrate();
+  if (params.get('demo') === 'loading') return;
+  try {
+    state.data = await load();
+    try { state.log = (await (await fetch('/api/log',{cache:'no-store'})).text()).trim().split('\n').reverse(); } catch (e) { state.log = []; }
+    if (!state.room) state.room = (allRooms()[0] || {}).id || null;
+    render(); hydrate(); window.__PROTO_READY__ = true;
+  } catch (e) { document.getElementById('now').innerHTML = errorState(e.message); hydrate(document.getElementById('now')); wire(); }
+}
+boot();
+</script>
+</body>
+</html>

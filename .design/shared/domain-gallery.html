@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" data-ui="atlas" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini-HA domain components — development only</title>
+<link rel="stylesheet" href="/css/all.css">
+<style>
+    html, body { overflow: auto; height: auto; min-height: 100%; background: var(--bg); }
+    body { padding: 24px; }
+    .gallery-head { max-width: 1280px; margin: 0 auto 20px; display: flex; align-items: flex-end; gap: 16px; }
+    .gallery-head h1 { margin: 0; font-size: 26px; letter-spacing: -.035em; }
+    .gallery-head p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .gallery-actions { margin-left: auto; display: flex; gap: 6px; }
+    .gallery-grid { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+    .gallery-section-label { grid-column: 1 / -1; margin: 10px 0 -4px; color: var(--muted); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; font-weight: 650; }
+    .dev-banner { max-width: 1280px; margin: 0 auto 14px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface12); color: var(--muted); font-size: 11px; }
+    .console-device-list { padding: 2px 13px 8px; }
+    .atlas-domain-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px; min-height: 42px; padding: 8px 0; border-top: 1px solid var(--border); }
+    .atlas-domain-row:first-child { border-top: 0; }
+    .console-device-row-title { font-size: 12.5px; font-weight: 550; color: var(--text); }
+    .domain-control { display: flex; align-items: center; gap: 7px; justify-content: flex-end; }
+    .domain-slider-row { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding-top: 2px; }
+    .domain-slider { flex: 1; accent-color: var(--accent); }
+    .domain-slider-label { color: var(--muted); font-size: 10.5px; }
+    .domain-slider-value { color: var(--muted); font-size: 10.5px; min-width: 30px; text-align: right; }
+    .domain-cover-actions-row { grid-column: 1 / -1; display: flex; gap: 4px; justify-content: flex-start; padding-top: 2px; }
+    .domain-action { min-height: 30px; padding: 0 7px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); color: var(--text); font: inherit; font-size: 11px; }
+    .domain-cover-status { display: flex; gap: 7px; justify-content: flex-end; white-space: nowrap; }
+    .domain-cover-state { font-size: 12.5px; font-weight: 550; }
+    .domain-cover-position, .domain-reading { color: var(--muted); font-size: 11px; }
+    .domain-power { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 8px 0 6px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--muted); font: inherit; font-size: 11.5px; }
+    .domain-power.is-on { color: var(--accent); background: var(--accent-soft); }
+    .domain-power-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .domain-pending { color: var(--muted); font-size: 10px; }
+    .domain-pending.is-error { color: #b5483c; }
+    .domain-stale { color: #9b5d00; font-size: 10.5px; }
+    .state-note { padding: 0 13px 10px; color: var(--muted); font-size: 10.5px; }
+</style>
+</head>
+<body>
+<div class="dev-banner">Development-only component gallery · production classes, synthetic states · not part of the firmware build.</div>
+<header class="gallery-head">
+    <div><h1>Domain components</h1><p>Capability-aware controls used by Rooms and the simple-user dashboard.</p></div>
+    <div class="gallery-actions"><button type="button" class="btn btn-secondary" id="themeToggle">Dark theme</button></div>
+</header>
+<main class="gallery-grid">
+    <div class="gallery-section-label">Light / binary actuator</div>
+    <article class="console-widget"><div class="console-widget-header"><h3 class="console-widget-title">On with brightness</h3></div><div class="console-device-list">
+        <div class="atlas-domain-row"><span class="console-device-row-title">Ceiling</span><div class="domain-control"><button class="domain-power is-on"><span class="domain-power-dot"></span><span>On</span></button></div><div class="domain-slider-row"><span class="domain-slider-label">Brightness</span><input class="domain-slider" type="range" value="71" aria-label="Brightness"><output class="domain-slider-value">71%</output></div></div>
+        <div class="atlas-domain-row"><span class="console-device-row-title">Floor lamp</span><div class="domain-control"><button class="domain-power"><span class="domain-power-dot"></span><span>Off</span></button></div></div>
+    </div></article>
+    <article class="console-widget"><div class="console-widget-header"><h3 class="console-widget-title">Pending and failed</h3></div><div class="console-device-list">
+        <div class="atlas-domain-row"><span class="console-device-row-title">Hallway</span><div class="domain-control"><button class="domain-power is-on"><span class="domain-power-dot"></span><span>On</span></button><span class="domain-pending">Sending…</span></div></div>
+        <div class="atlas-domain-row"><span class="console-device-row-title">Porch</span><div class="domain-control"><button class="domain-power"><span class="domain-power-dot"></span><span>Off</span></button><span class="domain-pending is-error">Command failed</span></div></div>
+        <div class="atlas-domain-row"><span class="console-device-row-title">Garden</span><div class="domain-control"><span class="domain-stale">Offline</span></div></div>
+    </div></article>
+    <div class="gallery-section-label">Cover / position actuator</div>
+    <article class="console-widget"><div class="console-widget-header"><h3 class="console-widget-title">Living room</h3><span class="domain-room-meta">2 / 3 active</span></div><div class="console-device-list">
+        <div class="atlas-domain-row"><span class="console-device-row-title">Curtains</span><div class="domain-control"><div class="domain-cover-status"><span class="domain-cover-state">Open</span><span class="domain-cover-position">43%</span></div></div><div class="domain-cover-actions-row"><button class="domain-action">Open</button><button class="domain-action">Stop</button><button class="domain-action">Close</button></div><div class="domain-slider-row"><span class="domain-slider-label">Position</span><input class="domain-slider" type="range" value="43" aria-label="Curtain position"><output class="domain-slider-value">43%</output></div></div>
+        <div class="atlas-domain-row"><span class="console-device-row-title">Blinds</span><div class="domain-control"><div class="domain-cover-status"><span class="domain-cover-state">Closed</span><span class="domain-cover-position">0%</span></div></div><div class="domain-cover-actions-row"><button class="domain-action">Open</button><button class="domain-action">Stop</button><button class="domain-action">Close</button></div></div>
+    </div></article>
+    <div class="gallery-section-label">Read-only sensors and security</div>
+    <article class="console-widget"><div class="console-widget-header"><h3 class="console-widget-title">Bedroom</h3></div><div class="console-device-list">
+        <div class="atlas-domain-row"><span class="console-device-row-title">Temperature</span><span class="domain-reading">21.6 °C</span></div>
+        <div class="atlas-domain-row"><span class="console-device-row-title">Humidity</span><span class="domain-reading">46 %</span></div>
+        <div class="atlas-domain-row"><span class="console-device-row-title">Front door</span><span class="domain-reading">Locked</span></div>
+        <div class="atlas-domain-row"><span class="console-device-row-title">Unknown sensor</span><span class="domain-reading">—</span></div>
+    </div></article>
+    <article class="console-widget"><div class="console-widget-header"><h3 class="console-widget-title">Long content</h3></div><div class="console-device-list">
+        <div class="atlas-domain-row"><span class="console-device-row-title">Очень длинное название устройства в гостиной</span><div class="domain-control"><button class="domain-power is-on"><span class="domain-power-dot"></span><span>On</span></button></div></div>
+        <div class="atlas-domain-row"><span class="console-device-row-title">Bedroom window blinds with a very long custom name</span><div class="domain-control"><div class="domain-cover-status"><span class="domain-cover-state">Open</span><span class="domain-cover-position">67%</span></div></div></div>
+    </div></article>
+</main>
+<script>
+document.getElementById('themeToggle').addEventListener('click', function () {
+    var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    this.textContent = next === 'dark' ? 'Light theme' : 'Dark theme';
+});
+</script>
+</body>
+</html>

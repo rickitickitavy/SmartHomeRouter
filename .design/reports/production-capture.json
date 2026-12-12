@@ -1,0 +1,206 @@
+{
+ "captures": [
+  {
+   "file": "operator/overview-1920-light-ru.png",
+   "w": 1920,
+   "h": 1080,
+   "overflow": 0,
+   "errors": []
+  },
+  {
+   "file": "operator/overview-1440-light-ru.png",
+   "w": 1440,
+   "h": 900,
+   "overflow": 0,
+   "errors": []
+  },
+  {
+   "file": "operator/overview-1280-light-ru.png",
+   "w": 1280,
+   "h": 800,
+   "overflow": 0,
+   "errors": []
+  },
+  {
+   "file": "operator/overview-834-light-ru.png",
+   "w": 834,
+   "h": 1112,
+   "overflow": 0,
+   "errors": []
+  },
+  {
+   "file": "operator/overview-390-light-ru.png",
+   "w": 390,
+   "h": 844,
+   "overflow": 0,
+   "errors": []
+  },
+  {
+   "file": "operator/overview-1440-light-en.png",
+   "w": 1440,
+   "h": 900,
+   "overflow": 0,
+   "errors": []
+  },
+  {
+   "file": "operator/overview-1440-dark-ru.png",
+   "w": 1440,
+   "h": 900,
+   "overflow": 0,
+   "errors": []
+  },
+  {
+   "file": "operator/devices-1440-light-ru.png",
+   "w": 1440,
+   "h": 900,
+   "overflow": 0,
+   "errors": []
+  },
+  {
+   "file": "operator/place-1440-light-ru.png",
+   "w": 1440,
+   "h": 900,
+   "overflow": 0,
+   "errors": []
+  },
+  {
+   "file": "operator/automation-1440-light-ru.png",
+   "w": 1440,
+   "h": 900,
+   "overflow": 0,
+   "errors": []
+  },
+  {
+   "file": "operator/system-1440-light-ru.png",
+   "w": 1440,
+   "h": 900,
+   "overflow": 0,
+   "errors": []
+  },
+  {
+   "file": "operator/network-1440-light-ru.png",
+   "w": 1440,
+   "h": 900,
+   "overflow": 0,
+   "errors": []
+  },
+  {
+   "file": "operator/security-1440-light-ru.png",
+   "w": 1440,
+   "h": 900,
+   "overflow": 0,
+   "errors": []
+  },
+  {
+   "file": "operator/account-1440-light-ru.png",
+   "w": 1440,
+   "h": 900,
+   "overflow": 0,
+   "errors": []
+  },
+  {
+   "file": "operator/devices-390-light-ru.png",
+   "w": 390,
+   "h": 844,
+   "overflow": 0,
+   "errors": []
+  },
+  {
+   "file": "operator/devices-834-light-ru.png",
+   "w": 834,
+   "h": 1112,
+   "overflow": 0,
+   "errors": []
+  },
+  {
+   "file": "dialogs/device-edit-1440-ru.png",
+   "w": 1440,
+   "h": 900,
+   "overflow": 0,
+   "errors": []
+  },
+  {
+   "file": "dialogs/user-add-1440-ru.png",
+   "w": 1440,
+   "h": 900,
+   "overflow": 0,
+   "errors": []
+  },
+  {
+   "file": "palette-1440-ru.png",
+   "w": 1440,
+   "h": 900,
+   "overflow": 0,
+   "errors": []
+  },
+  {
+   "file": "login-1440-ru.png",
+   "w": 1440,
+   "h": 900,
+   "overflow": 0,
+   "errors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+   ]
+  },
+  {
+   "file": "login-1440-en.png",
+   "w": 1440,
+   "h": 900,
+   "overflow": 0,
+   "errors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+   ]
+  },
+  {
+   "file": "simple-user-1440-ru.png",
+   "w": 1440,
+   "h": 900,
+   "overflow": 0,
+   "errors": []
+  },
+  {
+   "file": "simple-user-390-ru.png",
+   "w": 390,
+   "h": 844,
+   "overflow": 0,
+   "errors": []
+  },
+  {
+   "file": "simple-user-1440-en.png",
+   "w": 1440,
+   "h": 900,
+   "overflow": 0,
+   "errors": []
+  }
+ ],
+ "errors": [
+  {
+   "file": "login-1440-ru.png",
+   "errs": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+   ]
+  },
+  {
+   "file": "login-1440-en.png",
+   "errs": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+   ]
+  }
+ ],
+ "expectedConsoleErrors": [
+  {
+   "scenario": "login",
+   "reason": "expected 401 session probe before authentication"
+  }
+ ]
+}

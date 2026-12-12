@@ -1,0 +1,62 @@
+[
+ {
+  "label": "hearth/overview/390",
+  "violations": []
+ },
+ {
+  "label": "hearth/rooms/390",
+  "violations": []
+ },
+ {
+  "label": "hearth/devices/390",
+  "violations": []
+ },
+ {
+  "label": "hearth/automations/390",
+  "violations": []
+ },
+ {
+  "label": "hearth/device/390",
+  "violations": []
+ },
+ {
+  "label": "atlas/overview/390",
+  "violations": []
+ },
+ {
+  "label": "atlas/rooms/390",
+  "violations": []
+ },
+ {
+  "label": "atlas/devices/390",
+  "violations": []
+ },
+ {
+  "label": "atlas/automations/390",
+  "violations": []
+ },
+ {
+  "label": "atlas/device/390",
+  "violations": []
+ },
+ {
+  "label": "daylight/overview/390",
+  "violations": []
+ },
+ {
+  "label": "daylight/rooms/390",
+  "violations": []
+ },
+ {
+  "label": "daylight/devices/390",
+  "violations": []
+ },
+ {
+  "label": "daylight/automations/390",
+  "violations": []
+ },
+ {
+  "label": "daylight/device/390",
+  "violations": []
+ }
+]

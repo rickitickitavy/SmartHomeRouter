@@ -1,0 +1,2166 @@
+{
+ "scenarios": 33,
+ "sections": [
+  "overview",
+  "devices",
+  "place",
+  "automation",
+  "status",
+  "network",
+  "security",
+  "account",
+  "cameras",
+  "scenes",
+  "consoles",
+  "interconnect",
+  "system"
+ ],
+ "results": [
+  {
+   "id": "default",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "empty",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "first-run",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "sparse",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "dense",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "content-stress",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "loading",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "loading-devices",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "error-server",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/user",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "error-partial",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "error-unauthorized",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "error-forbidden",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "error-not-found",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "error-rate-limit",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "error-network",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "error-timeout",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "role-owner",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "role-manager",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "role-member",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "role-viewer",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "role-simple",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/user",
+    "hasDashboard": true
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "role-technician",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "role-blocked",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/user",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "login",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/user",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "domain-offline",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "domain-low-battery",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "domain-pairing",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "domain-updating",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "domain-cover-mid",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "domain-command-pending",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "domain-command-failed",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "domain-no-consoles",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  },
+  {
+   "id": "message-error",
+   "sections": {
+    "overview": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "devices": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "place": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "automation": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "status": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "network": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "security": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "account": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "cameras": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "scenes": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "consoles": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "interconnect": {
+     "overflow": 0,
+     "newErrors": 0
+    },
+    "system": {
+     "overflow": 0,
+     "newErrors": 0
+    }
+   },
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "userRoute": {
+    "path": "/user",
+    "hasDashboard": false
+   },
+   "unexpectedOverlays": []
+  }
+ ],
+ "failures": []
+}

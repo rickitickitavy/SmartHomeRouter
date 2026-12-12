@@ -1,11 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light" data-ui="atlas">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Mini-HA router</title>
     <link rel="stylesheet" type="text/css" href="css/all.css"/>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css"/>
     <script src="/js/scene.js"></script>
     <script>
         function showMainSection(name) {
@@ -15,8 +14,10 @@
             for (buttonIndex = 0; buttonIndex < buttons.length; buttonIndex++) {
                 if (buttons[buttonIndex].getAttribute("data-section") == name) {
                     buttons[buttonIndex].classList.add("active");
+                    buttons[buttonIndex].setAttribute("aria-current", "page");
                 } else {
                     buttons[buttonIndex].classList.remove("active");
+                    buttons[buttonIndex].removeAttribute("aria-current");
                 }
             }
             var sectionIndex;
@@ -265,13 +266,13 @@
             }
             var serverType = payload && payload.mqttServerType;
             if (serverType === "disable") {
-                return "off";
+                return "Offline";
             }
             if (serverType === "local") {
-                return payload && payload.mqttLocalStatus === "listening" ? "listening" : "off";
+                return payload && payload.mqttLocalStatus === "listening" ? "Listening" : "Offline";
             }
             if (serverType === "remote") {
-                return payload && payload.mqttConnected ? "connected" : "not connected";
+                return payload && payload.mqttConnected ? "Connected" : "Offline";
             }
             return "—";
         }
@@ -964,7 +965,7 @@
                 return true;
             }
             return !!(user.editDevices || user.addDevices || user.removeDevices || user.editUsers
-                || user.editConsoles || user.editScenes || user.monitor || user.controlDevices);
+                || user.editConsoles || user.editScenes);
         }
 
         function canControlDevices() {
@@ -1169,7 +1170,7 @@
             }
             startSessionWatch();
             startConsolesLive();
-            showMainSection(user && user.isAdmin ? "status" : "place");
+            showMainSection("overview");
         }
 
         function checkSession() {
@@ -1186,8 +1187,14 @@
                 if (user) {
                     enterSignedInConsole(user);
                 }
-            }).catch(function () {
+            }).catch(function (error) {
                 showLoginForm();
+                window.setTimeout(function () {
+                    var line = document.getElementById("loginError");
+                    if (!line) { return; }
+                    line.hidden = false;
+                    line.textContent = "The gateway is unavailable. Check the connection and try again.";
+                }, 0);
             });
         }
 
@@ -1255,31 +1262,18 @@
 
         function formatUserRoles(user) {
             if (user && user.isAdmin) {
-                return "admin";
+                return "Administrator";
             }
             var roles = [];
-            if (user && user.editDevices) {
-                roles.push("edit devices");
-            }
-            if (user && user.addDevices) {
-                roles.push("add devices");
-            }
-            if (user && user.removeDevices) {
-                roles.push("delete devices");
-            }
-            if (user && user.editUsers) {
-                roles.push("edit users");
-            }
-            if (user && user.editConsoles) {
-                roles.push("console editor");
-            }
-            if (user && user.controlDevices) {
-                roles.push("other device control");
-            }
-            if (user && user.monitor) {
-                roles.push("monitor");
-            }
-            return roles.length ? roles.join(", ") : "simple";
+            if (user && user.editDevices) { roles.push("Edit devices"); }
+            if (user && user.addDevices) { roles.push("Add devices"); }
+            if (user && user.removeDevices) { roles.push("Delete devices"); }
+            if (user && user.editUsers) { roles.push("Manage users"); }
+            if (user && user.editConsoles) { roles.push("Edit consoles"); }
+            if (user && user.editScenes) { roles.push("Edit scenes"); }
+            if (user && user.controlDevices) { roles.push("Control devices"); }
+            if (user && user.monitor) { roles.push("Monitor"); }
+            return roles.length ? roles.join(", ") : "Simple user";
         }
 
         function loadUsers() {
@@ -1314,13 +1308,15 @@
             for (index = 0; index < rows.length; index++) {
                 var user = rows[index];
                 var row = document.createElement("tr");
-                row.onclick = (function (stored) {
-                    return function () {
-                        openUserDialog(stored);
-                    };
-                })(user);
                 var nameCell = document.createElement("td");
-                nameCell.textContent = user.userName || "";
+                var nameButton = document.createElement("button");
+                nameButton.type = "button";
+                nameButton.className = "atlas-user-name";
+                nameButton.textContent = user.userName || "";
+                nameButton.onclick = (function (stored) {
+                    return function () { openUserDialog(stored); };
+                })(user);
+                nameCell.appendChild(nameButton);
                 var addedCell = document.createElement("td");
                 addedCell.textContent = formatAddedAt(user.addedAt);
                 var rolesCell = document.createElement("td");
@@ -1476,6 +1472,7 @@
             input.checked = !!checked;
             var caption = document.createElement("span");
             caption.textContent = consoleRow.name || consoleRow.id || "Console";
+            input.setAttribute("aria-label", caption.textContent);
             row.appendChild(dragHandle);
             row.appendChild(input);
             row.appendChild(caption);
@@ -5886,6 +5883,9 @@
             }
             wrap.title = stateText ? String(stateText) : iconId;
             if (iconOptions.ariaLabel) {
+                if (!interactive) {
+                    wrap.setAttribute("role", "img");
+                }
                 wrap.setAttribute("aria-label", iconOptions.ariaLabel);
             }
             if (iconOptions.disabled) {
@@ -7959,10 +7959,12 @@
                     histWrap.className = "hist-delta-cell";
                     var histFlag = document.createElement("input");
                     histFlag.type = "checkbox";
+                    histFlag.setAttribute("aria-label", "Save history");
                     var epsilonInput = document.createElement("input");
                     epsilonInput.type = "number";
                     epsilonInput.step = "any";
                     epsilonInput.min = "0";
+                    epsilonInput.setAttribute("aria-label", "Minimum change");
                     var eps = field.epsilon != null ? Number(field.epsilon) : -1;
                     if (isNaN(eps)) eps = -1;
                     var isString = (field.type || "") === "string";
@@ -8300,6 +8302,7 @@
                     var clusterCell = document.createElement("td");
                     var clusterSelect = document.createElement("select");
                     clusterSelect.className = "reportable-field-cluster";
+                    clusterSelect.setAttribute("aria-label", "Zigbee cluster");
                     field.cluster = fillReportableSelect(clusterSelect, clusterOptions, field.cluster);
                     clusterSelect.onchange = function () {
                         parameterDialogReportableData[fieldIndex].cluster = clusterSelect.value;
@@ -8315,6 +8318,7 @@
                     var attributeCell = document.createElement("td");
                     var attributeSelect = document.createElement("select");
                     attributeSelect.className = "reportable-field-attribute";
+                    attributeSelect.setAttribute("aria-label", "Zigbee attribute");
                     field.attribute = fillReportableSelect(
                         attributeSelect,
                         reportableKnownAttributesForCluster(field.cluster),
@@ -8328,6 +8332,7 @@
                     var typeCell = document.createElement("td");
                     var typeSelect = document.createElement("select");
                     typeSelect.className = "reportable-field-type";
+                    typeSelect.setAttribute("aria-label", "Reportable value type");
                     ["int", "float", "bool", "string"].forEach(function (typeId) {
                         var option = document.createElement("option");
                         option.value = typeId;
@@ -8348,10 +8353,12 @@
                     histWrap.className = "hist-delta-cell";
                     var histFlag = document.createElement("input");
                     histFlag.type = "checkbox";
+                    histFlag.setAttribute("aria-label", "Save history");
                     var epsilonInput = document.createElement("input");
                     epsilonInput.type = "number";
                     epsilonInput.step = "any";
                     epsilonInput.min = "0";
+                    epsilonInput.setAttribute("aria-label", "Minimum change");
                     var eps = field.epsilon != null ? Number(field.epsilon) : -1;
                     if (isNaN(eps)) eps = -1;
                     var isString = (field.type || "") === "string";
@@ -10014,6 +10021,8 @@
                 }
             }
             syncHardwareTimeZoneChrome();
+            if (!isRepeater) { applyChromeForRoles(); }
+
         }
 
         function refreshInterconnectRoleChrome() {
@@ -10917,7 +10926,7 @@
             if (channel !== undefined && channel !== null) {
                 body.channel = channel;
             }
-            fetch("/api/devices/command", {
+            return fetch("/api/devices/command", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(body)
@@ -10932,10 +10941,11 @@
                             channel: channel,
                             payload: payload
                         })
-                    });
+                    }).then(function (fallback) { return !!(fallback && fallback.ok); });
                 }
-                return null;
+                return !!(response && response.ok);
             }).catch(function () {
+                return false;
             });
         }
 
@@ -11848,9 +11858,11 @@
                     var groupLabel = document.createElement("span");
                     groupLabel.className = "console-widget-group-label";
                     groupLabel.textContent = "All";
+                    groupLabel.setAttribute("aria-label", "All lights");
                     var groupSwitch = document.createElement("button");
                     groupSwitch.type = "button";
                     groupSwitch.className = "console-switch" + (placeWidgetGroupOn(widget) ? " is-on" : "");
+                    groupSwitch.setAttribute("aria-label", "All devices on off");
                     groupSwitch.onclick = (function (storedWidget) {
                         return function () {
                             var turnOn = !placeWidgetGroupOn(storedWidget);
@@ -12773,6 +12785,12 @@
             }
             document.getElementById("automationEditDialog").hidden = false;
             renderAutomationEditor();
+            window.setTimeout(function () {
+                if (!document.getElementById("automationEditDialog").hidden && automationEditorDraft) {
+                    readAutomationEditorFields();
+                    automationEditorBaseline = JSON.stringify(automationEditorDraft);
+                }
+            }, 0);
         }
 
         function openNewAutomationEditDialog() {
@@ -14281,6 +14299,7 @@
                     var row = document.createElement("div");
                     row.className = "automation-action-body";
                     var targetSelect = document.createElement("select");
+                    targetSelect.setAttribute("aria-label", "Action target");
                     targetSelect.innerHTML =
                         "<option value=\"device\">Device</option>"
                         + "<option value=\"automation\">Automation</option>"
@@ -16673,22 +16692,26 @@
             }
             overlays.innerHTML = "";
             sceneEditorPins.forEach(function (pin, index) {
-                var pinEl = document.createElement("button");
-                pinEl.type = "button";
+                var pinEl = document.createElement("div");
+                pinEl.setAttribute("role", "button");
+                pinEl.tabIndex = 0;
                 pinEl.className = "scene-bind-pin scene-bind-pin--live"
                     + (index === sceneSelectedPinIndex ? " is-selected" : "");
                 pinEl.style.left = (SceneKit.clamp01(pin.x) * 100) + "%";
                 pinEl.style.top = (SceneKit.clamp01(pin.y) * 100) + "%";
                 SceneKit.applyScenePinBoxSize(pinEl, pin);
                 pinEl.title = (pin.kind || "device") + " · " + (pin.viewStyle || "icon");
+                pinEl.setAttribute("aria-label", pinEl.title + " scene pin");
                 var binding = scenePinBindingForPreview(pin);
                 if (typeof placeBuildDeviceRow === "function") {
                     var row = placeBuildDeviceRow(binding);
                     disarmSceneBindPinControls(row);
+                    row.inert = true;
                     pinEl.appendChild(row);
                 } else if (typeof buildBindingRow === "function") {
                     var previewRow = buildBindingRow(binding);
                     disarmSceneBindPinControls(previewRow);
+                    previewRow.inert = true;
                     pinEl.appendChild(previewRow);
                 } else {
                     pinEl.textContent = pin.viewStyle === "gauge" ? "◐" : "●";
@@ -16696,6 +16719,14 @@
                 if (index === sceneSelectedPinIndex) {
                     appendSceneBindPinResizeHandles(pinEl, pin, index, frame);
                 }
+                pinEl.onkeydown = function (event) {
+                    if (event.key !== "Enter" && event.key !== " ") { return; }
+                    event.preventDefault();
+                    sceneSelectedPinIndex = index;
+                    sceneBindTool = "";
+                    syncSceneBindToolButtons();
+                    updateSceneBindPreview();
+                };
                 pinEl.onpointerdown = function (event) {
                     if (event.button != null && event.button !== 0) {
                         return;
@@ -24796,7 +24827,9 @@
 </head>
 <body>
 <div id="loginOverlay" class="login-overlay">
+    <button type="button" id="loginLangToggle" class="lang-toggle login-lang" aria-label="Switch language">RU</button>
     <form id="loginForm" class="login-panel" autocomplete="on">
+        <div class="login-brand"><i class="mdi mdi-view-dashboard-outline" aria-hidden="true"></i><span>Mini-HA <small>Atlas console</small></span></div>
         <h1 class="section-title">Sign in</h1>
         <p id="loginError" class="save-error" hidden></p>
         <div class="field">
@@ -24823,22 +24856,55 @@
 </div>
 <div id="appShell" class="app-shell" hidden>
     <nav class="sidebar-nav" role="navigation" aria-label="Main sections">
-        <h1 class="sidebar-title">Mini-HA router</h1>
-        <button type="button" class="sidebar-btn" data-section="place" onclick="showMainSection('place')">Place</button>
-        <button type="button" class="sidebar-btn active" data-section="status" onclick="showMainSection('status')">Status</button>
-        <button type="button" class="sidebar-btn" data-section="network" onclick="showMainSection('network')">Network</button>
-        <button type="button" class="sidebar-btn" data-section="devices" onclick="showMainSection('devices')">Devices</button>
-        <button type="button" class="sidebar-btn" data-section="automation" onclick="showMainSection('automation')">Automation</button>
-        <button type="button" class="sidebar-btn" data-section="cameras" onclick="showMainSection('cameras')">Cameras</button>
-        <button type="button" class="sidebar-btn" data-section="scenes" onclick="showMainSection('scenes')">Scenes</button>
-        <button type="button" class="sidebar-btn" data-section="consoles" onclick="showMainSection('consoles')">Consoles</button>
-        <button type="button" class="sidebar-btn" data-section="security" onclick="showMainSection('security')">Security</button>
-        <button type="button" class="sidebar-btn" data-section="interconnect" onclick="showMainSection('interconnect')">Interconnection</button>
-        <button type="button" class="sidebar-btn" data-section="system" onclick="showMainSection('system')">System</button>
+        <h1 class="sidebar-title"><span>Mini-HA router<span class="atlas-brand-sub">Atlas console</span></span></h1>
+        <div class="atlas-rail-group">Monitor</div>
+        <button type="button" class="sidebar-btn active" data-section="overview" onclick="showMainSection('overview')"><i class="mdi mdi-view-dashboard-outline" aria-hidden="true"></i><span>Overview</span></button>
+        <div class="atlas-rail-group">Control</div>
+        <button type="button" class="sidebar-btn" data-section="place" onclick="showMainSection('place')"><i class="mdi mdi-floor-plan" aria-hidden="true"></i><span>Rooms</span></button>
+        <button type="button" class="sidebar-btn" data-section="scenes" onclick="showMainSection('scenes')"><i class="mdi mdi-palette" aria-hidden="true"></i><span>Scenes</span></button>
+        <button type="button" class="sidebar-btn" data-section="cameras" onclick="showMainSection('cameras')"><i class="mdi mdi-cctv" aria-hidden="true"></i><span>Cameras</span></button>
+        <div class="atlas-rail-group">Manage</div>
+        <button type="button" class="sidebar-btn" data-section="devices" onclick="showMainSection('devices')"><i class="mdi mdi-layers-plus" aria-hidden="true"></i><span>Devices</span></button>
+        <button type="button" class="sidebar-btn" data-section="automation" onclick="showMainSection('automation')"><i class="mdi mdi-robot" aria-hidden="true"></i><span>Automations</span></button>
+        <button type="button" class="sidebar-btn" data-section="consoles" onclick="showMainSection('consoles')"><i class="mdi mdi-monitor-dashboard" aria-hidden="true"></i><span>Consoles</span></button>
+        <button type="button" class="sidebar-btn" data-section="security" onclick="showMainSection('security')"><i class="mdi mdi-shield-account" aria-hidden="true"></i><span>Users</span></button>
+        <button type="button" class="sidebar-btn" data-section="interconnect" onclick="showMainSection('interconnect')"><i class="mdi mdi-lan" aria-hidden="true"></i><span>Interconnect</span></button>
+        <div class="atlas-rail-group">Gateway</div>
+        <button type="button" class="sidebar-btn" data-section="status" onclick="showMainSection('status')"><i class="mdi mdi-chart-box-outline" aria-hidden="true"></i><span>Status</span></button>
+        <button type="button" class="sidebar-btn" data-section="network" onclick="showMainSection('network')"><i class="mdi mdi-wifi" aria-hidden="true"></i><span>Network</span></button>
+        <button type="button" class="sidebar-btn" data-section="system" onclick="showMainSection('system')"><i class="mdi mdi-cog-outline" aria-hidden="true"></i><span>System</span></button>
         <button type="button" class="sidebar-btn sidebar-account" data-section="account" id="sidebarAccountBtn" onclick="showMainSection('account')">Account</button>
+        <button type="button" class="sidebar-btn atlas-more-btn" id="atlasMoreBtn" aria-haspopup="dialog" aria-expanded="false" onclick="window.atlasShell && window.atlasShell.openPalette()"><i class="mdi mdi-dots-horizontal" aria-hidden="true"></i><span>More</span></button>
     </nav>
-    <div class="main-panel">
-        <section id="section-status" class="section-panel active" aria-label="Status">
+    <div class="main-panel" role="main" aria-label="Mini-HA workspace">
+        <header class="atlas-topbar">
+            <div class="atlas-crumbs">Estate / <b id="atlasCrumb">Overview</b></div>
+            <div class="atlas-top-actions">
+                <label class="atlas-search"><i class="mdi mdi-magnify" aria-hidden="true"></i><input type="search" id="atlasSearchInput" placeholder="Search devices, rooms, rules" aria-label="Search devices, rooms and rules" autocomplete="off"></label>
+                <button type="button" class="atlas-health" id="atlasHealth" onclick="showMainSection('overview')" aria-label="Estate health"><i class="mdi mdi-check-circle-outline" aria-hidden="true"></i><span id="atlasHealthText">Checking</span></button>
+                <button type="button" class="lang-toggle" id="atlasLangToggle" aria-label="Switch language">RU</button>
+                <button type="button" class="atlas-icon-btn" id="atlasThemeToggle" aria-label="Switch theme"><i class="mdi mdi-weather-night" aria-hidden="true"></i></button>
+                <button type="button" class="atlas-avatar" id="atlasAvatar" aria-label="Account">D</button>
+            </div>
+        </header>
+        <section id="section-overview" class="section-panel active" aria-label="Overview">
+            <div class="atlas-page-head">
+                <div><h2 class="section-title">Estate overview</h2><p class="sub" id="atlasOverviewSub">Loading estate status…</p></div>
+                <div class="right"><button type="button" class="btn btn-primary" onclick="showMainSection('devices')">Open devices</button></div>
+            </div>
+            <div class="atlas-ledger" id="atlasLedger" aria-label="Estate status"></div>
+            <div class="atlas-dashboard">
+                <div class="atlas-col">
+                    <section class="atlas-card"><header class="atlas-card-head"><h3>Attention queue</h3><span class="meta" id="atlasAttentionCount">—</span><div class="right"><button type="button" class="btn btn-secondary" onclick="showMainSection('devices')">Open register</button></div></header><div class="atlas-card-body" id="atlasAttention"></div></section>
+                    <section class="atlas-card"><header class="atlas-card-head"><h3>Rooms</h3><span class="meta" id="atlasRoomCount">—</span><div class="right"><button type="button" class="btn btn-secondary" onclick="showMainSection('place')">Manage</button></div></header><div class="atlas-card-body" id="atlasRooms"></div></section>
+                </div>
+                <div class="atlas-col">
+                    <section class="atlas-card"><header class="atlas-card-head"><h3>Activity</h3><span class="meta">newest first</span><div class="right"><button type="button" class="btn btn-secondary" onclick="showMainSection('system')">Log</button></div></header><div class="atlas-card-body" id="atlasActivity"></div></section>
+                    <section class="atlas-card"><header class="atlas-card-head"><h3>Automation health</h3><span class="meta" id="atlasAutomationCount">—</span><div class="right"><button type="button" class="btn btn-secondary" onclick="showMainSection('automation')">Manage</button></div></header><div class="atlas-card-body" id="atlasAutomationHealth"></div></section>
+                </div>
+            </div>
+        </section>
+        <section id="section-status" class="section-panel" aria-label="Status">
             <h2 class="section-title">Status</h2>
             <div id="statusFetchError" class="save-error" hidden></div>
             <div class="settings-scroll">
@@ -25146,7 +25212,7 @@
                             </select>
                         </div>
                         <div class="field field-check">
-                            <input id="wifiOtgEnabled" type="checkbox">
+                            <input id="wifiOtgEnabled" type="checkbox" aria-label="OTG enabled">
                             <span>OTG_ENABLED</span>
                         </div>
                     </div>
@@ -25318,14 +25384,14 @@
             <p id="devicesSaveError" class="save-error" hidden></p>
             <p id="devicesRestoreError" class="save-error" hidden></p>
             <input id="devicesRestoreFile" type="file" accept=".json,application/json" hidden onchange="onDevicesRestoreFileSelected(event)">
-            <div class="settings-scroll">
+            <div class="settings-scroll" tabindex="0" role="region" aria-label="Device register">
                 <table class="data-table selectable">
                     <thead>
                         <tr>
                             <th class="device-online-cell" aria-label="Online"></th>
                             <th>Name</th>
                             <th>Type</th>
-                            <th>Router</th>
+                            <th>Path</th>
                             <th>Status</th>
                             <th>Battery</th>
                             <th>RSSI</th>
@@ -25349,7 +25415,7 @@
             <p id="automationsSaveError" class="save-error" hidden></p>
             <input id="automationsRestoreFile" type="file" accept=".json,application/json" hidden onchange="onAutomationsRestoreFileSelected(event)">
             <div class="settings-scroll automation-section-layout">
-                <div class="automation-group-panel">
+                <div class="automation-group-panel" tabindex="0" role="region" aria-label="Automation groups">
                     <table class="data-table selectable automation-group-table">
                         <thead>
                             <tr>
@@ -25456,8 +25522,8 @@
             </div>
         </section>
 
-        <section id="section-place" class="section-panel" aria-label="Place">
-            <h2 class="section-title">Place</h2>
+        <section id="section-place" class="section-panel" aria-label="Rooms">
+            <h2 class="section-title">Rooms</h2>
             <div class="place-console-shell">
                 <div id="placeConsoleTabChrome" class="place-console-tab-chrome" hidden>
                     <button type="button" id="placeTabsScrollPrev"
@@ -25576,7 +25642,7 @@
                 <div id="system-tab-log" class="system-tab-panel tab-panel active" role="tabpanel">
                     <div class="upload-card log-card">
                         <p class="field-hint">Viewer shows the last 64 KB. Download returns the entire host ring (up to 512 KB when PSRAM is available).</p>
-                        <textarea id="memoryLogViewer" class="log-viewer" readonly></textarea>
+                        <textarea id="memoryLogViewer" class="log-viewer" aria-label="System log viewer" readonly></textarea>
                         <p id="logDownloadError" class="save-error" hidden></p>
                         <div class="dialog-actions">
                             <button type="button" class="btn btn-secondary btn-inline" onclick="refreshLog()">Refresh</button>
@@ -25846,8 +25912,8 @@
             </div>
         </section>
 
-        <section id="section-security" class="section-panel" aria-label="Security">
-            <h2 class="section-title">Security</h2>
+        <section id="section-security" class="section-panel" aria-label="Users">
+            <h2 class="section-title">Users</h2>
             <p id="usersSaveError" class="save-error" hidden></p>
             <div class="settings-scroll">
                 <table class="data-table selectable">
@@ -25936,7 +26002,7 @@
                             <input id="deviceTransport" type="text" readonly>
                         </div>
                         <div class="field field-check" id="deviceZigbeeProtocolField" hidden>
-                            <input id="deviceZigbeeProtocol" type="checkbox">
+                            <input id="deviceZigbeeProtocol" type="checkbox" aria-label="Zigbee protocol">
                             <span>Zigbee protocol</span>
                         </div>
                         <div class="field" id="deviceTypeReadonlyField">
@@ -26360,41 +26426,57 @@
                 <p class="field-hint">Leave empty when editing to keep the current password. The stored hash is never shown.</p>
             </div>
             <div class="user-dialog-roles">
-                <div class="field-check">
-                    <input id="userIsAdmin" type="checkbox" onchange="updateUserAssignedConsolesVisibility()">
-                    <span>Admin</span>
+                <div class="user-role-group">
+                    <h4 class="user-role-title">Full access</h4>
+                    <p class="user-role-hint">Unrestricted access, including gateway settings.</p>
+                    <div class="field-check">
+                        <input id="userIsAdmin" type="checkbox" onchange="updateUserAssignedConsolesVisibility()">
+                        <span>Administrator</span>
+                    </div>
                 </div>
-                <div class="field-check">
-                    <input id="userEditDevices" type="checkbox" onchange="updateUserAssignedConsolesVisibility()">
-                    <span>Edit devices</span>
+                <div class="user-role-group">
+                    <h4 class="user-role-title">Devices</h4>
+                    <p class="user-role-hint">What this person can change in the device register.</p>
+                    <div class="field-check">
+                        <input id="userEditDevices" type="checkbox" onchange="updateUserAssignedConsolesVisibility()">
+                        <span>Edit device settings</span>
+                    </div>
+                    <div class="field-check">
+                        <input id="userAddDevices" type="checkbox" onchange="updateUserAssignedConsolesVisibility()">
+                        <span>Add devices</span>
+                    </div>
+                    <div class="field-check">
+                        <input id="userRemoveDevices" type="checkbox" onchange="updateUserAssignedConsolesVisibility()">
+                        <span>Delete devices</span>
+                    </div>
+                    <div class="field-check">
+                        <input id="userControlDevices" type="checkbox" onchange="updateUserAssignedConsolesVisibility()">
+                        <span>Control devices</span>
+                    </div>
+                    <div class="field-check">
+                        <input id="userMonitor" type="checkbox" onchange="updateUserAssignedConsolesVisibility()">
+                        <span>View status and history</span>
+                    </div>
                 </div>
-                <div class="field-check">
-                    <input id="userAddDevices" type="checkbox" onchange="updateUserAssignedConsolesVisibility()">
-                    <span>Add devices</span>
+                <div class="user-role-group">
+                    <h4 class="user-role-title">Content</h4>
+                    <p class="user-role-hint">Build panels and scenes for the household.</p>
+                    <div class="field-check">
+                        <input id="userEditConsoles" type="checkbox" onchange="updateUserAssignedConsolesVisibility()">
+                        <span>Edit consoles</span>
+                    </div>
+                    <div class="field-check">
+                        <input id="userEditScenes" type="checkbox" onchange="updateUserAssignedConsolesVisibility()">
+                        <span>Edit scenes</span>
+                    </div>
                 </div>
-                <div class="field-check">
-                    <input id="userRemoveDevices" type="checkbox" onchange="updateUserAssignedConsolesVisibility()">
-                    <span>Delete devices</span>
-                </div>
-                <div class="field-check">
-                    <input id="userEditUsers" type="checkbox" onchange="updateUserAssignedConsolesVisibility()">
-                    <span>Edit users</span>
-                </div>
-                <div class="field-check">
-                    <input id="userEditConsoles" type="checkbox" onchange="updateUserAssignedConsolesVisibility()">
-                    <span>Console editor</span>
-                </div>
-                <div class="field-check">
-                    <input id="userEditScenes" type="checkbox" onchange="updateUserAssignedConsolesVisibility()">
-                    <span>Scene editor</span>
-                </div>
-                <div class="field-check">
-                    <input id="userControlDevices" type="checkbox" onchange="updateUserAssignedConsolesVisibility()">
-                    <span>Other device control</span>
-                </div>
-                <div class="field-check">
-                    <input id="userMonitor" type="checkbox" onchange="updateUserAssignedConsolesVisibility()">
-                    <span>Monitor</span>
+                <div class="user-role-group">
+                    <h4 class="user-role-title">Accounts</h4>
+                    <p class="user-role-hint">Invite and manage other people.</p>
+                    <div class="field-check">
+                        <input id="userEditUsers" type="checkbox" onchange="updateUserAssignedConsolesVisibility()">
+                        <span>Manage users</span>
+                    </div>
                 </div>
             </div>
             <div id="userAssignedConsolesField" class="field">
@@ -26415,8 +26497,8 @@
         </div>
         <div class="dialog-actions user-dialog-actions">
             <button type="button" id="userSaveBtn" class="btn btn-primary" onclick="saveUserDialog()">Save</button>
-            <button type="button" id="userDeleteBtn" class="btn btn-secondary" hidden onclick="openUserDeleteConfirm()">Delete</button>
             <button type="button" class="btn btn-secondary" onclick="requestCloseUserDialog()">Cancel</button>
+            <button type="button" id="userDeleteBtn" class="btn btn-secondary btn-danger" hidden onclick="openUserDeleteConfirm()">Delete</button>
         </div>
     </div>
 </div>
@@ -26554,11 +26636,12 @@
 </div>
 <div id="automationEditDialog" class="dialog-overlay console-edit-overlay" hidden>
     <div class="dialog-panel console-edit-panel" role="dialog" aria-label="Edit automation">
-        <h3 class="upload-title">Edit automation</h3>
+        <h3 class="upload-title">Edit automation rule</h3>
         <p id="automationEditError" class="save-error" hidden></p>
         <div class="automation-edit-body">
+            <p class="atlas-editor-lead">Read the rule as <b>When</b> something happens, <b>if</b> the conditions hold, <b>then</b> run the actions.</p>
             <div class="automation-general-box automation-edit-section">
-                <h4 class="upload-title">General</h4>
+                <h4 class="upload-title">Rule</h4>
                 <div class="field-check">
                     <input id="automationEditActive" type="checkbox" onchange="updateAutomationImportEnabled()">
                     <span>Active</span>
@@ -26586,7 +26669,7 @@
                 </div>
             </div>
             <div class="automation-trigger-box automation-edit-section">
-                <h4 class="upload-title">Trigger</h4>
+                <h4 class="upload-title">When</h4>
                 <div class="field-check">
                     <input id="automationTimerUse" type="checkbox" onchange="updateAutomationTimerVisibility(); updateAutomationImportEnabled();">
                     <span>Use countdown timer</span>
@@ -26612,11 +26695,11 @@
                     <span>Time change</span>
                 </div>
                 <p class="field-hint">Fires once each local minute at :00. Requires a time-of-day or day-of-week condition and at least one action; listening devices are optional.</p>
-                <h4 class="upload-title">Triggered by devices</h4>
+                <h4 class="upload-title">When a device changes</h4>
                 <div id="automationListenEditor"></div>
             </div>
             <div class="automation-condition-box automation-edit-section">
-                <h4 class="upload-title">Condition</h4>
+                <h4 class="upload-title">If</h4>
                 <div class="field-check">
                     <input id="automationUseCondition" type="checkbox" onchange="updateAutomationConditionVisibility(); updateAutomationImportEnabled();">
                     <span>Use condition</span>
@@ -26624,7 +26707,7 @@
                 <div id="automationConditionEditor"></div>
             </div>
             <div class="automation-actions-box automation-edit-section">
-                <h4 class="upload-title">Actions</h4>
+                <h4 class="upload-title">Then</h4>
                 <div id="automationActionsEditor"></div>
             </div>
             <input id="automationImportFile" type="file" accept="application/json,.json" hidden onchange="onAutomationImportFileSelected(event)">
@@ -26633,7 +26716,7 @@
             <button type="button" class="btn btn-secondary btn-inline" onclick="exportAutomationJson()">Export</button>
             <button type="button" id="automationImportBtn" class="btn btn-secondary btn-inline" onclick="chooseAutomationImportFile()">Import</button>
             <button type="button" class="btn btn-primary" onclick="saveAutomationEditDialog()">Save</button>
-            <button type="button" class="btn btn-secondary" onclick="openAutomationDeleteConfirm()">Delete</button>
+            <button type="button" class="btn btn-secondary btn-danger" onclick="openAutomationDeleteConfirm()">Delete</button>
             <button type="button" class="btn btn-secondary" onclick="requestCloseAutomationEditDialog()">Cancel</button>
         </div>
     </div>
@@ -27157,5 +27240,2491 @@
             </div>
         </div>
     </div>
+<div class="atlas-palette" id="atlasPalette" hidden>
+    <div class="atlas-palette-box" role="dialog" aria-modal="true" aria-label="Command palette">
+        <input type="search" id="atlasPaletteInput" placeholder="Search devices, rooms and sections" aria-label="Search devices, rooms and sections" autocomplete="off">
+        <div class="atlas-palette-list" id="atlasPaletteList"></div>
+    </div>
+</div>
+<script>
+/* ATLAS SHELL */
+(function () {
+    "use strict";
+    if (window.__atlasShellInstalled) { return; }
+    window.__atlasShellInstalled = true;
+
+    var SECTION_LABELS = {
+        overview: "Overview",
+        place: "Rooms",
+        scenes: "Scenes",
+        cameras: "Cameras",
+        devices: "Devices",
+        automation: "Automations",
+        consoles: "Consoles",
+        security: "Users",
+        interconnect: "Interconnect",
+        status: "Status",
+        network: "Network",
+        system: "System",
+        account: "Account"
+    };
+    var overviewTimer = null;
+    var healthTimer = null;
+    var lastOverview = null;
+    var paletteReturnFocus = null;
+
+    function esc(value) {
+        return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {
+            return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+        });
+    }
+    function getJSON(url) {
+        return fetch(url, { cache: "no-store", credentials: "same-origin" })
+            .then(function (response) { return response.ok ? response.json() : null; })
+            .catch(function () { return null; });
+    }
+    function getText(url) {
+        return fetch(url, { cache: "no-store", credentials: "same-origin" })
+            .then(function (response) { return response.ok ? response.text() : ""; })
+            .catch(function () { return ""; });
+    }
+    function isOn(device) {
+        var state = device && device.state ? device.state : {};
+        return state.state === "ON" || state.state === "OPEN" || Number(state.brightness) > 0;
+    }
+    function icon(name, size) {
+        return '<i class="mdi mdi-' + name + '" aria-hidden="true" style="font-size:' + (size || 16) + 'px"></i>';
+    }
+    function sectionLabel(name) {
+        return SECTION_LABELS[name] || name;
+    }
+    function setCrumb(name) {
+        var crumb = document.getElementById("atlasCrumb");
+        if (crumb) { crumb.textContent = sectionLabel(name); }
+        document.body.setAttribute("data-section", name);
+    }
+    function syncAvatar() {
+        var avatar = document.getElementById("atlasAvatar");
+        if (!avatar) { return; }
+        var label = (window.signedInUser && (window.signedInUser.userName || window.signedInUser.name || window.signedInUser.username)) || "D";
+        avatar.textContent = String(label).charAt(0).toUpperCase();
+    }
+
+    /* ------------------------------------------------------------- overview */
+    function renderLedger(status) {
+        var host = document.getElementById("atlasLedger");
+        if (!host) { return; }
+        var s = status || {};
+        var devicesOnline = s.devicesOnline != null ? s.devicesOnline : 0;
+        var totalDevices = s.totalDevices != null ? s.totalDevices : 0;
+        var offline = Math.max(0, totalDevices - devicesOnline);
+        host.innerHTML =
+            '<div class="atlas-ledger-cell"><div class="k">' + icon("cpu-64-bit", 13) + 'Gateway</div><div class="v">' + esc(s.version || "—") + '</div><div class="s">' + esc(s.uptimeText || "—") + '</div></div>' +
+            '<div class="atlas-ledger-cell"><div class="k">' + icon("zigbee", 13) + 'Zigbee</div><div class="v">' + (s.zigbeeOnline || 0) + '<small> / ' + (s.zigbeeDevices || 0) + '</small></div><div class="s">' + (s.slaveConnected ? "coordinator linked" : "coordinator lost") + '</div></div>' +
+            '<div class="atlas-ledger-cell"><div class="k">' + icon("access-point-network", 13) + 'MQTT</div><div class="v">' + (s.mqttConnected ? "Local" : "Offline") + '</div><div class="s">' + (s.mqttTopicCount || 0) + ' topics · ' + (s.mqttConnectionCount || 0) + ' clients</div></div>' +
+            '<div class="atlas-ledger-cell"><div class="k">' + icon("devices", 13) + 'Devices</div><div class="v">' + devicesOnline + '<small> / ' + totalDevices + '</small></div><div class="s ' + (offline ? "bad" : "") + '">' + offline + ' offline</div></div>' +
+            '<div class="atlas-ledger-cell"><div class="k">' + icon("database", 13) + 'History</div><div class="v">' + (s.historyEntries || 0) + '</div><div class="s">' + esc(s.historyIngestMode || "—") + ' ingest · ' + Math.round((s.heapFreeKb || 0) / 1024) + ' MB heap</div></div>';
+        var health = document.getElementById("atlasHealth");
+        var healthText = document.getElementById("atlasHealthText");
+        var low = s.lowMemory === true;
+        if (health) { health.classList.toggle("warn", Boolean(offline || low)); }
+        if (healthText) { healthText.textContent = (offline || low) ? (offline + " offline") : "All online"; }
+    }
+    function deviceRoom(device) {
+        return device.room || device.roomName || device.roomId || "Unassigned";
+    }
+    function renderAttention(devices, automations) {
+        var host = document.getElementById("atlasAttention");
+        var count = document.getElementById("atlasAttentionCount");
+        if (!host) { return; }
+        var rows = [];
+        (devices || []).forEach(function (device) {
+            if (device.online === false) {
+                rows.push({ tone: "bad", text: (device.name || device.ieee) + " is unreachable", meta: "last seen " + (device.lastSeenText || "unknown") });
+            } else if (typeof device.battery === "number" && device.battery <= 20) {
+                rows.push({ tone: "warn", text: (device.name || device.ieee) + " battery " + device.battery + "%", meta: "replace soon" });
+            }
+        });
+        (automations || []).forEach(function (rule) {
+            if (rule.active && !rule.lastRun && !rule.lastPerformed) {
+                rows.push({ tone: "warn", text: (rule.name || "Automation") + " has never run", meta: "rule armed" });
+            }
+        });
+        if (count) { count.textContent = rows.length + " open"; }
+        host.innerHTML = rows.length ? rows.slice(0, 6).map(function (row) {
+            return '<div class="atlas-attention-row ' + (row.tone === "bad" ? "bad" : "") + '">' + icon(row.tone === "bad" ? "alert-circle-outline" : "alert-outline", 17) + '<div><div class="t">' + esc(row.text) + '</div><div class="m">' + esc(row.meta) + '</div></div><button type="button" class="btn btn-secondary" onclick="showMainSection(\'devices\')">Inspect</button></div>';
+        }).join("") : '<div class="atlas-empty">No open items. The estate is nominal.</div>';
+    }
+    function renderRooms(devices) {
+        var host = document.getElementById("atlasRooms");
+        var count = document.getElementById("atlasRoomCount");
+        if (!host) { return; }
+        var groups = {};
+        (devices || []).forEach(function (device) {
+            var room = deviceRoom(device);
+            if (!groups[room]) { groups[room] = { name: room, devices: [] }; }
+            groups[room].devices.push(device);
+        });
+        var rooms = Object.keys(groups).map(function (key) { return groups[key]; });
+        if (count) { count.textContent = rooms.length + " spaces"; }
+        host.innerHTML = rooms.length ? '<table class="atlas-room-table"><thead><tr><th>Room</th><th>Active</th><th>Alerts</th><th>Activity</th></tr></thead><tbody>' + rooms.map(function (room) {
+            var active = room.devices.filter(isOn).length;
+            var alerts = room.devices.filter(function (d) { return d.online === false; }).length;
+            var pct = room.devices.length ? Math.round(active / room.devices.length * 100) : 0;
+            return '<tr onclick="showMainSection(\'place\')"><td><span class="atlas-room-name">' + icon("home-outline", 16) + esc(room.name) + '</span></td><td>' + active + ' / ' + room.devices.length + '</td><td><span class="mdi ' + (alerts ? "mdi-alert-circle-outline" : "mdi-check-circle-outline") + '" style="color:' + (alerts ? "#9b5d00" : "#1e7548") + '"></span> ' + (alerts || "None") + '</td><td><span style="display:inline-block;width:54px;height:4px;border-radius:99px;background:var(--chrome-idle);vertical-align:middle"><span style="display:block;height:100%;width:' + pct + '%;border-radius:99px;background:var(--accent)"></span></span></td></tr>';
+        }).join("") + '</tbody></table>' : '<div class="atlas-empty">No devices registered.</div>';
+    }
+    function renderActivity(log) {
+        var host = document.getElementById("atlasActivity");
+        if (!host) { return; }
+        var rows = String(log || "").trim().split("\n").filter(Boolean).filter(function (line) { return line.toLowerCase().indexOf("mock backend") < 0; }).reverse().slice(0, 8);
+        host.innerHTML = rows.length ? rows.map(function (line) {
+            var match = line.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) \[(\w+)\] (.*)$/);
+            if (!match) { return ""; }
+            return '<div class="atlas-activity-row"><time>' + match[2].slice(0, 5) + '</time><div><span class="src">' + esc(match[3]) + '</span> <span class="msg">' + esc(match[4]) + '</span></div></div>';
+        }).join("") : '<div class="atlas-empty">No activity recorded.</div>';
+    }
+    function renderAutomations(automations) {
+        var host = document.getElementById("atlasAutomationHealth");
+        var count = document.getElementById("atlasAutomationCount");
+        if (!host) { return; }
+        var rules = automations || [];
+        if (count) { count.textContent = rules.filter(function (rule) { return rule.active; }).length + " armed"; }
+        host.innerHTML = rules.length ? rules.slice(0, 7).map(function (rule) {
+            return '<div class="atlas-health-row ' + (rule.active ? "" : "paused") + '">' + icon(rule.active ? "check-circle-outline" : "pause-circle-outline", 15) + '<span class="name">' + esc(rule.name) + '</span><span class="last">' + (rule.lastRun || rule.lastPerformed ? "recently" : "never ran") + '</span></div>';
+        }).join("") : '<div class="atlas-empty">No automations configured.</div>';
+    }
+    function renderOverview(data) {
+        lastOverview = data;
+        renderLedger(data.status);
+        renderAttention(data.devices, data.automations);
+        renderRooms(data.devices);
+        renderActivity(data.log);
+        renderAutomations(data.automations);
+        var sub = document.getElementById("atlasOverviewSub");
+        if (sub) {
+            var offline = (data.devices || []).filter(function (d) { return d.online === false; }).length;
+            var date = (data.status && data.status.routerDateTime) || "";
+            var attentionText = offline === 1 ? "1 device needs attention" : offline + " devices need attention";
+            sub.textContent = date + (offline ? " · " + attentionText : " · estate nominal");
+        }
+    }
+    function loadOverview() {
+        return Promise.all([
+            getJSON("/api/status"),
+            getJSON("/api/devices"),
+            getJSON("/api/automations"),
+            getText("/api/log")
+        ]).then(function (rows) {
+            renderOverview({ status: rows[0] || {}, devices: rows[1] || [], automations: rows[2] || [], log: rows[3] || "" });
+        });
+    }
+    function stopOverview() {
+        if (overviewTimer) { window.clearInterval(overviewTimer); overviewTimer = null; }
+    }
+    function startOverview() {
+        stopOverview();
+        loadOverview();
+        overviewTimer = window.setInterval(function () {
+            if (document.body.getAttribute("data-section") === "overview" && !document.hidden) { loadOverview(); }
+        }, 20000);
+    }
+    function refreshHealth() {
+        getJSON("/api/status").then(function (status) {
+            if (!status) { return; }
+            var health = document.getElementById("atlasHealth");
+            var text = document.getElementById("atlasHealthText");
+            var offline = Math.max(0, (status.totalDevices || 0) - (status.devicesOnline || 0));
+            if (health) { health.classList.toggle("warn", Boolean(offline || status.lowMemory)); }
+            if (text) { text.textContent = offline ? offline + " offline" : "All online"; }
+        });
+    }
+
+    /* --------------------------------------------------------------- shell */
+    function syncShell(name) {
+        setCrumb(name);
+        syncAvatar();
+        if (name === "overview") { startOverview(); } else { stopOverview(); }
+    }
+    function installWrapper() {
+        if (!window.showMainSection || window.showMainSection.__atlasWrapped) { return; }
+        var original = window.showMainSection;
+        var wrapped = function (name) {
+            original(name);
+            syncShell(name);
+        };
+        wrapped.__atlasWrapped = true;
+        window.showMainSection = wrapped;
+    }
+
+    /* --------------------------------------------------------------- theme */
+    function syncThemeIcon() {
+        var button = document.getElementById("atlasThemeToggle");
+        if (!button) { return; }
+        var dark = document.documentElement.getAttribute("data-theme") === "dark";
+        button.innerHTML = icon(dark ? "weather-sunny" : "weather-night", 17);
+        button.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+    }
+    function toggleTheme() {
+        var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        var picker = document.getElementById("uiTheme");
+        if (picker) { picker.value = next; }
+        if (typeof window.applyThemeToDocument === "function") { window.applyThemeToDocument(next); } else { document.documentElement.setAttribute("data-theme", next); }
+        syncThemeIcon();
+        if (typeof window.saveTheme === "function" && picker) { window.saveTheme(); }
+    }
+
+    /* ------------------------------------------------------------- palette */
+    function paletteItems(query) {
+        var q = String(query || "").toLowerCase();
+        var items = Object.keys(SECTION_LABELS).filter(function (key) {
+            var button = document.querySelector('.sidebar-btn[data-section="' + key + '"]');
+            return !button || !button.hidden;
+        }).map(function (key) {
+            return { label: SECTION_LABELS[key], kind: "Section", section: key, icon: "arrow-right" };
+        });
+        (lastOverview && lastOverview.devices ? lastOverview.devices : []).slice(0, 40).forEach(function (device) {
+            items.push({ label: device.name || device.ieee, kind: "Device · " + deviceRoom(device), section: "devices", device: device, icon: "devices" });
+        });
+        return items.filter(function (item) {
+            return !q || (item.label + " " + item.kind).toLowerCase().indexOf(q) >= 0;
+        }).slice(0, 16);
+    }
+    function renderPalette(query) {
+        var host = document.getElementById("atlasPaletteList");
+        if (!host) { return; }
+        var items = paletteItems(query);
+        host.innerHTML = items.length ? items.map(function (item, index) {
+            return '<button type="button" class="atlas-palette-item" data-atlas-pick="' + index + '">' + icon(item.icon, 16) + '<span>' + esc(item.label) + '</span><span class="kind">' + esc(item.kind) + '</span></button>';
+        }).join("") : '<div class="atlas-palette-empty">Nothing matches.</div>';
+        host.querySelectorAll("[data-atlas-pick]").forEach(function (button) {
+            button.onclick = function () {
+                var item = items[Number(button.getAttribute("data-atlas-pick"))];
+                closePalette();
+                if (item.device) {
+                    showMainSection("devices");
+                    window.setTimeout(function () {
+                        var row = document.querySelector('#deviceTableBody tr[data-ieee="' + String(item.device.ieee || "").replace(/"/g, '\\"') + '"]');
+                        if (row) { row.click(); }
+                    }, 700);
+                    return;
+                }
+                if (item.section) { showMainSection(item.section); }
+            };
+        });
+    }
+    function openPalette() {
+        var palette = document.getElementById("atlasPalette");
+        var input = document.getElementById("atlasPaletteInput");
+        if (!palette || !palette.hidden) { return; }
+        paletteReturnFocus = document.activeElement;
+        palette.hidden = false;
+        renderPalette("");
+        var moreButton = document.getElementById("atlasMoreBtn"); if (moreButton) { moreButton.setAttribute("aria-expanded", "true"); }
+        if (input) { input.value = ""; input.focus(); }
+    }
+    function closePalette() {
+        var palette = document.getElementById("atlasPalette");
+        if (!palette || palette.hidden) { return; }
+        palette.hidden = true;
+        var moreButton = document.getElementById("atlasMoreBtn"); if (moreButton) { moreButton.setAttribute("aria-expanded", "false"); }
+        if (paletteReturnFocus && typeof paletteReturnFocus.focus === "function" && paletteReturnFocus.offsetParent !== null) {
+            paletteReturnFocus.focus();
+        }
+        paletteReturnFocus = null;
+    }
+
+    function installEvents() {
+        var search = document.getElementById("atlasSearchInput");
+        if (search) {
+            search.addEventListener("focus", openPalette);
+            search.addEventListener("click", openPalette);
+            search.addEventListener("input", function () { renderPalette(search.value); });
+        }
+        var palette = document.getElementById("atlasPalette");
+        if (palette) {
+            palette.addEventListener("click", function (event) { if (event.target === palette) { closePalette(); } });
+        }
+        var paletteInput = document.getElementById("atlasPaletteInput");
+        if (paletteInput) {
+            paletteInput.addEventListener("input", function () { renderPalette(paletteInput.value); });
+            paletteInput.addEventListener("keydown", function (event) { if (event.key === "Enter") { var first = document.querySelector("[data-atlas-pick]"); if (first) { first.click(); } } });
+        }
+        document.addEventListener("keydown", function (event) {
+            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); openPalette(); return; }
+            var palette = document.getElementById("atlasPalette");
+            if (palette && !palette.hidden && event.key === "Tab") {
+                var focusables = Array.prototype.slice.call(palette.querySelectorAll("input, button:not([disabled])")).filter(function (el) { return el.offsetParent !== null; });
+                if (!focusables.length) { return; }
+                var first = focusables[0], last = focusables[focusables.length - 1];
+                if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+                else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+            }
+            if (event.key === "Escape") { closePalette(); }
+        });
+        var theme = document.getElementById("atlasThemeToggle");
+        if (theme) { theme.addEventListener("click", toggleTheme); }
+        var avatar = document.getElementById("atlasAvatar");
+        if (avatar) { avatar.addEventListener("click", function () { showMainSection("account"); }); }
+        healthTimer = window.setInterval(function () { if (!document.hidden) { refreshHealth(); } }, 30000);
+    }
+
+    function labelFieldChecks(root) {
+        (root || document).querySelectorAll(".field-check input[id]:not([aria-label])").forEach(function (input) {
+            if (document.querySelector('label[for="' + input.id + '"]')) { return; }
+            var span = input.parentElement && input.parentElement.querySelector("span");
+            if (span && span.textContent.trim()) { input.setAttribute("aria-label", span.textContent.trim()); }
+        });
+    }
+    var labelObserver = new MutationObserver(function (mutations) {
+        mutations.forEach(function (mutation) {
+            mutation.addedNodes.forEach(function (node) {
+                if (node.nodeType === 1) { labelFieldChecks(node); }
+            });
+        });
+    });
+
+    var languageRefreshPending = false;
+    document.addEventListener("miniha:language", function () {
+        if (languageRefreshPending) { return; }
+        languageRefreshPending = true;
+        window.setTimeout(function () {
+            languageRefreshPending = false;
+            if (document.body.getAttribute("data-section") === "overview") {
+                loadOverview();
+            } else {
+                refreshHealth();
+            }
+        }, 0);
+    });
+
+    function boot() {
+        installWrapper();
+        installEvents();
+        labelFieldChecks(document.body);
+        syncThemeIcon();
+        refreshHealth();
+        var section = document.body.getAttribute("data-section") || "overview";
+        syncShell(section);
+        var observer = new MutationObserver(function () { if (document.documentElement.getAttribute("data-theme") !== (window.__atlasLastTheme || "")) { window.__atlasLastTheme = document.documentElement.getAttribute("data-theme"); syncThemeIcon(); } });
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+        labelObserver.observe(document.body, { childList: true, subtree: true });
+    }
+    if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", boot); } else { boot(); }
+
+    window.atlasShell = { loadOverview: loadOverview, syncShell: syncShell, closePalette: closePalette, openPalette: openPalette };
+})();
+
+</script>
+<script>
+/* MINI-HA SECONDARY REGISTERS */
+(function () {
+    "use strict";
+    if (window.__minihaSecondaryRegisters || window.location.pathname.indexOf("/user") >= 0) { return; }
+    window.__minihaSecondaryRegisters = true;
+    function make(tag, cls, text) { var el = document.createElement(tag); if (cls) { el.className = cls; } if (text != null) { el.textContent = text; } return el; }
+    var sections = [
+        { id: "cameras", body: "camerasTableBody", statusIndex: 4, statusMap: { online: "Online", offline: "Offline", disabled: "Disabled" }, count: function (rows) { return rows.length + " cameras"; } },
+        { id: "scenes", body: "scenesTableBody", statusIndex: 1, statusMap: { yes: "Ready", no: "Not baked" }, count: function (rows) { return rows.length + " scenes"; } },
+        { id: "consoles", body: "consoleTableBody", statusIndex: 1, statusMap: { yes: "Active", no: "Paused" }, count: function (rows) { return rows.length + " consoles"; } },
+        { id: "security", body: "userTableBody", statusIndex: -1, statusMap: null, count: function (rows) { return rows.length + (rows.length === 1 ? " user" : " users"); } }
+    ];
+    function setup(cfg) {
+        var section = document.getElementById("section-" + cfg.id);
+        if (!section || section.querySelector(".atlas-secondary-tools")) { return; }
+        var title = section.querySelector(".section-title");
+        var body = document.getElementById(cfg.body);
+        if (!title || !body) { return; }
+        var tools = make("div", "atlas-secondary-tools");
+        var summary = make("span", "atlas-secondary-summary", "");
+        tools.appendChild(summary);
+        var actions = section.querySelector(".dialog-actions");
+        if (actions) { actions.classList.add("atlas-secondary-actions"); tools.appendChild(actions); }
+        title.insertAdjacentElement("afterend", tools);
+        function update() {
+            var allRows = Array.prototype.slice.call(body.querySelectorAll("tr"));
+            var rows = allRows.filter(function (row) { return !row.classList.contains("atlas-secondary-empty"); });
+            rows.forEach(function (row) {
+                var cell = cfg.statusIndex >= 0 ? row.children[cfg.statusIndex] : null;
+                if (cell && cfg.statusMap) {
+                    var raw = cell.textContent.trim().toLowerCase();
+                    if (cfg.statusMap[raw]) { cell.textContent = cfg.statusMap[raw]; }
+                    cell.classList.add("atlas-secondary-status");
+                }
+            });
+            summary.textContent = cfg.count(rows);
+            if (!rows.length && !body.querySelector(".atlas-secondary-empty")) {
+                var tr = make("tr", "atlas-secondary-empty");
+                var td = make("td", "", "Nothing here yet. Use the action above to add one.");
+                td.colSpan = 5;
+                tr.appendChild(td);
+                body.appendChild(tr);
+            }
+        }
+        var observer = new MutationObserver(update);
+        observer.observe(body, { childList: true });
+        update();
+    }
+    sections.forEach(setup);
+})();
+
+</script>
+<script>
+/* MINI-HA STATUS HIERARCHY */
+(function () {
+    "use strict";
+    if (window.__minihaStatusHierarchy || window.location.pathname.indexOf("/user") >= 0) { return; }
+    window.__minihaStatusHierarchy = true;
+    function make(tag, cls, text) {
+        var el = document.createElement(tag);
+        if (cls) { el.className = cls; }
+        if (text != null) { el.textContent = text; }
+        return el;
+    }
+    function value(id) { var el = document.getElementById(id); return el ? el.textContent.trim() : "—"; }
+    function build() {
+        var section = document.getElementById("section-status");
+        var stack = section && section.querySelector(".status-stack");
+        if (!stack || section.querySelector(".status-summary")) { return; }
+        var summary = make("div", "status-summary");
+        summary.setAttribute("aria-label", "Gateway summary");
+        var cells = [
+            ["Gateway", "statusSummaryGateway", "Online"],
+            ["Zigbee", "statusSummaryZigbee", "—"],
+            ["MQTT", "statusSummaryMqtt", "—"],
+            ["Devices online", "statusSummaryDevices", "—"],
+            ["Free RAM", "statusSummaryMemory", "—"]
+        ];
+        cells.forEach(function (cell) {
+            var item = make("div", "status-summary-cell");
+            item.appendChild(make("span", "status-summary-label", cell[0]));
+            item.appendChild(make("strong", "status-summary-value", cell[2]));
+            item.lastChild.id = cell[1];
+            summary.appendChild(item);
+        });
+        var title = section.querySelector(".section-title");
+        (title || section.firstChild).insertAdjacentElement("afterend", summary);
+
+        var diagnostics = make("details", "status-diagnostics");
+        diagnostics.id = "statusDiagnostics";
+        var sum = make("summary", "status-diagnostics-summary");
+        sum.appendChild(make("span", "", "Diagnostics"));
+        sum.appendChild(make("small", "", "CPU, storage, packets, connections, e-mail and Wi-Fi"));
+        diagnostics.appendChild(sum);
+        var inner = make("div", "status-stack status-stack--diagnostics");
+        var left = make("div", "status-column");
+        var right = make("div", "status-column");
+        inner.appendChild(left); inner.appendChild(right);
+        var moved = 0;
+        Array.prototype.forEach.call(stack.querySelectorAll(".status-group"), function (group) {
+            var heading = group.querySelector(".group-title");
+            var name = heading ? heading.textContent.trim() : "";
+            if (["General", "Devices", "MQTT"].indexOf(name) !== -1) { return; }
+            if (group.hidden) { return; }
+            (moved % 2 === 0 ? left : right).appendChild(group);
+            moved += 1;
+        });
+        diagnostics.appendChild(inner);
+        stack.insertAdjacentElement("afterend", diagnostics);
+        function update() {
+            if (window.__statusSummaryFetched) { return; }
+            var zigbeeOnline = value("statusZigbeeOnline");
+            var zigbeeTotal = value("statusZigbeeDevices");
+            var mqtt = value("statusMqttStatus");
+            var memory = value("statusHeapUsage");
+            var devicesOnline = value("statusDevicesOnline");
+            var gateway = document.getElementById("statusSummaryGateway");
+            var z = document.getElementById("statusSummaryZigbee");
+            var m = document.getElementById("statusSummaryMqtt");
+            var d = document.getElementById("statusSummaryDevices");
+            var mem = document.getElementById("statusSummaryMemory");
+            function setText(el, text) { if (el && el.textContent !== text) { el.textContent = text; } }
+            setText(gateway, "Online");
+            setText(z, zigbeeOnline + " / " + zigbeeTotal);
+            setText(m, mqtt || "—");
+            setText(d, devicesOnline !== "—" ? devicesOnline : (zigbeeOnline + " / " + zigbeeTotal));
+            setText(mem, memory || "—");
+        }
+        var observer = new MutationObserver(update);
+        observer.observe(stack, { childList: true, subtree: true, characterData: true });
+        observer.observe(diagnostics, { childList: true, subtree: true, characterData: true });
+        update();
+        function fetchSummary() {
+            fetch("/api/status", { cache: "no-store" }).then(function (response) {
+                return response.ok ? response.json() : null;
+            }).then(function (status) {
+                if (!status) { return; }
+                window.__statusSummaryFetched = true;
+                function set(id, text) { var el = document.getElementById(id); if (el && el.textContent !== text) { el.textContent = text; } }
+                set("statusSummaryGateway", "Online");
+                set("statusSummaryZigbee", (status.zigbeeOnline || 0) + " / " + (status.zigbeeDevices || 0));
+                set("statusSummaryDevices", (status.devicesOnline || 0) + " / " + (status.totalDevices || 0));
+                var ramLang = window.atlasI18n && window.atlasI18n.getLang ? window.atlasI18n.getLang() : "en";
+                var ramKb = Number(status.heapFreeKb || 0).toLocaleString(ramLang === "ru" ? "ru-RU" : "en-US");
+                set("statusSummaryMemory", (status.heapFreePercent || 0) + "% free · " + ramKb + " kB");
+                var mqttStatus = document.getElementById("statusMqttStatus");
+                if (mqttStatus) {
+                    var next = String(mqttStatus.textContent || "").trim().toLowerCase();
+                    if (next === "off" || next === "on") {
+                        mqttStatus.textContent = next === "on" ? "Connected" : "Offline";
+                    }
+                    var mqttText = String(mqttStatus.textContent || "").trim();
+                    set("statusSummaryMqtt", mqttText === "on" || mqttText === "Connected" ? "Connected" : "Offline");
+                } else {
+                    set("statusSummaryMqtt", status.mqttConnected ? "Connected" : "Offline");
+                }
+                window.setTimeout(function () {
+                    var row = document.getElementById("statusMqttStatus");
+                    if (row) {
+                        var text = String(row.textContent || "").trim();
+                        if (text === "Connected" || text === "on") { set("statusSummaryMqtt", "Connected"); }
+                        else if (text === "Offline" || text === "off" || text) { set("statusSummaryMqtt", "Offline"); }
+                    }
+                }, 350);
+            }).catch(function () {});
+        }
+        fetchSummary();
+        window.setInterval(function () {
+            if (!document.hidden && section.classList.contains("active")) { fetchSummary(); }
+        }, 15000);
+    }
+    if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", build); } else { build(); }
+})();
+
+</script>
+<script>
+/* MINI-HA ADVANCED DEVICE FIELDS */
+(function () {
+    "use strict";
+    if (window.__minihaAdvancedDevice || window.location.pathname.indexOf("/user") >= 0) { return; }
+    window.__minihaAdvancedDevice = true;
+    function make(tag, cls, text) {
+        var el = document.createElement(tag);
+        if (cls) { el.className = cls; }
+        if (text != null) { el.textContent = text; }
+        return el;
+    }
+    function build() {
+        var settings = document.getElementById("parameter-tab-settings");
+        if (!settings || document.getElementById("deviceAdvancedDetails")) { return; }
+        var routerInput = document.getElementById("deviceRouter");
+        var routerField = routerInput && routerInput.closest(".field");
+        var details = make("details", "atlas-advanced");
+        details.id = "deviceAdvancedDetails";
+        var summary = make("summary", "atlas-advanced-summary");
+        var text = make("span", "atlas-advanced-text", "Advanced technical settings");
+        var badge = make("span", "atlas-advanced-badge", "Default");
+        badge.setAttribute("data-i18n-ignore", "true");
+        summary.appendChild(text);
+        summary.appendChild(badge);
+        details.appendChild(summary);
+        var body = make("div", "atlas-advanced-body");
+        body.appendChild(make("p", "atlas-advanced-hint", "Protocol identifiers, reported data, MQTT and maintenance flags."));
+        var ids = ["deviceIeeeField", "deviceUserDataFieldsSection", "deviceReportableDataSection", "deviceCustomCommandsSection", "deviceMqttGroup"];
+        ids.forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) { body.appendChild(el); }
+        });
+        ["deviceFullControl", "deviceDebug"].forEach(function (id) {
+            var input = document.getElementById(id);
+            var field = input && input.closest(".field-check");
+            if (field) { body.appendChild(field); }
+        });
+        var historyInput = document.getElementById("deviceHistoryEnabled");
+        var historyRow = historyInput && historyInput.closest(".device-history-row");
+        if (historyRow) { body.appendChild(historyRow); }
+        details.appendChild(body);
+        if (routerField && routerField.parentNode) {
+            routerField.insertAdjacentElement("afterend", details);
+        } else {
+            settings.appendChild(details);
+        }
+        function configured() {
+            var count = 0;
+            ["deviceUserDataFieldsBody", "deviceReportableDataBody", "deviceCustomCommandsBody"].forEach(function (id) {
+                var el = document.getElementById(id);
+                if (el && el.children.length) { count += el.children.length; }
+            });
+            ["devicePublishToMqtt", "deviceFullControl", "deviceDebug", "deviceHistoryEnabled"].forEach(function (id) {
+                var el = document.getElementById(id);
+                if (el && el.checked) { count += 1; }
+            });
+            return count;
+        }
+        function advancedLabel() {
+            var ru = window.atlasI18n && window.atlasI18n.getLang && window.atlasI18n.getLang() === "ru";
+            var count = configured();
+            return count ? (ru ? "Настроено · " + count : "Configured · " + count) : (ru ? "По умолчанию" : "Default");
+        }
+        function update() {
+            var count = configured();
+            var next = advancedLabel();
+            if (badge.textContent !== next) { badge.textContent = next; }
+            if (badge.classList.contains("is-configured") !== (count > 0)) { badge.classList.toggle("is-configured", count > 0); }
+        }
+        update();
+        var observer = new MutationObserver(update);
+        observer.observe(settings, { childList: true, subtree: true, attributes: true, attributeFilter: ["checked"] });
+        ["devicePublishToMqtt", "deviceFullControl", "deviceDebug", "deviceHistoryEnabled"].forEach(function (id) {
+            var input = document.getElementById(id);
+            if (input) { input.addEventListener("change", update); }
+        });
+        document.addEventListener("miniha:language", function () { window.setTimeout(update, 0); });
+    }
+    function boot() {
+        build();
+    }
+    if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", boot); } else { boot(); }
+})();
+
+</script>
+<script>
+/* MINI-HA AUTOMATION UI */
+(function () {
+    "use strict";
+    if (window.__minihaAutomationUi || window.location.pathname.indexOf("/user") >= 0) { return; }
+    window.__minihaAutomationUi = true;
+    function ru() { return window.atlasI18n && window.atlasI18n.getLang && window.atlasI18n.getLang() === "ru"; }
+    function t(en, rus) { return ru() ? rus : en; }
+    var deviceNameMap = {};
+    var deviceMapLoading = false;
+    function deviceName(ieee) {
+        var device = typeof findRegisteredDevice === "function" ? findRegisteredDevice(ieee) : null;
+        if (device) { deviceNameMap[ieee] = device.name || device.friendlyName || ieee; return deviceNameMap[ieee]; }
+        return deviceNameMap[ieee] || ieee || t("device", "устройство");
+    }
+    function loadDeviceNames() {
+        if (deviceMapLoading) { return; }
+        deviceMapLoading = true;
+        fetch("/api/devices", { cache: "no-store" }).then(function (response) {
+            return response.ok ? response.json() : [];
+        }).then(function (devices) {
+            (devices || []).forEach(function (device) { deviceNameMap[device.ieee] = device.name || device.friendlyName || device.ieee; });
+            var section = document.getElementById("section-automation");
+            if (section && section.classList.contains("active") && typeof loadAutomations === "function") { loadAutomations(); }
+        }).catch(function () {}).finally(function () { deviceMapLoading = false; });
+    }
+    function triggerText(trigger) {
+        if (!trigger) { return ""; }
+        if (trigger.kind === "device") {
+            var key = String(trigger.key || "state").toLowerCase();
+            var suffix = {
+                occupancy: t(" detects motion", " обнаруживает движение"),
+                contact: t(" opens", " открывается"),
+                state: t(" changes state", " меняет состояние"),
+                temperature: t(" temperature changes", " меняет температуру"),
+                humidity: t(" humidity changes", " меняет влажность"),
+                water_leak: t(" detects water", " обнаруживает воду"),
+                co2: t(" CO₂ level changes", " меняет уровень CO₂"),
+                illuminance: t(" light level changes", " меняет освещённость")
+            };
+            return deviceName(trigger.ieee) + (suffix[key] || " · " + key);
+        }
+        if (trigger.kind === "time") {
+            if (trigger.at) { return t("at ", "в ") + trigger.at; }
+            if (trigger.after || trigger.before) { return (trigger.after || "00:00") + "–" + (trigger.before || "24:00"); }
+            return t("time", "время");
+        }
+        if (trigger.kind === "manual") { return t("Manual", "Вручную"); }
+        if (trigger.kind === "sun") { return trigger.event === "sunrise" ? t("Sunrise", "Рассвет") : t("Sunset", "Закат"); }
+        return trigger.kind || "";
+    }
+    function conditionText(condition) {
+        if (!condition) { return ""; }
+        if (condition.kind === "time") {
+            return (condition.after || "00:00") + "–" + (condition.before || "24:00");
+        }
+        if (condition.kind === "weekday") { return t("weekdays", "будни"); }
+        if (condition.kind === "device") { return deviceName(condition.ieee); }
+        return condition.kind || "";
+    }
+    function actionText(action) {
+        if (!action) { return ""; }
+        if (action.kind === "command") {
+            var name = deviceName(action.ieee);
+            var command = String(action.command || "");
+            if (/^state=/i.test(command)) {
+                var state = String(command.split("=")[1] || "").toUpperCase();
+                return name + " → " + (state === "ON" ? t("On", "Включить") : state === "OFF" ? t("Off", "Выключить") : state);
+            }
+            if (/^position=/i.test(command)) {
+                var position = String(command.split("=")[1] || "");
+                if (position === "100") { return name + " → " + t("Open", "Открыть"); }
+                if (position === "0") { return name + " → " + t("Closed", "Закрыть"); }
+                return name + " → " + t("Position ", "Позиция ") + position + "%";
+            }
+            if (/^brightness=/i.test(command)) {
+                return name + " → " + t("Brightness ", "Яркость ") + command.split("=")[1];
+            }
+            return name + " → " + command;
+        }
+        if (action.kind === "scene") { return action.name || action.scene || t("scene", "сцену"); }
+        if (action.kind === "automation") { return action.name || t("automation", "автоматизацию"); }
+        return action.kind || "";
+    }
+    function summary(row) {
+        var trigger = (row.triggers || []).map(triggerText).filter(Boolean).join(" + ");
+        var condition = (row.conditions || []).map(conditionText).filter(Boolean).join(" + ");
+        var actions = (row.actions || []).map(actionText).filter(Boolean);
+        var action = actions.slice(0, 2).join(" + ");
+        if (actions.length > 2) { action += " +" + (actions.length - 2); }
+        var left = trigger ? t("When ", "Когда ") + trigger : t("Automation", "Автоматизация");
+        if (condition) { left += " · " + t("if ", "если ") + condition; }
+        return left + (action ? " → " + action : "");
+    }
+    function make(tag, cls, text) {
+        var el = document.createElement(tag);
+        if (cls) { el.className = cls; }
+        if (text != null) { el.textContent = text; }
+        return el;
+    }
+    function timeText(value) {
+        if (!value) { return t("Never", "Не запускалась"); }
+        var date = new Date(Number(value) * 1000);
+        if (isNaN(date.getTime())) { return "—"; }
+        try {
+            return date.toLocaleString(ru() ? "ru-RU" : "en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+        } catch (e) { return date.toISOString().slice(0, 16).replace("T", " "); }
+    }
+    function render(rows) {
+        var body = document.getElementById("automationTableBody");
+        if (!body) { return; }
+        body.innerHTML = "";
+        var table = body.closest("table");
+        var head = table && table.querySelector("thead");
+        if (head && !head.classList.contains("atlas-automation-head")) {
+            head.classList.add("atlas-automation-head");
+            head.innerHTML = "<tr><th>" + t("Automation", "Автоматизация") + "</th><th>" + t("Group", "Группа") + "</th><th>" + t("Status", "Статус") + "</th><th>" + t("Last run", "Последний запуск") + "</th><th>" + t("Runs", "Запусков") + "</th></tr>";
+        }
+        if (!rows || !rows.length) {
+            var empty = make("tr", "atlas-automation-empty");
+            var cell = make("td", "", t("No automations in this group.", "В этой группе нет автоматизаций."));
+            cell.colSpan = 5;
+            empty.appendChild(cell);
+            body.appendChild(empty);
+            return;
+        }
+        rows.forEach(function (row) {
+            var tr = make("tr", "atlas-automation-row");
+            var nameCell = make("td", "atlas-automation-name-cell");
+            var nameButton = make("button", "atlas-automation-name", row.name || "");
+            nameButton.type = "button";
+            nameButton.addEventListener("click", function () { openAutomationEditDialog(row.name); });
+            nameCell.appendChild(nameButton);
+            nameCell.appendChild(make("div", "atlas-automation-summary", summary(row)));
+            var groupCell = make("td", "atlas-automation-group", row.group || "—");
+            var statusCell = make("td", "atlas-automation-status");
+            var toggle = make("button", "atlas-automation-toggle" + (row.active ? " is-on" : ""));
+            toggle.type = "button";
+            toggle.setAttribute("aria-pressed", row.active ? "true" : "false");
+            toggle.setAttribute("aria-label", (row.name || "") + " " + t("active", "активна"));
+            toggle.disabled = !(typeof isAdminUser === "function" && isAdminUser());
+            toggle.appendChild(make("span", "atlas-automation-toggle-dot", ""));
+            toggle.appendChild(make("span", "", row.active ? t("Armed", "Включена") : t("Paused", "Пауза")));
+            toggle.addEventListener("click", function () {
+                if (toggle.disabled) { return; }
+                toggle.disabled = true;
+                setPlaceAutomationActive(row.name, !row.active).then(function () { loadAutomations(); }).catch(function () {
+                    toggle.disabled = false;
+                });
+            });
+            statusCell.appendChild(toggle);
+            var lastCell = make("td", "atlas-automation-last", timeText(row.lastRun || row.lastActivation));
+            var runsCell = make("td", "atlas-automation-runs", String(row.runCount != null ? row.runCount : "—"));
+            tr.appendChild(nameCell);
+            tr.appendChild(groupCell);
+            tr.appendChild(statusCell);
+            tr.appendChild(lastCell);
+            tr.appendChild(runsCell);
+            body.appendChild(tr);
+        });
+    }
+    var original = window.renderAutomationTable;
+    if (typeof original === "function") {
+        window.renderAutomationTable = function () {
+            return render(arguments[0] || []);
+        };
+    }
+    function labelEditorSelects() {
+        var dialog = document.getElementById("automationEditDialog");
+        if (!dialog) { return; }
+        dialog.querySelectorAll("select:not([aria-label])").forEach(function (select) {
+            var label = "Automation option";
+            if (select.closest(".automation-actions-box")) { label = "Action device"; }
+            else if (select.closest(".automation-trigger-box")) { label = "Trigger device"; }
+            else if (select.closest(".automation-condition-box")) { label = "Condition device"; }
+            select.setAttribute("aria-label", label);
+        });
+    }
+    function moveSectionActions() {
+        var section = document.getElementById("section-automation");
+        if (!section) { return; }
+        var title = section.querySelector(".section-title");
+        var actions = section.querySelector(".dialog-actions");
+        if (!title || !actions || actions.parentElement.classList.contains("atlas-automation-tools")) { return; }
+        var bar = document.createElement("div");
+        bar.className = "atlas-automation-tools";
+        bar.appendChild(actions);
+        title.insertAdjacentElement("afterend", bar);
+    }
+    moveSectionActions();
+    labelEditorSelects();
+    var editorObserver = new MutationObserver(labelEditorSelects);
+    var editorDialog = document.getElementById("automationEditDialog");
+    if (editorDialog) { editorObserver.observe(editorDialog, { childList: true, subtree: true }); }
+    loadDeviceNames();
+    document.addEventListener("miniha:language", function () {
+        window.setTimeout(function () {
+            if (typeof loadAutomations === "function" && document.getElementById("section-automation") && document.getElementById("section-automation").classList.contains("active")) {
+                loadAutomations();
+            }
+        }, 0);
+    });
+})();
+
+</script>
+<script>
+(function(){
+  function polish(){
+    var image=document.getElementById('sceneBindImage');
+    if(image){ image.addEventListener('error',function(){ image.hidden=true; }); image.addEventListener('load',function(){ image.hidden=false; }); }
+    var consoleDialog=document.getElementById('consoleEditDialog');
+    if(consoleDialog){
+      if(!consoleDialog.querySelector('.console-editor-intro') && consoleDialog.querySelector('.upload-title')){
+        var intro=document.createElement('p');intro.className='console-editor-intro';
+        intro.textContent='Compose room panels. Drag widgets to reorder; click a cell to edit its binding.';
+        consoleDialog.querySelector('.upload-title').insertAdjacentElement('afterend',intro);
+      }
+      consoleDialog.querySelectorAll('.console-widget-title-input').forEach(function(input,index){
+        if(!input.placeholder) input.placeholder='Widget title';
+        if(!input.getAttribute('aria-label')) input.setAttribute('aria-label','Widget title '+(index+1));
+      });
+      consoleDialog.querySelectorAll('.console-widget-show-title-cb').forEach(function(input,index){
+        if(!input.getAttribute('aria-label')) input.setAttribute('aria-label','Show widget title '+(index+1));
+      });
+      consoleDialog.querySelectorAll('.console-widget-group-cb').forEach(function(input,index){
+        if(!input.getAttribute('aria-label')) input.setAttribute('aria-label','Group on/off '+(index+1));
+      });
+      consoleDialog.querySelectorAll('.console-widget-fullwidth-cb').forEach(function(input,index){
+        if(!input.getAttribute('aria-label')) input.setAttribute('aria-label','Full width '+(index+1));
+      });
+      consoleDialog.querySelectorAll('.console-device-row.is-edit').forEach(function(row){
+        if(!row.getAttribute('title')) row.setAttribute('title','Edit cell binding');
+      });
+      consoleDialog.querySelectorAll('input[type=checkbox]:not([aria-label])').forEach(function(input){
+        var label=input.closest('label, .field-check');
+        var text=label ? label.textContent.trim() : '';
+        if(text) input.setAttribute('aria-label', text.slice(0,80));
+      });
+    }
+  }
+  var consoleDialog=document.getElementById('consoleEditDialog');
+  if(consoleDialog){ new MutationObserver(polish).observe(consoleDialog,{childList:true,subtree:true}); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',polish); else polish();
+})();
+</script>
+
+<script>
+(function () {
+    "use strict";
+    if (window.__minihaDialogFocus) { return; }
+    window.__minihaDialogFocus = true;
+    var lastFocus = null;
+    function visibleOverlay() {
+        var list = Array.prototype.slice.call(document.querySelectorAll(".dialog-overlay:not([hidden])"));
+        return list.filter(function (el) { return el.getBoundingClientRect().width > 0; }).pop() || null;
+    }
+    function focusables(panel) {
+        return Array.prototype.slice.call(panel.querySelectorAll('button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter(function (el) {
+            return el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0 && el.getAttribute("aria-hidden") !== "true";
+        });
+    }
+    function enhance(overlay) {
+        var panel = overlay.querySelector(".dialog-panel, .atlas-palette-box");
+        if (!panel) { return; }
+        if (panel.getAttribute("role") === "dialog") { panel.setAttribute("aria-modal", "true"); }
+        window.setTimeout(function () {
+            if (overlay.hidden || overlay.getBoundingClientRect().width === 0) { return; }
+            var active = document.activeElement;
+            if (active && panel.contains(active) && active !== document.body) { return; }
+            var title = (panel.getAttribute("aria-label") || panel.textContent || "").toLowerCase();
+            var items = focusables(panel);
+            if (!items.length) { panel.setAttribute("tabindex", "-1"); panel.focus(); return; }
+            var target = items[0];
+            if (/delete|unsaved|discard/.test(title)) {
+                target = items.filter(function (el) { return el.classList.contains("btn-secondary"); })[0] || items[items.length - 1];
+            } else if (panel.querySelector("input:not([type=hidden]):not([disabled])")) {
+                target = panel.querySelector("input:not([type=hidden]):not([disabled])");
+            }
+            target.focus();
+        }, 80);
+    }
+    var observer = new MutationObserver(function (mutations) {
+        mutations.forEach(function (m) {
+            if (m.type === "attributes" && m.attributeName === "hidden") {
+                var el = m.target;
+                if (!el.hidden && el.classList.contains("dialog-overlay")) {
+                    lastFocus = document.activeElement;
+                    enhance(el);
+                } else if (el.hidden && lastFocus && document.body.contains(lastFocus)) {
+                    window.setTimeout(function () { if (!visibleOverlay()) { lastFocus.focus(); } }, 30);
+                }
+            } else if (m.type === "childList") {
+                var overlay = m.target.closest && m.target.closest(".dialog-overlay:not([hidden])");
+                if (overlay) { enhance(overlay); }
+            }
+        });
+    });
+    document.addEventListener("DOMContentLoaded", function () {
+        observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["hidden"], childList: true });
+        Array.prototype.forEach.call(document.querySelectorAll(".dialog-overlay:not([hidden])"), enhance);
+    });
+    document.addEventListener("keydown", function (event) {
+        if (event.key !== "Tab") { return; }
+        var overlay = visibleOverlay();
+        if (!overlay) { return; }
+        var panel = overlay.querySelector(".dialog-panel, .atlas-palette-box");
+        if (!panel) { return; }
+        var items = focusables(panel);
+        if (!items.length) { return; }
+        var first = items[0], last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    });
+})();
+
+</script>
+<script>
+/* MINI-HA REGISTER TOOLS */
+(function () {
+    "use strict";
+    if (window.__minihaRegisterTools || window.location.pathname.indexOf("/user") >= 0) { return; }
+    window.__minihaRegisterTools = true;
+    var state = { query: "", filter: "all" };
+    var tools = null;
+    var countEl = null;
+    var searchEl = null;
+
+    function make(tag, cls, text) {
+        var el = document.createElement(tag);
+        if (cls) { el.className = cls; }
+        if (text != null) { el.textContent = text; }
+        return el;
+    }
+    function lowBattery(row) {
+        var cell = row.children[5];
+        var value = cell ? parseFloat(cell.textContent) : NaN;
+        return !isNaN(value) && value <= 20;
+    }
+    function typeLabel(value) {
+        var text = String(value || "").toLowerCase();
+        if (text === "router") { return "Router"; }
+        if (text === "enddevice") { return "End device"; }
+        if (text === "mqtt") { return "MQTT"; }
+        if (text === "unknown") { return "Unknown"; }
+        return value;
+    }
+    function enhanceRows() {
+        var body = document.getElementById("deviceTableBody");
+        if (!body) { return; }
+        Array.prototype.forEach.call(body.querySelectorAll("tr[data-ieee]"), function (row) {
+            var device = typeof findRegisteredDevice === "function"
+                ? findRegisteredDevice(row.getAttribute("data-ieee")) : null;
+            if (!device) { return; }
+            var typeCell = row.children[2];
+            if (typeCell) { typeCell.textContent = typeLabel(typeCell.textContent); }
+            var pathCell = row.children[3];
+            if (pathCell) {
+                var path = String(pathCell.textContent || "").trim();
+                if (path === "local") { pathCell.textContent = "Direct"; }
+                else if (/^#\d+$/.test(path)) { pathCell.textContent = "Via " + path.slice(1); }
+            }
+            var batteryCell = row.children[5];
+            if (batteryCell) {
+                var batteryText = batteryCell.textContent.trim();
+                if (!batteryText) {
+                    batteryCell.textContent = device.battery == null && device.transport === "zigbee" ? "Mains" : "—";
+                } else if (/^\d+$/.test(batteryText)) {
+                    batteryCell.textContent = batteryText + "%";
+                }
+            }
+            var rssiCell = row.children[6];
+            if (rssiCell) {
+                var rssi = Number(device.rssi);
+                if (device.transport === "mqtt" || !isFinite(rssi) || rssi === 0) { rssiCell.textContent = "—"; }
+            }
+        });
+    }
+    function applyFilter() {
+        var body = document.getElementById("deviceTableBody");
+        if (!body) { return; }
+        var rows = Array.prototype.slice.call(body.querySelectorAll("tr[data-ieee]"));
+        var q = state.query.trim().toLowerCase();
+        var visible = 0;
+        if (!rows.length) {
+            var stale = body.querySelector(".atlas-register-empty");
+            if (stale) { stale.parentNode.removeChild(stale); }
+            if (countEl) { countEl.textContent = "0 / 0"; }
+            return;
+        }
+        rows.forEach(function (row) {
+            var matchQuery = !q || row.textContent.toLowerCase().indexOf(q) >= 0;
+            var offline = row.classList.contains("is-offline");
+            var matchFilter = state.filter === "all"
+                || (state.filter === "online" && !offline)
+                || (state.filter === "offline" && offline)
+                || (state.filter === "battery" && lowBattery(row));
+            var show = matchQuery && matchFilter;
+            row.hidden = !show;
+            if (show) { visible += 1; }
+        });
+        var oldEmpty = body.querySelector(".atlas-register-empty");
+        if (oldEmpty) { oldEmpty.parentNode.removeChild(oldEmpty); }
+        if (!visible && !oldEmpty) {
+            var tr = make("tr", "atlas-register-empty");
+            var td = make("td", "", "No devices match this view.");
+            td.colSpan = 7;
+            tr.appendChild(td);
+            body.appendChild(tr);
+        }
+        if (countEl) { countEl.textContent = visible + " / " + rows.length; }
+        if (tools) { tools.classList.toggle("is-filtered", Boolean(q) || state.filter !== "all"); }
+    }
+    function buildTools() {
+        var section = document.getElementById("section-devices");
+        if (!section || section.querySelector(".atlas-register-tools")) { return; }
+        var title = section.querySelector(".section-title");
+        tools = make("div", "atlas-register-tools");
+        var searchWrap = make("label", "atlas-register-search");
+        var icon = make("i", "mdi mdi-magnify");
+        icon.setAttribute("aria-hidden", "true");
+        searchEl = make("input");
+        searchEl.type = "search";
+        searchEl.placeholder = "Search devices";
+        searchEl.setAttribute("aria-label", "Search devices");
+        searchWrap.appendChild(icon);
+        searchWrap.appendChild(searchEl);
+        tools.appendChild(searchWrap);
+
+        var filters = make("div", "atlas-register-filters");
+        filters.setAttribute("role", "group");
+        filters.setAttribute("aria-label", "Device status filter");
+        [["all", "All"], ["online", "Online"], ["offline", "Offline"], ["battery", "Low battery"]].forEach(function (pair) {
+            var button = make("button", "atlas-filter-btn" + (pair[0] === "all" ? " is-active" : ""), pair[1]);
+            button.type = "button";
+            button.setAttribute("data-device-filter", pair[0]);
+            button.setAttribute("aria-pressed", pair[0] === "all" ? "true" : "false");
+            button.addEventListener("click", function () {
+                state.filter = pair[0];
+                filters.querySelectorAll(".atlas-filter-btn").forEach(function (b) {
+                    var on = b === button;
+                    b.classList.toggle("is-active", on);
+                    b.setAttribute("aria-pressed", on ? "true" : "false");
+                });
+                applyFilter();
+            });
+            filters.appendChild(button);
+        });
+        tools.appendChild(filters);
+        countEl = make("span", "atlas-register-count", "");
+        countEl.setAttribute("aria-live", "polite");
+        tools.appendChild(countEl);
+        var footer = section.querySelector(".page-footer");
+        if (footer) {
+            var inner = footer.querySelector(".page-footer-inner") || footer;
+            var add = document.getElementById("addDeviceBtn");
+            if (add) { tools.appendChild(add); }
+            var menu = document.createElement("details");
+            menu.className = "atlas-more-actions";
+            var menuSummary = document.createElement("summary");
+            menuSummary.className = "atlas-more-actions-summary";
+            menuSummary.textContent = "More actions";
+            menu.appendChild(menuSummary);
+            var menuBody = document.createElement("div");
+            menuBody.className = "atlas-more-actions-body";
+            ["exportDevicesBtn", "restoreDevicesBtn", "fullRestoreDevicesBtn"].forEach(function (id) {
+                var button = document.getElementById(id);
+                if (button) { menuBody.appendChild(button); }
+            });
+            menu.appendChild(menuBody);
+            if (menuBody.children.length) { tools.appendChild(menu); }
+            footer.parentNode.removeChild(footer);
+        }
+        title.insertAdjacentElement("afterend", tools);
+
+        searchEl.addEventListener("input", function () { state.query = searchEl.value; applyFilter(); });
+        var observer = new MutationObserver(function () { applyFilter(); });
+        observer.observe(document.getElementById("deviceTableBody") || section, { childList: true });
+    }
+    function boot() {
+        buildTools();
+        if (typeof window.renderDeviceTable === "function" && !window.renderDeviceTable.__atlasFilterWrapped) {
+            var original = window.renderDeviceTable;
+            var wrapped = function () {
+                var result = original.apply(this, arguments);
+                enhanceRows();
+                applyFilter();
+                return result;
+            };
+            wrapped.__atlasFilterWrapped = true;
+            window.renderDeviceTable = wrapped;
+        }
+        enhanceRows();
+        applyFilter();
+    }
+    if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", boot); } else { boot(); }
+})();
+
+</script>
+<script>
+/* MINI-HA DOMAIN CONTROLS */
+(function () {
+    "use strict";
+    if (window.__minihaDomainInstalled) { return; }
+    window.__minihaDomainInstalled = true;
+
+    var isUserPage = window.location.pathname.indexOf("/user") >= 0;
+    var canH = {
+        find: function (ieee) { return typeof findRegisteredDevice === "function" ? findRegisteredDevice(ieee) : null; },
+        param: function (device, binding) { return typeof normalizeBindingParamForDevice === "function" ? normalizeBindingParamForDevice(device, binding) : "status"; },
+        channel: function (binding) { return isUserPage ? bindingChannel(binding) : placeBindingChannel(binding); },
+        resolved: function (device, binding) { return isUserPage ? bindingResolvedState(device, binding) : placeBindingResolvedState(device, binding); },
+        decimals: function (binding, typeId) { return isUserPage ? bindingDecimals(binding, typeId) : placeBindingDecimals(binding, typeId); },
+        measure: function (device, binding) { return isUserPage ? bindingMeasureKind(device, binding) : (typeof placeBindingMeasureKind === "function" ? placeBindingMeasureKind(device, binding) : ""); },
+        format: function (typeId, stateText, unit, decimals) { return isUserPage ? formatMeasurementDisplay(typeId, stateText, unit, decimals) : placeFormatMeasurement(typeId, stateText, unit, decimals); },
+        numeric: function (typeId, stateText, unit) { return isUserPage ? measurementNumericValue(typeId, stateText, unit) : placeMeasurementNumericValue(typeId, stateText, unit); },
+        send: function (ieee, payload, channel) { return isUserPage ? sendDeviceCommand(ieee, payload, channel) : placeSendCommand(ieee, payload, channel); },
+        refresh: function () { if (isUserPage && typeof refreshConsoleControls === "function") { refreshConsoleControls(); } else if (typeof refreshPlaceConsolesIfActive === "function") { refreshPlaceConsolesIfActive(); } },
+        statusEntries: function (device) { return statusEntriesForDevice(device); },
+        statusEntry: function (device, channel) { return findStatusEntry(statusEntriesForDevice(device), channel); },
+        optimize: function (ieee, channel, on) { if (typeof setActuatorOptimistic === "function") { setActuatorOptimistic(ieee, channel, on); } }
+    };
+    var ru = function () { return window.atlasI18n && window.atlasI18n.getLang && window.atlasI18n.getLang() === "ru"; };
+    var bi = function (en, rus) { return ru() ? rus : en; };
+    function pluralRu(n, one, few, many) {
+        var mod10 = n % 10, mod100 = n % 100;
+        if (mod10 === 1 && mod100 !== 11) { return n + " " + one; }
+        if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) { return n + " " + few; }
+        return n + " " + many;
+    }
+
+    function canControl() {
+        var user = window.signedInUser;
+        if (!user) { return false; }
+        if (user.isAdmin) { return true; }
+        if (typeof user.controlDevices === "boolean") { return user.controlDevices; }
+        return true;
+    }
+    function isOnState(value) {
+        var text = String(value || "").trim().toUpperCase();
+        return text === "ON" || text === "OPEN" || text === "1" || text === "TRUE";
+    }
+    function humanState(value) {
+        var text = String(value == null ? "" : value).trim();
+        var upper = text.toUpperCase();
+        var map = {
+            "ON": bi("On", "Включено"),
+            "OFF": bi("Off", "Выключено"),
+            "OPEN": bi("Open", "Открыто"),
+            "OPENING": bi("Opening", "Открывается"),
+            "CLOSED": bi("Closed", "Закрыто"),
+            "CLOSING": bi("Closing", "Закрывается"),
+            "STOPPED": bi("Stopped", "Остановлено"),
+            "MOVING": bi("Moving", "Движется"),
+            "LOCKED": bi("Locked", "Заблокировано"),
+            "UNLOCKED": bi("Unlocked", "Открыто"),
+            "DETECTED": bi("Detected", "Обнаружено"),
+            "CLEAR": bi("Clear", "Чисто"),
+            "TRUE": bi("Detected", "Обнаружено"),
+            "FALSE": bi("Clear", "Чисто"),
+            "UNAVAILABLE": bi("Unavailable", "Недоступно"),
+            "UNKNOWN": bi("Unknown", "Неизвестно")
+        };
+        return map[upper] || text;
+    }
+    function make(tag, className, text) {
+        var el = document.createElement(tag);
+        if (className) { el.className = className; }
+        if (text !== undefined && text !== null) { el.textContent = String(text); }
+        return el;
+    }
+    function isMeasurement(device, param, typeId) {
+        if (typeof isMeasurementDeviceType === "function" && isMeasurementDeviceType(typeId)) { return true; }
+        if (String(param || "").indexOf("reportable:") === 0) { return true; }
+        return typeof canH.measure(device, { param: param }) === "string" && canH.measure(device, { param: param }) !== "";
+    }
+    function scalarValue(raw) {
+        if (raw !== null && typeof raw === "object") {
+            if (raw.value !== undefined) { return raw.value; }
+            if (raw.state !== undefined) { return raw.state; }
+            if (raw.text !== undefined) { return raw.text; }
+            return "—";
+        }
+        return raw;
+    }
+    function unitOf(binding) {
+        var unit = binding && binding.unit;
+        if (unit && typeof unit === "object") { return unit.value || unit.unit || ""; }
+        return unit || "";
+    }
+    function valueWithUnit(device, binding, param, typeId) {
+        var raw = scalarValue(canH.resolved(device, binding));
+        var measureKind = canH.measure(device, binding);
+        if (measureKind && measureKind !== "battery" && typeof measureKind === "string") {
+            return canH.format(measureKind, raw, unitOf(binding), canH.decimals(binding, measureKind));
+        }
+        if (String(param).indexOf("reportable:") === 0) {
+            var parsed = typeof parseReportableParamId === "function" ? parseReportableParamId(param) : null;
+            var kind = parsed ? (typeof reportableFormatTypeId === "function" ? reportableFormatTypeId(param) : "") : "";
+            if (kind && typeof isMeasurementDeviceType === "function" && isMeasurementDeviceType(kind)) {
+                return canH.format(kind, raw, unitOf(binding), canH.decimals(binding, kind));
+            }
+            return (raw == null || raw === "" ? "—" : raw) + (unitOf(binding) ? " " + unitOf(binding) : "");
+        }
+        if (param === "battery") { return (raw == null || raw === "" ? "—" : raw + "%"); }
+        return humanState(raw) || "—";
+    }
+    function stateLabel(value) { return humanState(value); }
+    function pending(row, label, promise) {
+        row.classList.add("is-pending");
+        row.setAttribute("aria-busy", "true");
+        var note = row.querySelector(".domain-pending");
+        if (!note) {
+            note = make("span", "domain-pending", bi("Sending…", "Отправка…"));
+            var controls = row.querySelector(".domain-control");
+            if (controls) { controls.appendChild(note); }
+        }
+        var settle = function (ok) {
+            row.classList.remove("is-pending");
+            row.removeAttribute("aria-busy");
+            row.classList.toggle("is-failed", !ok);
+            if (note) {
+                note.textContent = ok ? bi("Sent", "Отправлено") : bi("Command failed", "Команда не выполнена");
+                note.classList.toggle("is-error", !ok);
+            }
+            window.setTimeout(function () {
+                row.classList.remove("is-failed");
+                if (note && note.parentNode) { note.parentNode.removeChild(note); }
+            }, 2200);
+        };
+        if (promise && typeof promise.then === "function") {
+            promise.then(settle).catch(function () { settle(false); });
+        } else {
+            window.setTimeout(function () { settle(true); }, 700);
+        }
+    }
+    function titleFor(binding, options) {
+        if (typeof applyBindingTitleLayout === "function") { applyBindingTitleLayout(rowForTitle, binding, options || null); }
+    }
+    var rowForTitle = null;
+    function buildRowShell(binding, options) {
+        var row = make("div", "console-device-row atlas-domain-row");
+        if (typeof applyBindingTitleLayout === "function") { applyBindingTitleLayout(row, binding, options || null); }
+        if (typeof appendBindingTitleElement === "function") {
+            try { appendBindingTitleElement(row, binding, "Device"); } catch (e) {
+                row.appendChild(make("span", "domain-title", binding.title || binding.ieee || "Device"));
+            }
+        } else {
+            row.appendChild(make("span", "domain-title", binding.title || binding.ieee || "Device"));
+        }
+        var control = make("div", "domain-control");
+        row.appendChild(control);
+        return { row: row, control: control };
+    }
+    function readOnlyValue(device, binding, param, typeId) {
+        var shell = buildRowShell(binding, null);
+        var reading = make("span", "domain-reading", valueWithUnit(device, binding, param, typeId));
+        if (device.online === false) {
+            reading.classList.add("is-stale");
+            reading.appendChild(make("span", "domain-stale", bi("Offline", "Не в сети")));
+        }
+        shell.control.appendChild(reading);
+        if (typeof wireBindingHistoryTargets === "function") {
+            try { wireBindingHistoryTargets(shell.row, shell.control, shell.row.firstChild, device, binding); } catch (e) {}
+        }
+        return shell.row;
+    }
+    function buildLight(device, binding, param, typeId) {
+        var shell = buildRowShell(binding, null);
+        var state = device.state || {};
+        var isOn = String(state.state || "").toUpperCase() === "ON" || Number(state.brightness) > 0;
+        var power = make("button", "domain-power" + (isOn ? " is-on" : ""), "");
+        power.type = "button";
+        power.setAttribute("aria-pressed", isOn ? "true" : "false");
+        power.setAttribute("aria-label", (binding.title || device.name || "Light") + " " + bi("power", "питание"));
+        power.appendChild(make("span", "domain-power-dot", ""));
+        power.appendChild(make("span", "domain-power-label", isOn ? bi("On", "Включено") : bi("Off", "Выключено")));
+        var can = canControl() && device.online !== false;
+        power.disabled = !can;
+        var channel = canH.channel(binding);
+        power.addEventListener("click", function () {
+            if (!can || power.getAttribute("aria-busy") === "true") { return; }
+            var next = !(String((device.state || {}).state || "").toUpperCase() === "ON");
+            power.setAttribute("aria-busy", "true");
+            var sent = canH.send(device.ieee, next ? "ON" : "OFF", channel);
+            pending(shell.row, "", sent);
+        });
+        shell.control.appendChild(power);
+        var brightness = Number(state.brightness);
+        var supportsBrightness = state.brightness !== undefined && state.brightness !== null
+            || (Array.isArray(device.endpoints) && device.endpoints.some(function (ep) {
+                return Array.isArray(ep.clusters) && ep.clusters.indexOf("0x0008") >= 0;
+            }));
+        if (supportsBrightness && !isNaN(brightness) && isOn) {
+            shell.row.classList.add("has-brightness");
+            var range = make("input", "domain-slider domain-brightness");
+            range.type = "range";
+            range.min = "1";
+            range.max = "100";
+            range.step = "1";
+            var pct = Math.max(1, Math.min(100, Math.round(brightness / 254 * 100)));
+            range.value = String(pct);
+            range.disabled = !can || !isOn;
+            range.setAttribute("aria-label", (binding.title || device.name || "Light") + " " + bi("brightness", "яркость"));
+            var out = make("output", "domain-slider-value", pct + "%");
+            range.addEventListener("input", function () { out.textContent = range.value + "%"; });
+            range.addEventListener("change", function () {
+                if (!can) { return; }
+                var sent = canH.send(device.ieee, "level=" + Math.round(Number(range.value) * 254 / 100), channel);
+                pending(shell.row, "", sent);
+            });
+            var wrapper = make("div", "domain-slider-row");
+            wrapper.appendChild(make("span", "domain-slider-label", bi("Brightness", "Яркость")));
+            wrapper.appendChild(range);
+            wrapper.appendChild(out);
+            shell.row.appendChild(wrapper);
+        }
+        if (device.online === false) {
+            power.disabled = true;
+            shell.row.classList.add("is-unavailable");
+            shell.control.appendChild(make("span", "domain-stale", bi("Offline", "Не в сети")));
+        }
+        return shell.row;
+    }
+    function buildCover(device, binding, param) {
+        var shell = buildRowShell(binding, null);
+        var channel = canH.channel(binding);
+        var entry = canH.statusEntry(device, channel);
+        var state = (device.state || {}).state;
+        var position = entry && entry.position != null ? Number(entry.position) : Number((device.state || {}).position);
+        if (isNaN(position)) { position = null; }
+        var can = canControl() && device.online !== false;
+        shell.row.classList.add("domain-cover-row");
+        var status = make("div", "domain-cover-status");
+        status.appendChild(make("span", "domain-cover-state", humanState(state || (position === 0 ? "CLOSED" : "OPEN"))));
+        status.appendChild(make("span", "domain-cover-position", position != null ? position + "%" : bi("position unknown", "позиция неизвестна")));
+        shell.control.appendChild(status);
+
+        var actions = make("div", "domain-cover-actions domain-cover-actions-row");
+        [["OPEN", bi("Open cover", "Открыть")], ["STOP", bi("Stop", "Стоп")], ["CLOSE", bi("Close cover", "Закрыть")]].forEach(function (item) {
+            var button = make("button", "domain-action", item[1]);
+            button.type = "button";
+            button.disabled = !can;
+            button.addEventListener("click", function () {
+                if (!can) { return; }
+                var sent = canH.send(device.ieee, item[0], channel);
+                pending(shell.row, "", sent);
+            });
+            actions.appendChild(button);
+        });
+        shell.row.appendChild(actions);
+
+        if (position != null) {
+            var range = make("input", "domain-slider domain-cover-slider");
+            range.type = "range";
+            range.min = "0";
+            range.max = "100";
+            range.step = "1";
+            range.value = String(position);
+            range.disabled = !can;
+            range.setAttribute("aria-label", (binding.title || device.name || "Cover") + " " + bi("position", "позиция"));
+            var out = make("output", "domain-slider-value", position + "%");
+            range.addEventListener("input", function () {
+                out.textContent = range.value + "%";
+                status.querySelector(".domain-cover-position").textContent = range.value + "%";
+            });
+            range.addEventListener("change", function () {
+                if (!can) { return; }
+                var sent = canH.send(device.ieee, "moveto=" + range.value, channel);
+                pending(shell.row, "", sent);
+            });
+            var wrapper = make("div", "domain-slider-row domain-cover-slider-row");
+            wrapper.appendChild(make("span", "domain-slider-label", bi("Position", "Позиция")));
+            wrapper.appendChild(range);
+            wrapper.appendChild(out);
+            shell.row.appendChild(wrapper);
+        }
+        if (device.online === false) {
+            shell.row.classList.add("is-unavailable");
+            shell.control.appendChild(make("span", "domain-stale", bi("Offline", "Не в сети")));
+        }
+        return shell.row;
+    }
+    function buildUnavailable(binding) {
+        var shell = buildRowShell(binding, null);
+        shell.row.classList.add("is-unavailable");
+        shell.control.appendChild(make("span", "domain-stale", bi("Unavailable", "Недоступно")));
+        return shell.row;
+    }
+    function buildDomainBindingRow(binding, options) {
+        if (!binding || binding.spacer || binding.automation || binding.spacer === true) { return null; }
+        if (typeof bindingHasAnyClickAction === "function" && bindingHasAnyClickAction(binding)) { return null; }
+        var device = canH.find(binding.ieee);
+        if (!device) { return buildUnavailable(binding); }
+        var param = canH.param(device, binding);
+        var typeId = device.type || "";
+        var value = String((device.state || {}).state || "").toUpperCase();
+        var isCover = param === "position"
+            || typeId === "windowCovering"
+            || ((device.state || {}).position !== undefined && (binding.viewStyle === "gauge" || param === "status" || param === ""));
+        if (isCover) { return buildCover(device, binding, param); }
+        var isBinary = value === "ON" || value === "OFF" || value === "OPEN" || value === "CLOSED";
+        var isLock = value === "LOCKED" || value === "UNLOCKED";
+        var lightType = typeId === "onOff" || (device.state && (device.state.brightness !== undefined || device.state.color_temp !== undefined)) || (Array.isArray(device.endpoints) && device.endpoints.some(function (ep) { return Array.isArray(ep.clusters) && ep.clusters.indexOf("0x0006") >= 0; }));
+        if (isBinary && lightType && !isLock && (param === "state" || param === "status" || param === "")) {
+            return buildLight(device, binding, param, typeId);
+        }
+        if (isLock || isMeasurement(device, param, typeId) || param === "battery" || String(param).indexOf("reportable:") === 0 || binding.viewStyle === "gauge") {
+            return readOnlyValue(device, binding, param, typeId);
+        }
+        return null;
+    }
+
+    /* Compact linear meter replaces the legacy arc/speedometer gauge. */
+    if (typeof window.buildConsoleGaugeElement === "function") {
+        window.buildConsoleGaugeElement = function (binding, numericValue, displayText) {
+            var gauge = binding && binding.gauge ? binding.gauge : {};
+            var min = gauge.min != null ? Number(gauge.min) : 0;
+            var max = gauge.max != null ? Number(gauge.max) : 100;
+            if (!(max > min)) { max = min + 1; }
+            var ratio = isNaN(numericValue) ? 0 : Math.max(0, Math.min(1, (Number(numericValue) - min) / (max - min)));
+            var wrap = make("div", "domain-gauge");
+            var head = make("div", "domain-gauge-head");
+            head.appendChild(make("span", "domain-gauge-label", humanState(binding && binding.title || "")));
+            head.appendChild(make("span", "domain-gauge-value", displayText || "—"));
+            var track = make("div", "domain-gauge-track");
+            var fill = make("span", "domain-gauge-fill");
+            fill.style.width = (ratio * 100).toFixed(1) + "%";
+            track.appendChild(fill);
+            wrap.appendChild(head);
+            wrap.appendChild(track);
+            return wrap;
+        };
+    }
+
+    function roomMeta(widget) {
+        var bindings = widget && widget.devices ? widget.devices : [];
+        var active = 0, total = 0, offline = 0;
+        bindings.forEach(function (binding) {
+            var device = canH.find(binding && binding.ieee);
+            if (!device) { return; }
+            total += 1;
+            if (device.online === false) { offline += 1; }
+            else {
+                var resolved = scalarValue(canH.resolved(device, binding));
+                var positionValue = Number((device.state || {}).position);
+                if (isOnState(resolved) || (!isNaN(positionValue) && positionValue > 0)) { active += 1; }
+            }
+        });
+        return { active: active, total: total, offline: offline };
+    }
+    function addRoomMeta(card, widget) {
+        if (!card || !widget || widget.spacer) { return; }
+        var header = card.querySelector(".console-widget-header");
+        if (!header || header.querySelector(".domain-room-meta")) { return; }
+        var rows = card.querySelectorAll(".console-device-row:not(.console-device-row--empty)");
+        var active = 0, offline = 0;
+        rows.forEach(function (row) {
+            if (row.querySelector(".domain-power.is-on")) { active += 1; }
+            if (row.querySelector(".domain-cover-slider") && Number(row.querySelector(".domain-cover-slider").value) > 0) { active += 1; }
+            var readings = row.querySelectorAll(".domain-reading, .console-sensor-value");
+            readings.forEach(function (reading) {
+                var text = reading.textContent.trim().toLowerCase();
+                if (text === "on" || text === "включено" || text === "open" || text === "открыто") { active += 1; }
+                if (text.indexOf("offline") >= 0 || text.indexOf("не в сети") >= 0) { offline += 1; }
+            });
+            var legacyPosition = row.querySelector(".console-cover-position");
+            if (legacyPosition && Number(String(legacyPosition.textContent).replace(/[^0-9]/g, "")) > 0) { active += 1; }
+            if (row.classList.contains("is-unavailable")) { offline += 1; }
+        });
+        if (widget.fullWidth || String(widget.title || "").toLowerCase() === "house") {
+            card.classList.add("is-whole-home");
+        }
+        var powerRows = card.querySelectorAll(".domain-power");
+        var powerOn = 0;
+        powerRows.forEach(function (power) { if (power.classList.contains("is-on")) { powerOn += 1; } });
+        var groupSwitch = header.querySelector(".console-switch");
+        if (groupSwitch) {
+            groupSwitch.setAttribute("role", "switch");
+            groupSwitch.setAttribute("aria-checked", powerRows.length && powerOn === powerRows.length ? "true" : (powerOn > 0 ? "mixed" : "false"));
+            groupSwitch.setAttribute("aria-label", "All devices in this room");
+        }
+        if (groupSwitch && powerRows.length > 1 && powerOn > 0 && powerOn < powerRows.length) {
+            groupSwitch.classList.add("is-mixed");
+        }
+        var meta = make("span", "domain-room-meta", active + " / " + rows.length + " " + bi("active", "активно") + (offline ? " · " + offline + " " + bi("offline", "не в сети") : ""));
+        var title = header.querySelector(".console-widget-title");
+        if (title && title.nextSibling) { header.insertBefore(meta, title.nextSibling); }
+        else { header.appendChild(meta); }
+    }
+    function enhanceRoomCards(host) {
+        var cards = host ? host.querySelectorAll(".console-widget") : [];
+        cards.forEach(function (card) { addRoomMeta(card, card.__domainWidget); });
+    }
+
+    function wrapRenderer(originalName, newName) {
+        var original = window[originalName];
+        if (typeof original !== "function" || original.__domainWrapped) { return; }
+        var wrapped = function () {
+            var result = original.apply(this, arguments);
+            try {
+                var host = arguments[0];
+                var layout = arguments[1];
+                if (host) {
+                    var cards = host.querySelectorAll(".console-widget");
+                    var widgetIndex = 0;
+                    cards.forEach(function (card) {
+                        var widget = layout && layout.widgets ? layout.widgets[widgetIndex] : null;
+                        while (widget && widget.spacer) { widgetIndex += 1; widget = layout.widgets[widgetIndex]; }
+                        card.__domainWidget = widget;
+                        addRoomMeta(card, widget);
+                        widgetIndex += 1;
+                    });
+                    if (isUserPage && layout) { addDashboardHead(host, layout); }
+                }
+            } catch (e) {}
+            return result;
+        };
+        wrapped.__domainWrapped = true;
+        window[newName || originalName] = wrapped;
+    }
+    function addDashboardHead(host, layout) {
+        if (!host || host.querySelector(".user-dashboard-head")) { return; }
+        var widgets = layout.widgets || [];
+        var active = 0, total = 0, offline = 0;
+        host.querySelectorAll(".console-widget .domain-room-meta").forEach(function (meta) {
+            var match = String(meta.textContent || "").match(/^(\d+)\s*\/\s*(\d+)/);
+            if (match) { active += Number(match[1]); total += Number(match[2]); }
+            var off = String(meta.textContent || "").match(/(\d+)\s+(?:не в сети|offline)/i);
+            if (off) { offline += Number(off[1]); }
+        });
+        var head = make("div", "user-dashboard-head");
+        var titles = make("div", "user-dashboard-titles");
+        titles.appendChild(make("h1", "user-dashboard-title", layout.name || "Home"));
+        var roomsText = ru() ? pluralRu(widgets.length, "зона", "зоны", "зон") : widgets.length + (widgets.length === 1 ? " area" : " areas");
+        titles.appendChild(make("p", "user-dashboard-sub", roomsText + " · " + active + " / " + total + " " + bi("active", "активно") + (offline ? " · " + offline + " " + bi("offline", "не в сети") : "")));
+        head.appendChild(titles);
+        var chip = make("span", "user-dashboard-chip" + (offline ? " is-warn" : ""), offline ? offline + " " + bi("offline", "не в сети") : bi("All online", "Все на связи"));
+        head.appendChild(chip);
+        host.insertBefore(head, host.firstChild);
+    }
+
+    /* Wrap the binding builders used by the operator Place and the simple dashboard. */
+    var legacyUserRow = window.buildBindingRow;
+    if (typeof legacyUserRow === "function" && !isUserPage) { /* no-op; operator uses place builder */ }
+    if (typeof legacyUserRow === "function") {
+        window.buildBindingRow = function (binding, layoutOptions) {
+            var custom = null;
+            try { custom = buildDomainBindingRow(binding, layoutOptions); } catch (e) { custom = null; }
+            if (custom) { return custom; }
+            var row = legacyUserRow.apply(this, arguments);
+            if (row) {
+                row.classList.add("atlas-domain-fallback");
+                var misses = row.querySelectorAll(".console-sensor-value, .console-cover-position");
+                misses.forEach(function (node) { if (node.childNodes.length === 1 && node.firstChild.nodeType === 3) { node.textContent = humanState(node.textContent); } });
+            }
+            return row;
+        };
+    }
+    if (typeof window.placeBuildDeviceRow === "function") {
+        var legacyPlaceRow = window.placeBuildDeviceRow;
+        window.placeBuildDeviceRow = function (binding, layoutOptions) {
+            var custom = null;
+            try { custom = buildDomainBindingRow(binding, layoutOptions); } catch (e) { custom = null; }
+            if (custom) { return custom; }
+            var row = legacyPlaceRow.apply(this, arguments);
+            if (row) {
+                row.classList.add("atlas-domain-fallback");
+                row.querySelectorAll(".console-sensor-value, .console-cover-position").forEach(function (node) {
+                    if (node.childNodes.length === 1 && node.firstChild.nodeType === 3) { node.textContent = humanState(node.textContent); }
+                });
+            }
+            return row;
+        };
+    }
+    wrapRenderer("renderConsoleGrid", "renderConsoleGrid");
+    wrapRenderer("placeRenderGrid", "placeRenderGrid");
+
+    /* Humanise raw state strings in the operator device register. */
+    if (typeof window.fillDeviceStatusCell === "function") {
+        var legacyFill = window.fillDeviceStatusCell;
+        window.fillDeviceStatusCell = function (cell, device) {
+            legacyFill(cell, device);
+            if (!cell) { return; }
+            if (device && device.online === false) {
+                cell.innerHTML = "";
+                cell.classList.add("is-unavailable");
+                cell.appendChild(make("span", "device-status-unavailable", bi("Offline", "Не в сети")));
+                if (device.lastSeenText) {
+                    cell.appendChild(make("span", "device-status-lastseen", bi("Last seen ", "Последняя связь ") + device.lastSeenText));
+                }
+                return;
+            }
+            cell.classList.remove("is-unavailable");
+            if (cell.childNodes.length === 1 && cell.firstChild.nodeType === 3) {
+                cell.textContent = humanState(cell.textContent);
+            }
+            cell.querySelectorAll("[title]").forEach(function (node) {
+                var title = node.getAttribute("title");
+                if (title) { node.setAttribute("title", humanState(title)); }
+            });
+        };
+    }
+    document.addEventListener("miniha:language", function () {
+        if (typeof canH.refresh === "function") { window.setTimeout(function () { canH.refresh(); }, 0); }
+    });
+})();
+
+</script>
+<script>
+/* MINI-HA I18N */
+(function () {
+    "use strict";
+    if (window.__minihaI18nInstalled) { return; }
+    window.__minihaI18nInstalled = true;
+
+    var DICT_RU = {
+        "Overview": "Обзор",
+        "Rooms": "Комнаты",
+        "Scenes": "Сцены",
+        "Cameras": "Камеры",
+        "Devices": "Устройства",
+        "Automations": "Правила",
+        "Automation": "Автоматизация",
+        "Consoles": "Консоли",
+        "Users": "Пользователи",
+        "Interconnect": "Связь",
+        "Interconnection": "Связь",
+        "Status": "Статус",
+        "Network": "Сеть",
+        "System": "Система",
+        "Account": "Аккаунт",
+        "Monitor": "Мониторинг",
+        "Control": "Управление",
+        "Manage": "Настройка",
+        "Gateway": "Шлюз",
+        "Estate": "Дом",
+        "Control consoles": "Панели управления",
+        "More": "Ещё",
+        "All lights": "Все светильники",
+        "Path": "Путь",
+        "Online": "В сети",
+        "Offline": "Не в сети",
+        "Disabled": "Отключено",
+        "Ready": "Готова",
+        "Not baked": "Не готова",
+        "Active": "Активна",
+        "Paused": "Пауза",
+        "Nothing here yet. Use the action above to add one.": "Здесь пока пусто. Добавьте элемент действием выше.",
+        "The gateway is unavailable. Check the connection and try again.": "Шлюз недоступен. Проверьте соединение и повторите попытку.",
+        "Diagnostics": "Диагностика",
+        "CPU, storage, packets, connections, e-mail and Wi-Fi": "CPU, накопитель, пакеты, подключения, e-mail и Wi-Fi",
+        "Gateway summary": "Сводка шлюза",
+        "Devices online": "Устройства в сети",
+        "Free RAM": "Свободная память",
+        "Advanced technical settings": "Расширенные технические настройки",
+        "Protocol identifiers, reported data, MQTT and maintenance flags.": "Идентификаторы протокола, передаваемые данные, MQTT и служебные флаги.",
+        "Configured · ": "Настроено · ",
+        "Default": "По умолчанию",
+        "Rule": "Правило",
+        "When": "Когда",
+        "If": "Если",
+        "Then": "Тогда",
+        "When a device changes": "Когда устройство меняется",
+        "Read the rule as When something happens, if the conditions hold, then run the actions.": "Читайте правило так: когда что-то происходит, если условия выполнены, тогда выполняются действия.",
+        "Edit automation rule": "Изменить правило автоматизации",
+        "Automation": "Автоматизация",
+        "Group": "Группа",
+        "Last run": "Последний запуск",
+        "Runs": "Запусков",
+        "No automations in this group.": "В этой группе нет автоматизаций.",
+        "Armed": "Включена",
+        "Paused": "Пауза",
+        "Never": "Не запускалась",
+        "All lights": "Все светильники",
+        "Open cover": "Открыть",
+        "Close cover": "Закрыть",
+        "Stop": "Стоп",
+        "Position": "Позиция",
+        "Brightness": "Яркость",
+        "More actions": "Ещё действия",
+        "Device status filter": "Фильтр состояния устройств",
+        "Search devices": "Поиск устройств",
+        "No devices match this view.": "Нет устройств по этому фильтру.",
+        "Path": "Путь",
+        "Direct": "Напрямую",
+        "Via ": "Через ",
+        "Mains": "Питание",
+        "Last seen ": "Последняя связь ",
+        "Command failed": "Команда не выполнена",
+        "Sent": "Отправлено",
+        "Sending…": "Отправка…",
+        "Action target": "Цель действия",
+        "Action device": "Устройство действия",
+        "Device channel": "Канал устройства",
+        "Automation option": "Параметр автоматизации",
+        "Trigger device": "Устройство-триггер",
+        "Condition device": "Условие устройства",
+        "Edit automation rule": "Изменить правило автоматизации",
+        "Full access": "Полный доступ",
+        "Unrestricted access, including gateway settings.": "Неограниченный доступ, включая настройки шлюза.",
+        "What this person can change in the device register.": "Что этот человек может менять в реестре устройств.",
+        "Edit device settings": "Изменение настроек устройств",
+        "Control devices": "Управление устройствами",
+        "View status and history": "Просмотр статуса и истории",
+        "Content": "Контент",
+        "Build panels and scenes for the household.": "Создание панелей и сцен для дома.",
+        "Edit consoles": "Изменение консолей",
+        "Edit scenes": "Изменение сцен",
+        "Accounts": "Аккаунты",
+        "Invite and manage other people.": "Приглашение и управление пользователями.",
+        "Manage users": "Управление пользователями",
+        "Router": "Роутер",
+        "End device": "Конечное устройство",
+        "Direct": "Напрямую",
+        "Via": "Через",
+        "Mains": "Питание",
+        "Last seen ": "Последняя связь ",
+        "No devices match this view.": "Нет устройств по этому фильтру.",
+        "Low battery": "Низкий заряд",
+        "More actions": "Ещё действия",
+        "Open cover": "Открыть",
+        "Close cover": "Закрыть",
+        "Brightness": "Яркость",
+        "Position": "Позиция",
+        "Close": "Закрыть",
+        "Stop": "Стоп",
+        "Sending…": "Отправка…",
+        "Sent": "Отправлено",
+        "Command failed": "Команда не выполнена",
+        "Action target": "Цель действия",
+        "Action device": "Устройство действия",
+        "Device channel": "Канал устройства",
+        "Automation option": "Параметр автоматизации",
+        "Trigger device": "Устройство-триггер",
+        "Condition device": "Условие устройства",
+        "On": "Включено",
+        "Off": "Выключено",
+        "Open": "Открыто",
+        "Closed": "Закрыто",
+        "Locked": "Заблокировано",
+        "Unlocked": "Открыто",
+        "Unavailable": "Недоступно",
+        "All lights": "Все светильники",
+        "Open cover": "Открыть",
+        "Close cover": "Закрыть",
+        "Show all sections": "Все разделы",
+        "Home": "Главная",
+        "Estate /": "Дом /",
+        "Place": "Комнаты",
+        "Evening": "Вечер",
+        "Energy": "Энергия",
+        "Date and Time": "Дата и время",
+        "DATE AND TIME": "ДАТА И ВРЕМЯ",
+        "Viewer shows the last 64 KB. Download returns the entire host ring (up to 512 KB when PSRAM is available).": "Показаны последние 64 КБ. Скачивание загружает весь журнал хоста (до 512 КБ при наличии PSRAM).",
+        "Refresh": "Обновить",
+        "Download full log": "Скачать полный журнал",
+        "PASSWORD": "ПАРОЛЬ",
+        "DEVICE_NAME": "ИМЯ УСТРОЙСТВА",
+        "AP IP": "IP ТОЧКИ ДОСТУПА",
+        "MODE": "РЕЖИМ",
+        "OTG_ENABLED": "OTG ВКЛЮЧЁН",
+        "USERNAME": "ИМЯ ПОЛЬЗОВАТЕЛЯ",
+        "AUTHENTICATION": "АУТЕНТИФИКАЦИЯ",
+        "BASE TOPIC": "БАЗОВЫЙ ТОПИК",
+        "ADDED": "ДОБАВЛЕН",
+        "ROLES": "РОЛИ",
+        "BLOCKED": "ЗАБЛОКИРОВАН",
+        "THEME": "ТЕМА",
+        "GROUPS": "ГРУППЫ",
+        "USE TIMER": "ТАЙМЕР",
+        "TIMER DEFAULT": "ТАЙМЕР ПО УМОЛЧАНИЮ",
+        "COUNTING": "ОТСЧЁТ",
+        "TIME LEFT": "ОСТАЛОСЬ",
+        "LAST PERFORMED": "ПОСЛЕДНИЙ ЗАПУСК",
+        "CONSOLE NAME": "НАЗВАНИЕ КОНСОЛИ",
+        "USERS": "ПОЛЬЗОВАТЕЛИ",
+        "MAC": "MAC",
+        "PORT": "ПОРТ",
+        "VERSION": "ВЕРСИЯ",
+        "STATUS": "СТАТУС",
+        "Groups": "Группы",
+        "Device register": "Реестр устройств",
+        "Device on off": "Включение устройства",
+        "All devices on off": "Все устройства включить или выключить",
+        "Automation on off": "Включение автоматизации",
+        "OTG enabled": "OTG включён",
+        "System log viewer": "Просмотр системного журнала",
+        "Save history": "Сохранять историю",
+        "Minimum change": "Минимальное изменение",
+        "Zigbee cluster": "Кластер Zigbee",
+        "Zigbee attribute": "Атрибут Zigbee",
+        "Reportable value type": "Тип передаваемого значения",
+        "Run click action": "Выполнить действие",
+        "Online": "В сети",
+        "Edit device": "Изменить устройство",
+        "DEVICE SOURCE": "ИСТОЧНИК УСТРОЙСТВА",
+        "Zigbee protocol": "Протокол Zigbee",
+        "MANUFACTURER": "ПРОИЗВОДИТЕЛЬ",
+        "CHANNELS": "КАНАЛЫ",
+        "Multichannel with parsing": "Мультиканал с разбором",
+        "User data fields": "Поля данных пользователя",
+        "Nullable": "Может быть пустым",
+        "Add field": "Добавить поле",
+        "Reported data": "Передаваемые данные",
+        "Custom commands": "Пользовательские команды",
+        "Has param": "Есть параметр",
+        "Param type": "Тип параметра",
+        "Const value": "Постоянное значение",
+        "Publish to MQTT": "Публиковать в MQTT",
+        "STATE": "СОСТОЯНИЕ",
+        "COMMAND": "КОМАНДА",
+        "AVAILABILITY": "ДОСТУПНОСТЬ",
+        "FULL CONTROL": "ПОЛНОЕ УПРАВЛЕНИЕ",
+        "DEBUG": "ОТЛАДКА",
+        "save history": "сохранять историю",
+        "min. change": "мин. изменение",
+        "Rebind": "Переназначить",
+        "Leave empty when editing to keep the current password. The stored hash is never shown.": "Оставьте пустым при редактировании, чтобы сохранить текущий пароль. Сохранённый хеш не показывается.",
+        "Edit devices": "Изменение устройств",
+        "Add devices": "Добавление устройств",
+        "Delete devices": "Удаление устройств",
+        "Edit users": "Управление пользователями",
+        "Console editor": "Редактор консолей",
+        "Scene editor": "Редактор сцен",
+        "Other device control": "Управление устройствами",
+        "Assigned consoles": "Назначенные консоли",
+        "Full access": "Полный доступ",
+        "Administrator": "Администратор",
+        "Edit devices": "Изменение устройств",
+        "Add devices": "Добавление устройств",
+        "Delete devices": "Удаление устройств",
+        "Manage users": "Управление пользователями",
+        "Edit consoles": "Изменение консолей",
+        "Edit scenes": "Изменение сцен",
+        "Control devices": "Управление устройствами",
+        "Monitor": "Мониторинг",
+        "Simple user": "Простой пользователь",
+        "Unrestricted access, including gateway settings.": "Неограниченный доступ, включая настройки шлюза.",
+        "What this person can change in the device register.": "Что этот человек может менять в реестре устройств.",
+        "Edit device settings": "Изменение настроек устройств",
+        "Control devices": "Управление устройствами",
+        "View status and history": "Просмотр статуса и истории",
+        "Content": "Контент",
+        "Build panels and scenes for the household.": "Создание панелей и сцен для дома.",
+        "Edit consoles": "Изменение консолей",
+        "Edit scenes": "Изменение сцен",
+        "Accounts": "Аккаунты",
+        "Invite and manage other people.": "Приглашение и управление пользователями.",
+        "Manage users": "Управление пользователями",
+        "Admin": "Администратор",
+        "Administrator": "Администратор",
+        "Console name": "Название консоли",
+        "Users": "Пользователи",
+        "Date and Time": "Дата и время",
+        "Main sections": "Основные разделы",
+        "Show all sections": "Все разделы",
+        "Use timer": "Таймер",
+        "Timer default": "Таймер по умолчанию",
+        "Counting": "Отсчёт",
+        "Time left": "Осталось",
+        "Last performed": "Последний запуск",
+        "Added": "Добавлен",
+        "Show": "Показать",
+        "Hide": "Скрыть",
+        "edit devices": "изменение устройств",
+        "add devices": "добавление устройств",
+        "delete devices": "удаление устройств",
+        "edit scenes": "изменение сцен",
+        "add scenes": "добавление сцен",
+        "delete scenes": "удаление сцен",
+        "edit consoles": "изменение консолей",
+        "add consoles": "добавление консолей",
+        "delete consoles": "удаление консолей",
+        "add users": "добавление пользователей",
+        "delete users": "удаление пользователей",
+        "NAME": "НАЗВАНИЕ",
+        "TYPE": "ТИП",
+        "BATTERY": "БАТАРЕЯ",
+        "ROUTER": "РОУТЕР",
+        "no": "нет",
+        "yes": "да",
+        "online": "в сети",
+        "disabled": "отключено",
+        "enabled": "включено",
+        "console editor": "редактор консолей",
+        "other device control": "управление устройствами",
+        "monitor": "мониторинг",
+        "edit users": "управление пользователями",
+        "system": "система",
+        "devices": "устройства",
+        "Router name": "Имя роутера",
+        "Network role": "Сетевая роль",
+        "Main": "Основной",
+        "Repeater": "Ретранслятор",
+        "Interconnect port": "Порт связи",
+        "checkAlive (sec)": "checkAlive (сек)",
+        "Changing role clears paired routers after two confirms.": "Смена роли очищает привязанные роутеры после двух подтверждений.",
+        "Main owns this interval and pushes it to Repeaters. Repeater marks Main dead after checkAlive + 30 s without a check, then holds outbound traffic in the interconnect queue.": "Основной роутер задаёт интервал и передаёт его ретрансляторам. Ретранслятор считает основной недоступным после checkAlive + 30 с без проверки и удерживает исходящий трафик в очереди связи.",
+        "Paired routers": "Привязанные роутеры",
+        "One network name for both modes: STA joins this name, AP advertises this name.": "Одно имя сети для обоих режимов: STA подключается к нему, AP раздаёт его.",
+        "Wi-Fi hostname only. Not used as the AP or STA network name.": "Только hostname Wi-Fi. Не используется как имя сети AP или STA.",
+        "SoftAP address. Used only when the radio is in AP mode. Default 192.168.0.1.": "Адрес SoftAP. Используется только в режиме AP. По умолчанию 192.168.0.1.",
+        "Network groups": "Группы сети",
+        "System groups": "Группы системы",
+        "Search devices": "Поиск устройств",
+        "Configure device": "Настроить устройство",
+        "Device parameters": "Параметры устройства",
+        "Device edit groups": "Группы настроек устройства",
+        "NWK": "NWK",
+        "Unsaved changes": "Несохранённые изменения",
+        "Restore skipped devices": "Восстановить пропущенные устройства",
+        "Confirm reboot": "Подтвердить перезагрузку",
+        "Confirm delete": "Подтвердить удаление",
+        "Confirm": "Подтвердить",
+        "Paired router": "Привязанный роутер",
+        "Pair router": "Привязать роутер",
+        "Leave empty to scan subnet": "Оставьте пустым для поиска в подсети",
+        "Pair to host": "Привязать к хосту",
+        "Confirm found router": "Подтвердить найденный роутер",
+        "Confirm restore settings": "Подтвердить восстановление настроек",
+        "Full backup options": "Параметры полного бэкапа",
+        "Full restore options": "Параметры полного восстановления",
+        "Wrong passphrase": "Неверная парольная фраза",
+        "Optional": "Необязательно",
+        "ON color": "Цвет ВКЛ",
+        "OFF color": "Цвет ВЫКЛ",
+        "Delete selected zone": "Удалить выбранную зону",
+        "Add pin": "Добавить точку",
+        "Remove selected pin": "Удалить выбранную точку",
+        "Add floor": "Добавить этаж",
+        "Floor height": "Высота этажа",
+        "Add wall": "Добавить стену",
+        "Add window": "Добавить окно",
+        "Add door": "Добавить дверь",
+        "Remove selected element": "Удалить выбранный элемент",
+        "View scene": "Просмотр сцены",
+        "Floor color": "Цвет пола",
+        "Wall thickness": "Толщина стены",
+        "Wall height": "Высота стены",
+        "Show title": "Показывать название",
+        "Status": "Статус",
+        "Room": "Комната",
+        "newest first": "сначала новые",
+        "Local": "Локально",
+        "local": "локально",
+        "router": "роутер",
+        "enddevice": "конечное устройство",
+        "mqtt": "MQTT",
+        "live ingest": "потоковая запись",
+        "Connected": "Подключено",
+        "Listening": "Прослушивание",
+        "connected": "подключено",
+        "listening": "прослушивание",
+        "off": "выкл",
+        "replace soon": "замените",
+        "rule armed": "правило включено",
+        "inspect": "открыть",
+        "All": "Все",
+        "All online": "Все на связи",
+        "No": "Нет",
+        "Yes": "Да",
+        "Atlas console": "Консоль Atlas",
+        "Mini-HA router": "Mini-HA роутер",
+        "Estate overview": "Обзор дома",
+        "Open devices": "Устройства",
+        "Open register": "Открыть список",
+        "Attention queue": "Требует внимания",
+        "Rooms": "Комнаты",
+        "Active": "Активно",
+        "Alerts": "Тревоги",
+        "Activity": "Активность",
+        "Automation health": "Состояние автоматизаций",
+        "Log": "Журнал",
+        "Manage": "Настройка",
+        "Inspect": "Открыть",
+        "All online": "Все на связи",
+        "Checking": "Проверка",
+        "Loading estate status…": "Загрузка состояния дома…",
+        "No open items. The estate is nominal.": "Открытых замечаний нет. Дом в норме.",
+        "No devices registered.": "Устройства не добавлены.",
+        "No activity recorded.": "Активности пока нет.",
+        "No automations configured.": "Автоматизации не настроены.",
+        "coordinator linked": "координатор связан",
+        "coordinator lost": "координатор потерян",
+        "topics": "топиков",
+        "clients": "клиентов",
+        "offline": "не в сети",
+        "open": "открыто",
+        "spaces": "помещений",
+        "armed": "включено",
+        "paused": "пауза",
+        "never ran": "не запускалась",
+        "recently": "недавно",
+        "Section": "Раздел",
+        "Device": "Устройство",
+        "Search devices, rooms, rules": "Поиск устройств, комнат и правил",
+        "Search devices, rooms and rules": "Поиск устройств, комнат и правил",
+        "Search devices, rooms and sections": "Поиск устройств, комнат и разделов",
+        "Search devices and actions": "Поиск устройств и действий",
+        "Nothing matches.": "Ничего не найдено.",
+        "Switch language": "Сменить язык",
+        "Switch theme": "Сменить тему",
+        "Switch to light theme": "Светлая тема",
+        "Switch to dark theme": "Тёмная тема",
+        "Estate health": "Состояние дома",
+        "Command palette": "Командная строка",
+        "Sort": "Сортировка",
+        "Filter": "Фильтр",
+        "All": "Все",
+        "Add": "Добавить",
+        "Add device": "Добавить устройство",
+        "Add user": "Добавить пользователя",
+        "Add scene": "Добавить сцену",
+        "Add console": "Добавить консоль",
+        "Add zone": "Добавить зону",
+        "Add floor": "Добавить этаж",
+        "Add wall": "Добавить стену",
+        "Add window": "Добавить окно",
+        "Add door": "Добавить дверь",
+        "Add pin": "Добавить точку",
+        "Add automation": "Добавить автоматизацию",
+        "Save": "Сохранить",
+        "Cancel": "Отмена",
+        "Delete": "Удалить",
+        "Edit": "Изменить",
+        "Close": "Закрыть",
+        "Apply": "Применить",
+        "Reset": "Сбросить",
+        "Restore": "Восстановить",
+        "Export": "Экспорт",
+        "Import": "Импорт",
+        "Full restore": "Полное восстановление",
+        "Full backup": "Полный бэкап",
+        "Full restore from backup": "Полное восстановление из бэкапа",
+        "Restore settings": "Восстановить настройки",
+        "Export all": "Экспорт всех",
+        "Import all": "Импорт всех",
+        "Sign in": "Войти",
+        "Sign out": "Выйти",
+        "Sign in failed": "Не удалось войти",
+        "Session expired": "Сессия истекла",
+        "Unauthorized": "Требуется вход",
+        "Invalid user name or password": "Неверное имя пользователя или пароль",
+        "Sign out of the control page?": "Выйти из панели управления?",
+        "User name": "Имя пользователя",
+        "Password": "Пароль",
+        "Remember me": "Запомнить меня",
+        "Disconnected": "Нет связи",
+        "Connection lost": "Связь потеряна",
+        "Reconnect": "Переподключиться",
+        "Connecting": "Подключение",
+        "Online": "В сети",
+        "Offline": "Не в сети",
+        "Connected": "Подключено",
+        "Listening": "Прослушивание",
+        "ON": "ВКЛ",
+        "OFF": "ВЫКЛ",
+        "OPEN": "ОТКР",
+        "CLOSED": "ЗАКР",
+        "LOCKED": "ЗАБЛОКИРОВАНО",
+        "UNLOCKED": "ОТКРЫТО",
+        "Active": "Активно",
+        "Inactive": "Неактивно",
+        "Enabled": "Включено",
+        "Disabled": "Отключено",
+        "Name": "Название",
+        "Type": "Тип",
+        "Router": "Роутер",
+        "Battery": "Батарея",
+        "RSSI": "RSSI",
+        "BSSID": "BSSID",
+        "MAC": "MAC",
+        "IP": "IP",
+        "URL": "URL",
+        "Port": "Порт",
+        "Channel": "Канал",
+        "Mode": "Режим",
+        "General": "Общее",
+        "Devices": "Устройства",
+        "Connections": "Подключения",
+        "Network": "Сеть",
+        "Free memory": "Свободная память",
+        "Free RAM": "Свободная память",
+        "Free PSRAM": "Свободная PSRAM",
+        "Action queue": "Очередь действий",
+        "CPU": "CPU",
+        "Host CPU0": "CPU хоста 0",
+        "Host CPU1": "CPU хоста 1",
+        "Internal database": "Внутренняя база",
+        "Entries": "Записей",
+        "Pages": "Страниц",
+        "PSRAM usage": "Использование PSRAM",
+        "rows stored": "строк сохранено",
+        "time before save": "время до сохранения",
+        "on-SD size": "размер на SD",
+        "On-flash history size": "История во flash",
+        "SD card": "SD-карта",
+        "Capacity Mb": "Объём, МБ",
+        "Free Mb": "Свободно, МБ",
+        "user data": "данные пользователя",
+        "File system": "Файловая система",
+        "Total capacity": "Общий объём",
+        "Free space": "Свободно",
+        "Config size": "Размер конфигурации",
+        "Scene size": "Размер сцен",
+        "Historical data size": "Размер истории",
+        "Zigbee devices": "Устройства Zigbee",
+        "Zigbee online": "Zigbee в сети",
+        "MQTT devices": "Устройства MQTT",
+        "MQTT online": "MQTT в сети",
+        "MQTT": "MQTT",
+        "Current mode": "Текущий режим",
+        "Active topics": "Активные топики",
+        "Web active connections": "Активные веб-подключения",
+        "Zigbee packets sent": "Пакетов Zigbee отправлено",
+        "MQTT packets sent": "Пакетов MQTT отправлено",
+        "Zigbee packets received": "Пакетов Zigbee получено",
+        "MQTT packets received": "Пакетов MQTT получено",
+        "Repeater packets sent": "Пакетов репитера отправлено",
+        "Repeater packets received": "Пакетов репитера получено",
+        "MQTT inbound connections": "Входящие MQTT",
+        "MQTT outbound connections": "Исходящие MQTT",
+        "Total inbound connections": "Всего входящих",
+        "Total outbound connections": "Всего исходящих",
+        "E-mail": "E-mail",
+        "E-mail status": "Статус e-mail",
+        "Last check": "Последняя проверка",
+        "Sent": "Отправлено",
+        "Queue": "Очередь",
+        "Online time": "Время работы",
+        "Router date / time": "Дата и время роутера",
+        "Master": "Хост",
+        "RF firmware": "Прошивка радио",
+        "WiFi": "Wi-Fi",
+        "Wi-Fi": "Wi-Fi",
+        "Signal": "Сигнал",
+        "Theme": "Тема",
+        "Light": "Светлая",
+        "Dark": "Тёмная",
+        "Language": "Язык",
+        "Full screen": "На весь экран",
+        "Exit full screen": "Выйти из полноэкранного режима",
+        "History": "История",
+        "Smooth": "Сглаживание",
+        "samples": "отсчётов",
+        "Range start": "Начало периода",
+        "Range end": "Конец периода",
+        "Previous period": "Предыдущий период",
+        "Next period": "Следующий период",
+        "No consoles are assigned to your account.": "Вам не назначено ни одной консоли.",
+        "No data": "Нет данных",
+        "No devices": "Нет устройств",
+        "No users": "Нет пользователей",
+        "Loading...": "Загрузка...",
+        "Loading…": "Загрузка…",
+        "Saved": "Сохранено",
+        "Save failed": "Не удалось сохранить",
+        "Delete failed": "Не удалось удалить",
+        "Command failed": "Команда не выполнена",
+        "Action target": "Цель действия",
+        "Action device": "Устройство действия",
+        "Device channel": "Канал устройства",
+        "Automation option": "Параметр автоматизации",
+        "Trigger device": "Устройство-триггер",
+        "Condition device": "Условие устройства",
+        "Unsaved changes": "Несохранённые изменения",
+        "Read-only": "Только чтение",
+        "Admin": "Администратор",
+        "Blocked": "Заблокирован",
+        "Roles": "Роли",
+        "Security": "Безопасность",
+        "Pair to host": "Привязать к хосту",
+        "Pair router": "Привязать роутер",
+        "Paired router": "Привязанный роутер",
+        "Discover": "Найти",
+        "Device parameters": "Параметры устройства",
+        "Configure device": "Настроить устройство",
+        "Device edit groups": "Группы настроек устройства",
+        "Setup": "Настройка",
+        "Settings": "Настройки",
+        "Update": "Обновление",
+        "Hardware": "Оборудование",
+        "Date and time": "Дата и время",
+        "Internal DB": "Внутренняя БД",
+        "Maintenance": "Обслуживание",
+        "Reboot": "Перезагрузка",
+        "REBOOT": "ПЕРЕЗАГРУЗКА",
+        "Confirm": "Подтвердить",
+        "Confirm reboot": "Подтвердить перезагрузку",
+        "Confirm delete": "Подтвердить удаление",
+        "Confirm reboot again": "Подтвердить перезагрузку ещё раз",
+        "Restore skipped devices": "Восстановить пропущенные устройства",
+        "Wrong passphrase": "Неверная фраза",
+        "Optional": "Необязательно",
+        "Left": "Слева",
+        "Right": "Справа",
+        "Top": "Сверху",
+        "Bottom": "Снизу",
+        "Center": "По центру",
+        "Horizontal align": "Горизонтальное выравнивание",
+        "Vertical align": "Вертикальное выравнивание",
+        "Gauge": "Индикатор",
+        "Vertical": "Вертикально",
+        "Remove": "Убрать",
+        "ON color": "Цвет ВКЛ",
+        "OFF color": "Цвет ВЫКЛ",
+        "Full backup options": "Параметры полного бэкапа",
+        "Full restore options": "Параметры полного восстановления",
+        "Snapshot URL": "URL снимка",
+        "Live URL": "URL трансляции",
+        "ONVIF": "ONVIF",
+        "Command": "Команда",
+        "IEEE": "IEEE",
+        "DEVICE CLASS": "КЛАСС УСТРОЙСТВА",
+        "Hist/delta": "История/дельта",
+        "Scroll tabs left": "Прокрутить вкладки влево",
+        "Scroll tabs right": "Прокрутить вкладки вправо",
+        "Delete selected zone": "Удалить выбранную зону",
+        "Remove selected pin": "Удалить выбранную точку",
+        "Remove selected element": "Удалить выбранный элемент",
+        "Floor height": "Высота этажа",
+        "Floor color": "Цвет пола",
+        "Wall thickness": "Толщина стены",
+        "Wall height": "Высота стены",
+        "Show title": "Показывать название",
+        "View scene": "Просмотр сцены",
+        "Camera": "Камера",
+        "User": "Пользователь",
+        "Administrator": "Администратор",
+        "Guest": "Гость",
+        "Owner": "Владелец",
+        "Family member": "Член семьи",
+        "Technician": "Техник",
+        "Blocked account": "Заблокированный аккаунт",
+        "Simple user": "Простой пользователь",
+        "Controls": "Управление",
+        "Monitor": "Мониторинг",
+        "Edit scene": "Изменить сцену",
+        "Delete scene": "Удалить сцену",
+        "Duplicate": "Дублировать",
+        "Rename": "Переименовать",
+        "Copy": "Копировать",
+        "Back": "Назад",
+        "Next": "Далее",
+        "Yes": "Да",
+        "No": "Нет",
+        "OK": "ОК",
+        "Try again": "Повторить",
+        "Retry": "Повторить",
+        "Details": "Подробности",
+        "Description": "Описание",
+        "Value": "Значение",
+        "Unit": "Единица",
+        "Default": "По умолчанию",
+        "Custom": "Другое",
+        "None": "Нет",
+        "Unknown": "Неизвестно",
+        "Error": "Ошибка",
+        "Warning": "Предупреждение",
+        "Success": "Готово"
+    };
+
+    function ruPlural(n, one, few, many) {
+        var mod10 = n % 10, mod100 = n % 100;
+        if (mod10 === 1 && mod100 !== 11) { return n + " " + one; }
+        if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) { return n + " " + few; }
+        return n + " " + many;
+    }
+    var PATTERNS = [
+        [/^(\d+)% free · (.+)$/, "$1% свободно · $2"],
+        [/^(\d+)d (\d+)h (\d+)m (\d+)s$/, "$1 д $2 ч $3 м $4 с"],
+        [/^(\d+) offline$/, "$1 не в сети"],
+        [/^(\d+) online$/, "$1 в сети"],
+        [/^(\d+) users?$/, function (m) { return m[1] + " " + ruPlural(Number(m[1]), "пользователь", "пользователя", "пользователей"); }],
+        [/^(\d+) devices?$/, function (m) { return m[1] + " устройств"; }],
+        [/^(\d+) topics$/, function (m) { return m[1] + " топиков"; }],
+        [/^(\d+) clients$/, function (m) { return m[1] + " клиентов"; }],
+        [/^last seen (.+)$/, "последняя связь $1"],
+        [/^Device · (.+)$/, "Устройство · $1"],
+        [/^Via (.+)$/, "Через $1"],
+        [/^Direct$/, "Напрямую"],
+        [/^(.+) is unreachable$/, "$1 недоступен"],
+        [/^(.+) battery (\d+)%$/, "$1: батарея $2%"],
+        [/^(.+) has never run$/, "$1 ещё не запускалась"],
+        [/^(\d+) topics · (\d+) clients$/, function (m) { return m[1] + " топиков · " + m[2] + " клиентов"; }],
+        [/^(.+) ingest · (\d+) MB heap$/, function (m) { return m[1] === "live" ? "потоковая запись" : m[1] + " ingest" + " · " + m[2] + " МБ heap"; }],
+        [/^(.*?) · (\d+) devices? needs? attention$/, function (m) { return m[1] + " · " + ruPlural(Number(m[2]), "устройство", "устройства", "устройств") + " требует внимания"; }],
+        [/^(\d+) device needs attention$/, function (m) { return ruPlural(Number(m[1]), "устройство", "устройства", "устройств") + " требует внимания"; }],
+        [/^(\d+) devices need attention$/, function (m) { return ruPlural(Number(m[1]), "устройство", "устройства", "устройств") + " требует внимания"; }],
+        [/^(\d+) spaces$/, "$1 помещений"],
+        [/^(\d+) armed$/, "$1 включено"],
+        [/^(\d+) open$/, "$1 открыто"],
+        [/^Delete user "(.+)"\?$/, "Удалить пользователя «$1»?"],
+        [/^Delete "(.+)"\?$/, "Удалить «$1»?"],
+        [/^Sign out of the control page\?$/, "Выйти из панели управления?"]
+    ];
+
+    var SKIP = "script,style,code,pre,textarea,.mdi,.mono,.log-viewer,[data-i18n-ignore],.atlas-activity-row .msg";
+    var textOriginals = new WeakMap();
+    var attrOriginals = new WeakMap();
+    var applying = false;
+    var lang = "en";
+
+    function normalize(value) {
+        return String(value == null ? "" : value).replace(/\s+/g, " ").trim();
+    }
+    function translateValue(value) {
+        if (!value) { return value; }
+        var lead = value.match(/^\s*/)[0];
+        var tail = value.match(/\s*$/)[0];
+        var core = value.trim();
+        if (!core) { return value; }
+        var translated = DICT_RU[core];
+        if (!translated && core.indexOf(", ") >= 0) {
+            var pieces = core.split(", ");
+            if (pieces.length > 1 && pieces.every(function (piece) { return Boolean(DICT_RU[piece]); })) {
+                translated = pieces.map(function (piece) { return DICT_RU[piece]; }).join(", ");
+            }
+        }
+        if (!translated) {
+            for (var i = 0; i < PATTERNS.length; i += 1) {
+                var match = core.match(PATTERNS[i][0]);
+                if (match) {
+                    translated = typeof PATTERNS[i][1] === "function" ? PATTERNS[i][1](match) : core.replace(PATTERNS[i][0], PATTERNS[i][1]);
+                    break;
+                }
+            }
+        }
+        return translated ? lead + translated + tail : value;
+    }
+    function skipped(node) {
+        var el = node.nodeType === 1 ? node : node.parentElement;
+        return !el || Boolean(el.closest(SKIP)) || Boolean(el.closest("[contenteditable='true']"));
+    }
+    function translateTextNode(node) {
+        if (skipped(node)) { return; }
+        if (!textOriginals.has(node)) { textOriginals.set(node, node.nodeValue); }
+        var source = textOriginals.get(node);
+        var next = translateValue(source);
+        if (node.nodeValue !== next) { node.nodeValue = next; }
+    }
+    function translateAttributes(el) {
+        if (!(el instanceof Element) || skipped(el)) { return; }
+        var attrs = ["placeholder", "title", "aria-label"];
+        if (!attrOriginals.has(el)) { attrOriginals.set(el, {}); }
+        var originals = attrOriginals.get(el);
+        attrs.forEach(function (attr) {
+            if (!el.hasAttribute(attr)) { return; }
+            if (!(attr in originals)) { originals[attr] = el.getAttribute(attr); }
+            var source = originals[attr];
+            var next = translateValue(source);
+            if (el.getAttribute(attr) !== next) { el.setAttribute(attr, next); }
+        });
+    }
+    function translateTree(root) {
+        if (!root) { return; }
+        if (root.nodeType === 3) { translateTextNode(root); return; }
+        if (root.nodeType !== 1 && root.nodeType !== 9) { return; }
+        if (root.nodeType === 1) { translateAttributes(root); }
+        var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+            acceptNode: function (node) {
+                if (node.nodeType === 3) { return skipped(node) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; }
+                return NodeFilter.FILTER_ACCEPT;
+            }
+        });
+        var node;
+        while ((node = walker.nextNode())) {
+            if (node.nodeType === 3) { translateTextNode(node); }
+            else { translateAttributes(node); }
+        }
+    }
+    function restoreTree(root) {
+        if (!root) { return; }
+        var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, null);
+        var node;
+        while ((node = walker.nextNode())) {
+            if (node.nodeType === 3 && textOriginals.has(node)) { node.nodeValue = textOriginals.get(node); }
+            if (node.nodeType === 1 && attrOriginals.has(node)) {
+                var originals = attrOriginals.get(node);
+                Object.keys(originals).forEach(function (attr) { if (node.hasAttribute(attr)) { node.setAttribute(attr, originals[attr]); } });
+            }
+        }
+    }
+    function updateToggles() {
+        var next = lang === "ru" ? "EN" : "RU";
+        var label = lang === "ru" ? "Switch to English" : "Переключить на русский";
+        document.querySelectorAll("#atlasLangToggle, #loginLangToggle, #userLangToggle").forEach(function (button) {
+            button.textContent = next;
+            button.setAttribute("aria-label", label);
+            button.setAttribute("title", label);
+        });
+    }
+    function apply(nextLang) {
+        lang = nextLang === "ru" ? "ru" : "en";
+        if (lang === "ru") { document.documentElement.lang = "ru"; } else { document.documentElement.lang = "en"; }
+        try { localStorage.setItem("miniha.lang", lang); } catch (e) {}
+        applying = true;
+        if (lang === "ru") { translateTree(document.body); } else { restoreTree(document.body); }
+        var userPage = window.location.pathname.indexOf("/user") >= 0;
+        document.title = lang === "ru"
+            ? (userPage ? "Панели управления" : "Mini-HA — маршрутизатор")
+            : (userPage ? "Control consoles" : "Mini-HA router");
+        applying = false;
+        updateToggles();
+        document.dispatchEvent(new CustomEvent("miniha:language", { detail: { lang: lang } }));
+    }
+    function setLanguage(next) { apply(next); }
+    function init() {
+        var query = new URLSearchParams(window.location.search).get("lang");
+        var stored = null;
+        try { stored = localStorage.getItem("miniha.lang"); } catch (e) {}
+        var initial = query === "ru" || query === "en" ? query : stored || ((navigator.language || "").toLowerCase().indexOf("ru") === 0 ? "ru" : "en");
+        document.querySelectorAll("#atlasLangToggle, #loginLangToggle, #userLangToggle").forEach(function (button) {
+            button.addEventListener("click", function () { setLanguage(lang === "ru" ? "en" : "ru"); });
+        });
+        apply(initial);
+        var observer = new MutationObserver(function (mutations) {
+            if (applying || lang !== "ru") { return; }
+            applying = true;
+            mutations.forEach(function (mutation) {
+                if (mutation.type === "childList") {
+                    mutation.addedNodes.forEach(function (node) {
+                        if (node.nodeType === 3) { textOriginals.set(node, node.nodeValue); translateTextNode(node); }
+                        else { translateTree(node); }
+                    });
+                } else if (mutation.type === "characterData") {
+                    if (!skipped(mutation.target)) {
+                        var previous = textOriginals.get(mutation.target);
+                        if (previous != null && translateValue(previous) === mutation.target.nodeValue) { return; }
+                        textOriginals.set(mutation.target, mutation.target.nodeValue);
+                        translateTextNode(mutation.target);
+                    }
+                } else if (mutation.type === "attributes") {
+                    var originals = attrOriginals.get(mutation.target) || {};
+                    var attr = mutation.attributeName;
+                    if (originals[attr] != null && translateValue(originals[attr]) === mutation.target.getAttribute(attr)) { return; }
+                    translateAttributes(mutation.target);
+                }
+            });
+            applying = false;
+        });
+        observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "title", "aria-label"] });
+        window.atlasI18n = { t: translateValue, setLang: setLanguage, getLang: function () { return lang; }, apply: function () { apply(lang); } };
+    }
+    if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", init); } else { init(); }
+})();
+
+</script>
 </body>
 </html>

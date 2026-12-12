@@ -1,0 +1,48 @@
+{
+ "generatedAt": "2026-12-12T18:00:36.466136",
+ "views": [
+  {
+   "viewport": "1440",
+   "lang": "en",
+   "sections": 13,
+   "horizontalOverflow": 0,
+   "pageErrors": 0
+  },
+  {
+   "viewport": "1440",
+   "lang": "ru",
+   "sections": 13,
+   "horizontalOverflow": 0,
+   "pageErrors": 0
+  },
+  {
+   "viewport": "834",
+   "lang": "en",
+   "sections": 13,
+   "horizontalOverflow": 0,
+   "pageErrors": 0
+  },
+  {
+   "viewport": "834",
+   "lang": "ru",
+   "sections": 13,
+   "horizontalOverflow": 0,
+   "pageErrors": 0
+  },
+  {
+   "viewport": "390",
+   "lang": "en",
+   "sections": 13,
+   "horizontalOverflow": 0,
+   "pageErrors": 0
+  },
+  {
+   "viewport": "390",
+   "lang": "ru",
+   "sections": 13,
+   "horizontalOverflow": 0,
+   "pageErrors": 0
+  }
+ ],
+ "totalSections": 78
+}

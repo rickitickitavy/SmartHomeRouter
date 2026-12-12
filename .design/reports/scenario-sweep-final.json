@@ -1,0 +1,450 @@
+{
+ "scenarios": 33,
+ "sections": [
+  "overview",
+  "devices",
+  "place",
+  "automation",
+  "status",
+  "network",
+  "security",
+  "account",
+  "cameras",
+  "scenes",
+  "consoles",
+  "interconnect",
+  "system"
+ ],
+ "results": [
+  {
+   "id": "default",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "empty",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "first-run",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "sparse",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "dense",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "content-stress",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "loading",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "loading-devices",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "error-server",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/user",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "error-partial",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "error-unauthorized",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "error-forbidden",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "error-not-found",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "error-rate-limit",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "error-network",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "error-timeout",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "role-owner",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "role-manager",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "role-member",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/user",
+    "hasDashboard": true,
+    "overflow": 0
+   },
+   "isUserPage": true
+  },
+  {
+   "id": "role-viewer",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/user",
+    "hasDashboard": true,
+    "overflow": 0
+   },
+   "isUserPage": true
+  },
+  {
+   "id": "role-simple",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/user",
+    "hasDashboard": true,
+    "overflow": 0
+   },
+   "isUserPage": true
+  },
+  {
+   "id": "role-technician",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "role-blocked",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/user",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "login",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/user",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "domain-offline",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "domain-low-battery",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "domain-pairing",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "domain-updating",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "domain-cover-mid",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "domain-command-pending",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "domain-command-failed",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "domain-no-consoles",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  },
+  {
+   "id": "message-error",
+   "errors": [],
+   "overflow": 0,
+   "unresolved": [],
+   "overlays": [],
+   "userRoute": {
+    "path": "/user",
+    "hasDashboard": false,
+    "overflow": 0
+   },
+   "isUserPage": false
+  }
+ ],
+ "failures": []
+}

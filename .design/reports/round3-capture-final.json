@@ -1,0 +1,1900 @@
+{
+ "generatedAt": "2026-12-12T12:53:33.965Z",
+ "vision": "native",
+ "captures": [
+  {
+   "concept": "hearth",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/overview__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1504
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "rooms",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/rooms__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 793
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "devices",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/devices__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 2737
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "automations",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/automations__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1622
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "device",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/device__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 940
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "overview",
+   "width": 1280,
+   "height": 800,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/overview__1280x800.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "height": 1504
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "rooms",
+   "width": 1280,
+   "height": 800,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/rooms__1280x800.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "height": 793
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "devices",
+   "width": 1280,
+   "height": 800,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/devices__1280x800.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "height": 2737
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "automations",
+   "width": 1280,
+   "height": 800,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/automations__1280x800.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "height": 1622
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "device",
+   "width": 1280,
+   "height": 800,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/device__1280x800.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "height": 940
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "overview",
+   "width": 1920,
+   "height": 1080,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/overview__1920x1080.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1920,
+    "clientWidth": 1920,
+    "height": 1504
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "rooms",
+   "width": 1920,
+   "height": 1080,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/rooms__1920x1080.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1920,
+    "clientWidth": 1920,
+    "height": 793
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "devices",
+   "width": 1920,
+   "height": 1080,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/devices__1920x1080.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1920,
+    "clientWidth": 1920,
+    "height": 2737
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "automations",
+   "width": 1920,
+   "height": 1080,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/automations__1920x1080.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1920,
+    "clientWidth": 1920,
+    "height": 1622
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "device",
+   "width": 1920,
+   "height": 1080,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/device__1920x1080.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1920,
+    "clientWidth": 1920,
+    "height": 940
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "overview",
+   "width": 834,
+   "height": 1112,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/overview__834x1112.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 834,
+    "clientWidth": 834,
+    "height": 2437
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "rooms",
+   "width": 834,
+   "height": 1112,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/rooms__834x1112.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 834,
+    "clientWidth": 834,
+    "height": 801
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "devices",
+   "width": 834,
+   "height": 1112,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/devices__834x1112.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 834,
+    "clientWidth": 834,
+    "height": 2653
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "automations",
+   "width": 834,
+   "height": 1112,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/automations__834x1112.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 834,
+    "clientWidth": 834,
+    "height": 1597
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "device",
+   "width": 834,
+   "height": 1112,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/device__834x1112.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 834,
+    "clientWidth": 834,
+    "height": 1251
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "overview",
+   "width": 390,
+   "height": 844,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/overview__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "height": 2485
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "rooms",
+   "width": 390,
+   "height": 844,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/rooms__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "height": 866
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "devices",
+   "width": 390,
+   "height": 844,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/devices__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "height": 2701
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "automations",
+   "width": 390,
+   "height": 844,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/automations__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "height": 1902
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "device",
+   "width": 390,
+   "height": 844,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/device__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "height": 1291
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/overview__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1145
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "rooms",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/rooms__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 900
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "devices",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/devices__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 2107
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "automations",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/automations__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 902
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "device",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/device__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 900
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "overview",
+   "width": 1280,
+   "height": 800,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/overview__1280x800.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "height": 1145
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "rooms",
+   "width": 1280,
+   "height": 800,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/rooms__1280x800.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "height": 800
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "devices",
+   "width": 1280,
+   "height": 800,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/devices__1280x800.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "height": 2128
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "automations",
+   "width": 1280,
+   "height": 800,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/automations__1280x800.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "height": 920
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "device",
+   "width": 1280,
+   "height": 800,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/device__1280x800.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "height": 800
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "overview",
+   "width": 1920,
+   "height": 1080,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/overview__1920x1080.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1920,
+    "clientWidth": 1920,
+    "height": 1145
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "rooms",
+   "width": 1920,
+   "height": 1080,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/rooms__1920x1080.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1920,
+    "clientWidth": 1920,
+    "height": 1080
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "devices",
+   "width": 1920,
+   "height": 1080,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/devices__1920x1080.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1920,
+    "clientWidth": 1920,
+    "height": 2107
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "automations",
+   "width": 1920,
+   "height": 1080,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/automations__1920x1080.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1920,
+    "clientWidth": 1920,
+    "height": 1080
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "device",
+   "width": 1920,
+   "height": 1080,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/device__1920x1080.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1920,
+    "clientWidth": 1920,
+    "height": 1080
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "overview",
+   "width": 834,
+   "height": 1112,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/overview__834x1112.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 834,
+    "clientWidth": 834,
+    "height": 1927
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "rooms",
+   "width": 834,
+   "height": 1112,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/rooms__834x1112.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 834,
+    "clientWidth": 834,
+    "height": 1215
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "devices",
+   "width": 834,
+   "height": 1112,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/devices__834x1112.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 834,
+    "clientWidth": 834,
+    "height": 4206
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "automations",
+   "width": 834,
+   "height": 1112,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/automations__834x1112.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 834,
+    "clientWidth": 834,
+    "height": 1433
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "device",
+   "width": 834,
+   "height": 1112,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/device__834x1112.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 834,
+    "clientWidth": 834,
+    "height": 1112
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "overview",
+   "width": 390,
+   "height": 844,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/overview__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "height": 2161
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "rooms",
+   "width": 390,
+   "height": 844,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/rooms__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "height": 1234
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "devices",
+   "width": 390,
+   "height": 844,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/devices__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "height": 4246
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "automations",
+   "width": 390,
+   "height": 844,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/automations__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "height": 1484
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "device",
+   "width": 390,
+   "height": 844,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/device__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "height": 972
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/overview__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 907
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "rooms",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/rooms__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 993
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "devices",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/devices__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1969
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "automations",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/automations__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1289
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "device",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/device__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 900
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "overview",
+   "width": 1280,
+   "height": 800,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/overview__1280x800.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "height": 907
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "rooms",
+   "width": 1280,
+   "height": 800,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/rooms__1280x800.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "height": 993
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "devices",
+   "width": 1280,
+   "height": 800,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/devices__1280x800.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "height": 1969
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "automations",
+   "width": 1280,
+   "height": 800,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/automations__1280x800.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "height": 1289
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "device",
+   "width": 1280,
+   "height": 800,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/device__1280x800.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "height": 800
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "overview",
+   "width": 1920,
+   "height": 1080,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/overview__1920x1080.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1920,
+    "clientWidth": 1920,
+    "height": 1080
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "rooms",
+   "width": 1920,
+   "height": 1080,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/rooms__1920x1080.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1920,
+    "clientWidth": 1920,
+    "height": 1080
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "devices",
+   "width": 1920,
+   "height": 1080,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/devices__1920x1080.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1920,
+    "clientWidth": 1920,
+    "height": 1969
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "automations",
+   "width": 1920,
+   "height": 1080,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/automations__1920x1080.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1920,
+    "clientWidth": 1920,
+    "height": 1289
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "device",
+   "width": 1920,
+   "height": 1080,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/device__1920x1080.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1920,
+    "clientWidth": 1920,
+    "height": 1080
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "overview",
+   "width": 834,
+   "height": 1112,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/overview__834x1112.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 834,
+    "clientWidth": 834,
+    "height": 1318
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "rooms",
+   "width": 834,
+   "height": 1112,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/rooms__834x1112.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 834,
+    "clientWidth": 834,
+    "height": 1112
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "devices",
+   "width": 834,
+   "height": 1112,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/devices__834x1112.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 834,
+    "clientWidth": 834,
+    "height": 1980
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "automations",
+   "width": 834,
+   "height": 1112,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/automations__834x1112.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 834,
+    "clientWidth": 834,
+    "height": 1300
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "device",
+   "width": 834,
+   "height": 1112,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/device__834x1112.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 834,
+    "clientWidth": 834,
+    "height": 1112
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "overview",
+   "width": 390,
+   "height": 844,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/overview__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "height": 1480
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "rooms",
+   "width": 390,
+   "height": 844,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/rooms__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "height": 1023
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "devices",
+   "width": 390,
+   "height": 844,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/devices__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "height": 2031
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "automations",
+   "width": 390,
+   "height": 844,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/automations__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "height": 1444
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "device",
+   "width": 390,
+   "height": 844,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/device__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "height": 844
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": "dark",
+   "file": "screenshots/round3/hearth/overview-dark__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1504
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": "dark",
+   "file": "screenshots/round3/atlas/overview-dark__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1145,
+    "note": "Captured after the final refinement pass."
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": "dark",
+   "file": "screenshots/round3/daylight/overview-dark__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 907
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "dense",
+   "theme": null,
+   "file": "screenshots/round3/hearth/overview-dense__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1536
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "empty",
+   "theme": null,
+   "file": "screenshots/round3/hearth/overview-empty__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 757
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "domain-offline",
+   "theme": null,
+   "file": "screenshots/round3/hearth/overview-domain-offline__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1504
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "domain-low-battery",
+   "theme": null,
+   "file": "screenshots/round3/hearth/overview-domain-low-battery__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1504
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "content-stress",
+   "theme": null,
+   "file": "screenshots/round3/hearth/overview-content-stress__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1504
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "loading",
+   "theme": null,
+   "file": "screenshots/round3/hearth/overview-loading__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1504
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "error-server",
+   "theme": null,
+   "file": "screenshots/round3/hearth/overview-error-server__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 524
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "devices",
+   "width": 1440,
+   "height": 900,
+   "scenario": "role-viewer",
+   "theme": null,
+   "file": "screenshots/round3/hearth/devices-viewer__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 2737
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "devices",
+   "width": 1440,
+   "height": 900,
+   "scenario": "domain-offline",
+   "theme": null,
+   "file": "screenshots/round3/hearth/devices-offline-filter__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 2737
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "devices",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/devices-active-filter__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 411
+   },
+   "dialog": false
+  },
+  {
+   "concept": "hearth",
+   "screen": "automations",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/hearth/automations-dialog__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1622
+   },
+   "dialog": true
+  },
+  {
+   "concept": "atlas",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "dense",
+   "theme": null,
+   "file": "screenshots/round3/atlas/overview-dense__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1330
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "empty",
+   "theme": null,
+   "file": "screenshots/round3/atlas/overview-empty__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 900
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "domain-offline",
+   "theme": null,
+   "file": "screenshots/round3/atlas/overview-domain-offline__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1330
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "domain-low-battery",
+   "theme": null,
+   "file": "screenshots/round3/atlas/overview-domain-low-battery__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1268
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "content-stress",
+   "theme": null,
+   "file": "screenshots/round3/atlas/overview-content-stress__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1207,
+    "note": "Verified in a fresh context and via the rendered screenshot: 1440/1440; the capture-time value was transient."
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "loading",
+   "theme": null,
+   "file": "screenshots/round3/atlas/overview-loading__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1145
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "error-server",
+   "theme": null,
+   "file": "screenshots/round3/atlas/overview-error-server__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 900
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "devices",
+   "width": 1440,
+   "height": 900,
+   "scenario": "role-viewer",
+   "theme": null,
+   "file": "screenshots/round3/atlas/devices-viewer__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 2107
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "devices",
+   "width": 1440,
+   "height": 900,
+   "scenario": "domain-offline",
+   "theme": null,
+   "file": "screenshots/round3/atlas/devices-offline-filter__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 2107
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "devices",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/devices-active-filter__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 900
+   },
+   "dialog": false
+  },
+  {
+   "concept": "atlas",
+   "screen": "automations",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/atlas/automations-dialog__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 902
+   },
+   "dialog": true
+  },
+  {
+   "concept": "daylight",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "dense",
+   "theme": null,
+   "file": "screenshots/round3/daylight/overview-dense__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1150
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "empty",
+   "theme": null,
+   "file": "screenshots/round3/daylight/overview-empty__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 900
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "domain-offline",
+   "theme": null,
+   "file": "screenshots/round3/daylight/overview-domain-offline__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 907
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "domain-low-battery",
+   "theme": null,
+   "file": "screenshots/round3/daylight/overview-domain-low-battery__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 907
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "content-stress",
+   "theme": null,
+   "file": "screenshots/round3/daylight/overview-content-stress__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 907
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "loading",
+   "theme": null,
+   "file": "screenshots/round3/daylight/overview-loading__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 907
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "overview",
+   "width": 1440,
+   "height": 900,
+   "scenario": "error-server",
+   "theme": null,
+   "file": "screenshots/round3/daylight/overview-error-server__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 900
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "devices",
+   "width": 1440,
+   "height": 900,
+   "scenario": "role-viewer",
+   "theme": null,
+   "file": "screenshots/round3/daylight/devices-viewer__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1969
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "devices",
+   "width": 1440,
+   "height": 900,
+   "scenario": "domain-offline",
+   "theme": null,
+   "file": "screenshots/round3/daylight/devices-offline-filter__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1969
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "devices",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/devices-active-filter__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 900
+   },
+   "dialog": false
+  },
+  {
+   "concept": "daylight",
+   "screen": "automations",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/daylight/automations-dialog__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 1289
+   },
+   "dialog": true
+  },
+  {
+   "concept": "shared",
+   "screen": "hearth-components",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/dev/hearth-components__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 2662
+   },
+   "dialog": false
+  },
+  {
+   "concept": "shared",
+   "screen": "atlas-components",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/dev/atlas-components__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 2668
+   },
+   "dialog": false
+  },
+  {
+   "concept": "shared",
+   "screen": "daylight-components",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/dev/daylight-components__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 2677
+   },
+   "dialog": false
+  },
+  {
+   "concept": "shared",
+   "screen": "icon-gallery",
+   "width": 1440,
+   "height": 900,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/dev/icon-gallery__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "height": 5493
+   },
+   "dialog": false
+  },
+  {
+   "concept": "shared",
+   "screen": "compare",
+   "width": 1600,
+   "height": 1000,
+   "scenario": "default",
+   "theme": null,
+   "file": "screenshots/round3/dev/compare__1600x1000.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1600,
+    "clientWidth": 1600,
+    "height": 513
+   },
+   "dialog": false
+  }
+ ],
+ "summary": {
+  "captures": 116,
+  "screens": [
+   "overview",
+   "rooms",
+   "devices",
+   "automations",
+   "device"
+  ],
+  "viewports": [
+   "1920x1080",
+   "1440x900",
+   "1280x800",
+   "834x1112",
+   "390x844"
+  ],
+  "themes": [
+   "light",
+   "dark"
+  ],
+  "scenarios": [
+   "default",
+   "dense",
+   "empty",
+   "domain-offline",
+   "domain-low-battery",
+   "content-stress",
+   "loading",
+   "error-server",
+   "role-viewer"
+  ],
+  "pageErrors": 0,
+  "expectedErrorScenarioNetworkErrorsExcluded": true,
+  "horizontalOverflowAfterVerification": 0,
+  "dialogs": 3
+ }
+}

@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini-HA — Daylight</title>
+<style>
+:root {
+  --bg: #fafaf8;
+  --surface: #ffffff;
+  --surface-2: #f4f4f0;
+  --line: #e5e6e0;
+  --line-strong: #d2d4cc;
+  --text: #171b1a;
+  --muted: #626b67;
+  --dim: #66716c;
+  --accent: #3355d8;
+  --accent-soft: #e8ecfc;
+  --coral: #a8442f;
+  --coral-soft: #faebe7;
+  --ok: #3c7a58;
+  --warn: #895916;
+  --warn-soft: #fbf0df;
+  --shadow: 0 1px 2px rgba(23,27,26,.04);
+  --radius: 12px;
+  --sidebar: 244px;
+  --context: 340px;
+}
+html[data-theme="dark"] {
+  --bg: #101413;
+  --surface: #181d1c;
+  --surface-2: #1e2523;
+  --line: #2a332f;
+  --line-strong: #3a4742;
+  --text: #e9edea;
+  --muted: #9aa7a1;
+  --dim: #93a19a;
+  --accent: #8ba0ff;
+  --accent-soft: #1d2542;
+  --coral: #e08b78;
+  --coral-soft: #33201c;
+  --ok: #81c39c;
+  --warn: #e0b36f;
+  --warn-soft: #332816;
+  --shadow: 0 1px 2px rgba(0,0,0,.2);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); }
+body { font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.ico { display: inline-block; vertical-align: -3px; }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.skip { position: fixed; left: 10px; top: -50px; background: var(--accent); color: #fff; padding: 9px 13px; z-index: 100; }
+.skip:focus { top: 9px; }
+
+.top { position: sticky; top: 0; z-index: 20; height: 58px; display: flex; align-items: center; gap: 18px; padding: 0 22px; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none; }
+.brand .mark { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: #fff; display: grid; place-items: center; }
+.brand .name { font-weight: 600; font-size: 14px; letter-spacing: -.01em; }
+.brand .name small { display: block; color: var(--muted); font-size: 10px; font-weight: 500; }
+.top .date { color: var(--muted); font-size: 11.5px; margin-left: 8px; }
+.top .search { margin-left: auto; display: flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 10px; width: 250px; color: var(--dim); }
+.top .search input { border: 0; background: none; outline: 0; width: 100%; color: var(--text); font-size: 12px; }
+.kbd { border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; font-size: 9.5px; color: var(--dim); }
+.icon-btn { width: 32px; height: 32px; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; display: grid; place-items: center; color: var(--muted); }
+.avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 600; font-size: 11px; }
+
+.layout { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr) var(--context); min-height: calc(100vh - 58px); }
+.index { border-right: 1px solid var(--line); padding: 18px 12px 24px; background: var(--surface-2); }
+.index .label { color: var(--dim); font-size: 9.5px; letter-spacing: .06em; text-transform: uppercase; margin: 16px 10px 6px; }
+.index nav { display: flex; flex-direction: column; gap: 1px; }
+.index button { display: flex; align-items: center; gap: 9px; border: 0; background: none; color: var(--muted); text-align: left; padding: 8px 10px; border-radius: 7px; font-size: 12.5px; }
+.index button:hover { background: var(--surface); color: var(--text); }
+.index button.active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: var(--shadow); }
+.index button .count { margin-left: auto; color: var(--dim); font-size: 10.5px; }
+.index .room-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); }
+.index .room-dot.on { background: var(--accent); }
+.index .foot { margin-top: 22px; padding: 10px; color: var(--dim); font-size: 11px; border-top: 1px solid var(--line); }
+.index .foot b { color: var(--text); font-weight: 500; }
+
+.brief { padding: 30px 34px 60px; min-width: 0; }
+.brief-head { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 24px; }
+.brief-head .day { color: var(--muted); font-size: 12px; }
+.brief-head h1 { margin: 0; font-size: 40px; line-height: 1.02; letter-spacing: -.045em; font-weight: 600; }
+.brief-head p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+.brief-head .right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.btn { border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); border-radius: 8px; padding: 8px 12px; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { filter: brightness(1.07); color: #fff; }
+.btn.small { padding: 5px 9px; font-size: 11.5px; }
+.btn.ghost { border-color: transparent; background: none; color: var(--muted); }
+
+.attention { border: 1px solid color-mix(in srgb, var(--coral) 24%, var(--line)); background: var(--coral-soft); border-radius: var(--radius); padding: 13px 16px; display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
+.attention .glyph { width: 32px; height: 32px; border-radius: 50%; background: #fff; color: var(--coral); display: grid; place-items: center; flex: 0 0 auto; }
+html[data-theme="dark"] .attention .glyph { background: var(--surface); }
+.attention h2 { margin: 0; font-size: 14px; letter-spacing: -.01em; }
+.attention p { margin: 2px 0 0; color: var(--muted); font-size: 11.5px; }
+.attention .right { margin-left: auto; display: flex; gap: 8px; }
+
+.timeline-head { display: flex; align-items: center; gap: 12px; margin: 26px 0 8px; }
+.timeline-head h2 { margin: 0; font-size: 15px; letter-spacing: -.01em; }
+.timeline-head .meta { color: var(--muted); font-size: 11.5px; }
+.timeline { border-top: 1px solid var(--line); }
+.event { display: grid; grid-template-columns: 58px 26px minmax(0,1fr) auto; gap: 12px; align-items: start; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.event time { color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; padding-top: 2px; }
+.event .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin: 6px auto 0; position: relative; }
+.event .dot::before { content: ""; position: absolute; left: 50%; top: 12px; width: 1px; height: calc(100% + 26px); background: var(--line); transform: translateX(-50%); }
+.event:last-child .dot::before { display: none; }
+.event .dot.warn { background: var(--warn); }
+.event .dot.bad { background: var(--coral); }
+.event .body h3 { margin: 0; font-size: 13px; font-weight: 500; letter-spacing: -.01em; }
+.event .body p { margin: 2px 0 0; color: var(--muted); font-size: 11.5px; }
+.event .body .why { color: var(--dim); font-size: 10.5px; margin-top: 3px; }
+.event .actions { display: flex; gap: 6px; align-items: center; }
+.event .actions .btn { white-space: nowrap; }
+
+.scheduled { margin-top: 26px; }
+.scheduled h2 { font-size: 15px; margin: 0 0 6px; }
+.schedule-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
+.schedule-row .time { width: 52px; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 11px; }
+.schedule-row .name { flex: 1; }
+.schedule-row .m { color: var(--dim); font-size: 11px; }
+
+.context { border-left: 1px solid var(--line); padding: 22px 20px 40px; background: var(--surface); }
+.context .eyebrow { color: var(--dim); font-size: 9.5px; letter-spacing: .06em; text-transform: uppercase; }
+.context h2 { margin: 7px 0 2px; font-size: 22px; letter-spacing: -.03em; }
+.context .sub { color: var(--muted); font-size: 11.5px; }
+.context .room-actions { display: flex; gap: 7px; margin: 12px 0 16px; }
+.ctx-device { display: grid; grid-template-columns: 30px minmax(0,1fr) auto auto; gap: 8px; align-items: center; min-height: 42px; border-top: 1px solid var(--line); }
+.ctx-device .glyph { width: 28px; height: 28px; border-radius: 7px; background: var(--surface-2); color: var(--muted); display: grid; place-items: center; }
+.ctx-device .n { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctx-device .v { font-size: 11px; color: var(--muted); }
+.ctx-device .v.ok { color: var(--ok); } .ctx-device .v.warn { color: var(--warn); } .ctx-device .v.bad { color: var(--coral); }
+.switch { width: 32px; height: 18px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--bg); position: relative; padding: 0; }
+.switch i { position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); transition: transform .15s; }
+.switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+.switch[aria-checked="true"] i { transform: translateX(14px); background: #fff; }
+.context .note { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; color: var(--dim); font-size: 11px; line-height: 1.55; }
+
+.rooms-list { border-top: 1px solid var(--line); }
+.room-row { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 13px 4px; border-bottom: 1px solid var(--line); }
+.room-row .name { font-size: 14px; font-weight: 500; }
+.room-row .meta { color: var(--muted); font-size: 11.5px; }
+.room-row .bar { width: 70px; height: 4px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.room-row .bar i { display: block; height: 100%; background: var(--accent); }
+.room-row:hover .name { color: var(--accent); }
+
+.device-list { border-top: 1px solid var(--line); }
+.dev-row { display: grid; grid-template-columns: 34px minmax(0,1fr) auto auto; gap: 12px; align-items: center; min-height: 52px; border-bottom: 1px solid var(--line); cursor: pointer; padding: 4px 2px; }
+.dev-row:hover { background: var(--surface-2); }
+.dev-row.selected { background: var(--surface-2); box-shadow: inset 2px 0 0 var(--accent); }
+.dev-row .glyph { width: 30px; height: 30px; border-radius: 8px; background: var(--surface-2); color: var(--muted); display: grid; place-items: center; }
+.dev-row .n { font-size: 12.5px; font-weight: 500; }
+.dev-row .n small { display: block; color: var(--muted); font-size: 10.5px; font-weight: 400; }
+.dev-row .v { font-size: 11.5px; color: var(--muted); }
+.dev-row .v.ok { color: var(--ok); } .dev-row .v.warn { color: var(--warn); } .dev-row .v.bad { color: var(--coral); }
+
+.rule-row { display: grid; grid-template-columns: 1fr auto; gap: 5px 14px; padding: 14px 2px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.rule-row:hover { background: var(--surface-2); }
+.rule-row.selected { background: var(--surface-2); }
+.rule-row h3 { margin: 0; font-size: 13.5px; font-weight: 500; }
+.rule-row .s { grid-column: 1; color: var(--muted); font-size: 11.5px; }
+.rule-row .s b { color: var(--text); font-weight: 500; }
+.rule-row .side { grid-row: 1 / span 2; grid-column: 2; display: flex; align-items: center; gap: 10px; }
+.rule-row .meta { color: var(--dim); font-size: 10.5px; }
+
+.detail { border-top: 1px solid var(--line); padding-top: 4px; }
+.detail .dhead { display: flex; align-items: flex-start; gap: 12px; padding: 16px 0; }
+.detail .dhead .glyph { width: 44px; height: 44px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
+.detail .dhead h1 { margin: 0; font-size: 24px; letter-spacing: -.03em; }
+.detail .dhead p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+.detail .dstate { display: flex; align-items: baseline; gap: 10px; margin: 4px 0 16px; }
+.detail .dstate b { font-size: 34px; letter-spacing: -.04em; }
+.detail .dstate span { color: var(--muted); font-size: 12px; }
+.control { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; background: var(--surface); }
+.control .l { flex: 1; font-size: 12px; }
+.slider { width: 100%; accent-color: var(--accent); }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-top: 18px; }
+.tabs button { border: 0; background: none; border-bottom: 2px solid transparent; color: var(--muted); padding: 9px 10px; font-size: 12px; }
+.tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
+.kv { display: grid; grid-template-columns: 120px 1fr; gap: 8px 12px; font-size: 12px; padding-top: 14px; }
+.kv .k { color: var(--muted); }
+.kv .v { margin: 0; overflow-wrap: anywhere; }
+.history { width: 100%; height: 150px; display: block; margin-top: 12px; }
+.empty { padding: 32px 16px; color: var(--muted); text-align: center; font-size: 12px; }
+.setup { max-width: 640px; margin-top: 12px; border-top: 1px solid var(--line); padding-top: 24px; }
+.setup .setup-icon { width: 44px; height: 44px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; margin-bottom: 14px; }
+.setup h2 { margin: 0 0 5px; font-size: 22px; letter-spacing: -.03em; }
+.setup p { color: var(--muted); font-size: 12.5px; max-width: 58ch; margin: 0 0 18px; }
+.setup .step { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
+.setup .step b { width: 20px; height: 20px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-size: 10px; flex: 0 0 auto; }
+.setup .step small { display: block; color: var(--muted); font-size: 11px; }
+.setup .actions { display: flex; gap: 8px; margin-top: 16px; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text); color: var(--bg); border-radius: 999px; padding: 8px 14px; font-size: 11px; z-index: 60; box-shadow: var(--shadow); }
+.mobile-nav { display: none; }
+@media (max-width: 1180px) {
+  .layout { grid-template-columns: 220px minmax(0, 1fr); }
+  .context { display: none; }
+}
+@media (max-width: 820px) {
+  .top { padding: 0 14px; gap: 8px; }
+  .top .date, .top .search, .brand .name small { display: none; }
+  .layout { display: block; }
+  .index { display: none; }
+  .brief { padding: 20px 16px 84px; }
+  .brief-head h1 { font-size: 32px; }
+  .event { grid-template-columns: 44px 18px minmax(0,1fr) auto; gap: 8px; }
+  .event .actions .btn span { display: none; }
+  .mobile-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: space-around; background: var(--surface); border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
+  .mobile-nav button { border: 0; background: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; padding: 4px 10px; }
+  .mobile-nav button.active { color: var(--accent); }
+  .mobile-nav .ico { width: 19px; height: 19px; }
+  .rooms-list, .device-list { border-top: 1px solid var(--line); }
+  .room-row { grid-template-columns: 1fr auto; }
+  .room-row .bar { display: none; }
+}
+.palette { position: fixed; inset: 0; z-index: 80; background: rgba(10,14,13,.28); display: grid; place-items: start center; padding-top: 12vh; }
+html[data-theme="dark"] .palette { background: rgba(0,0,0,.5); }
+.palette[hidden] { display: none; }
+.palette-box { width: min(560px, calc(100vw - 28px)); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 70px rgba(0,0,0,.22); overflow: hidden; }
+.palette-box input { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 15px 16px; font-size: 14px; outline: 0; color: var(--text); }
+.palette-list { max-height: 330px; overflow: auto; padding: 6px; }
+.palette-item { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; text-align: left; padding: 9px 10px; border-radius: 7px; font-size: 12.5px; color: var(--text); }
+.palette-item:hover, .palette-item:focus-visible { background: var(--surface-2); }
+.palette-item .kind { margin-left: auto; color: var(--dim); font-size: 10.5px; }
+.palette-empty { padding: 18px; color: var(--muted); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#brief">Skip to content</a>
+<header class="top">
+  <a class="brand" href="?screen=overview" data-nav="overview"><span class="mark" data-icon="home"></span><span class="name">Mini-HA<small>Sokolniki</small></span></a>
+  <span class="date">Saturday, 12 December</span>
+  <label class="search"><span data-icon="search"></span><input type="search" placeholder="Search devices or actions" aria-label="Search" data-search><span class="kbd">⌘K</span></label>
+  <button class="icon-btn" type="button" data-theme-toggle aria-label="Toggle theme"><span data-icon="moon"></span></button>
+  <div class="avatar" aria-hidden="true">D</div>
+</header>
+<div class="layout">
+  <aside class="index">
+    <div class="label">Today</div>
+    <nav aria-label="Primary">
+      <button type="button" data-nav="overview"><span data-icon="spark"></span>Brief</button>
+      <button type="button" data-nav="rooms"><span data-icon="rooms"></span>Rooms</button>
+      <button type="button" data-nav="devices"><span data-icon="device"></span>Devices<span class="count" data-device-count></span></button>
+      <button type="button" data-nav="automations"><span data-icon="automation"></span>Automations</button>
+      <button type="button" data-nav="system"><span data-icon="settings"></span>System</button>
+    </nav>
+    <div class="label">Rooms</div>
+    <nav aria-label="Rooms" data-room-index></nav>
+    <div class="foot"><b data-gateway>Gateway online</b><br><span data-device-meta>34 devices</span></div>
+  </aside>
+  <main class="brief" id="brief"></main>
+  <aside class="context" data-context></aside>
+</div>
+<div class="palette" data-palette hidden>
+  <div class="palette-box" role="dialog" aria-modal="true" aria-label="Command palette">
+    <input type="search" placeholder="Search devices, rooms and actions" aria-label="Search devices, rooms and actions" data-palette-input>
+    <div class="palette-list" data-palette-list></div>
+  </div>
+</div>
+<nav class="mobile-nav" aria-label="Primary mobile">
+  <button type="button" data-nav="overview"><span data-icon="spark"></span>Brief</button>
+  <button type="button" data-nav="rooms"><span data-icon="rooms"></span>Rooms</button>
+  <button type="button" data-nav="devices"><span data-icon="device"></span>Devices</button>
+  <button type="button" data-nav="automations"><span data-icon="automation"></span>Rules</button>
+</nav>
+<script type="module">
+import {
+  load, api, params, screen, go, rooms, deviceValue, isOn, deviceKind, deviceTypeLabel, iconForDevice, icon,
+  exceptions, command, ruleSentence, ago, escapeHtml, toast,
+} from '../_shared/data.js';
+
+const state = {
+  data: null, screen: screen(), theme: params.get('theme') || localStorage.getItem('daylight-theme') || 'light',
+  query: params.get('q') || '', filter: 'all', device: params.get('device') || null, tab: 'overview',
+  room: params.get('room') || 'living', rule: null, log: [],
+};
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', state.theme);
+  localStorage.setItem('daylight-theme', state.theme);
+  const t = document.querySelector('[data-theme-toggle]');
+  if (t) t.innerHTML = '<span data-icon="' + (state.theme === 'dark' ? 'sun' : 'moon') + '"></span>';
+}
+function glowIcons() { document.querySelectorAll('[data-icon]').forEach((el) => { if (!el.innerHTML.trim()) el.innerHTML = icon(el.dataset.icon, 16); }); }
+function name(d) { return d.name || d.friendlyName || d.ieee; }
+function canControl() { const me = state.data.me; return Boolean(me && (me.isAdmin || me.controlDevices)); }
+function selectedDevice() { return (state.data.devices || []).find((d) => d.ieee === state.device) || state.data.devices[0]; }
+function roomById(id) { return rooms(state.data.devices).find((r) => r.id === id) || rooms(state.data.devices)[0]; }
+function valuesTone(t) { return t === 'ok' ? 'ok' : t === 'warn' ? 'warn' : t === 'bad' ? 'bad' : 'muted'; }
+function roomIndex() {
+  const target = document.querySelector('[data-room-index]');
+  if (!target) return;
+  target.innerHTML = rooms(state.data.devices).map((room) => {
+    const on = room.devices.filter(isOn).length;
+    return '<button type="button" data-room="' + room.id + '" class="' + (state.room === room.id ? 'active' : '') + '"><i class="room-dot ' + (on ? 'on' : '') + '"></i>' + escapeHtml(room.name) + '<span class="count">' + on + '/' + room.devices.length + '</span></button>';
+  }).join('');
+}
+function contextPanel() {
+  const target = document.querySelector('[data-context]');
+  if (!target) return;
+  if (state.screen === 'devices' || state.screen === 'device') {
+    const d = selectedDevice();
+    if (!d) { target.innerHTML = ''; return; }
+    const v = deviceValue(d);
+    target.innerHTML = '<div class="eyebrow">Device</div><h2>' + escapeHtml(name(d)) + '</h2><div class="sub">' + escapeHtml(d.room || '') + ' · ' + escapeHtml(d.manufacturer || '') + '</div>' +
+      '<div style="margin:14px 0"><b style="font-size:26px;letter-spacing:-.03em">' + escapeHtml(v.label) + (v.unit ? ' ' + escapeHtml(v.unit) : '') + '</b><div class="sub">' + (d.online === false ? 'Unreachable' : 'Reachable') + '</div></div>' +
+      '<div class="room-actions"><button class="btn small" data-open-device="' + escapeHtml(d.ieee) + '">Open details</button>' + (canControl() && (deviceKind(d) === 'light' || deviceKind(d) === 'plug') && d.online !== false ? '<button class="btn small primary" data-toggle="' + escapeHtml(d.ieee) + '">' + (isOn(d) ? 'Turn off' : 'Turn on') + '</button>' : '') + '</div>' +
+      '<div class="note">Signal ' + (d.transport === 'mqtt' ? 'Bus' : (d.rssi || '—') + ' dBm') + ' · ' + (typeof d.battery === 'number' ? d.battery + '% battery' : 'Mains powered') + ' · last seen ' + (d.lastSeen ? ago(d.lastSeen, state.data.now) : '—') + '.</div>';
+    return;
+  }
+  if (state.screen === 'automations' && state.data.automations.length) {
+    const r = state.data.automations.find((x) => x.name === state.rule) || state.data.automations[0];
+    if (r) {
+      const s = ruleSentence(r, state.data.devices);
+      target.innerHTML = '<div class="eyebrow">Rule</div><h2>' + escapeHtml(r.name) + '</h2><div class="sub">' + escapeHtml(r.group) + ' · ' + (r.active ? 'armed' : 'paused') + '</div>' +
+        '<div class="note"><b>When</b><br>' + escapeHtml(s.when) + '<br><br><b>Then</b><br>' + escapeHtml(s.then) + '<br><br><b>Last run</b><br>' + (r.lastRun ? ago(r.lastRun, state.data.now) : 'never') + ' · ' + (r.runCount || 0) + ' runs</div>';
+      return;
+    }
+  }
+  const room = roomById(state.room);
+  const devices = room ? room.devices : [];
+  const on = devices.filter(isOn).length;
+  target.innerHTML = '<div class="eyebrow">Room</div><h2>' + escapeHtml(room ? room.name : 'House') + '</h2><div class="sub">' + on + ' of ' + devices.length + ' on</div>' +
+    '<div class="room-actions"><button class="btn small primary" data-alloff="' + (room ? room.id : '') + '">All off</button><button class="btn small" data-nav="devices">Devices</button></div>' +
+    devices.slice(0, 7).map((d) => {
+      const v = deviceValue(d); const kind = deviceKind(d);
+      const toggle = canControl() && (kind === 'light' || kind === 'plug') && d.online !== false;
+      return '<div class="ctx-device"><span class="glyph">' + iconForDevice(d) + '</span><span class="n">' + escapeHtml(name(d)) + '</span><span class="v ' + valuesTone(v.tone) + '">' + escapeHtml(v.label) + (v.unit ? ' ' + escapeHtml(v.unit) : '') + '</span>' + (toggle ? '<button class="switch" role="switch" aria-checked="' + String(isOn(d)) + '" aria-label="Toggle ' + escapeHtml(name(d)) + '" data-toggle="' + escapeHtml(d.ieee) + '"><i></i></button>' : '<span></span>') + '</div>';
+    }).join('') + '';
+}
+function emptyHome() {
+  return '<div class="brief-head"><div><div class="day">SATURDAY · 12 DECEMBER</div><h1>Nothing to report yet.</h1><p>The brief stays empty until the house has something to say.</p></div></div><section class="setup"><span class="setup-icon">' + icon('sun', 22) + '</span><h2>Start with one device</h2><p>This is a daily brief, not a dashboard. It fills with real events and exceptions; it never invents activity.</p><div class="step"><b>1</b><span>Pair a device<small>Zigbee or Wi-Fi; the normal product flows are unchanged.</small></span></div><div class="step"><b>2</b><span>Give it a room<small>Rooms make the brief and the context panel useful.</small></span></div><div class="step"><b>3</b><span>Add a routine<small>Scheduled and conditional rules will appear under Coming up.</small></span></div><div class="actions"><button class="btn primary" data-pair>Pair first device</button><button class="btn" data-nav="devices">Open devices</button></div></section>';
+}
+function overview() {
+  if (!state.data.devices.length) return emptyHome();
+  const rows = exceptions(state.data);
+  const events = [];
+  const today = String((state.data.status && state.data.status.routerDateTime) || '2026-12-12').slice(0, 10);
+  (state.log || []).forEach((line) => {
+    const m = line.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) \[(\w+)\] (.*)$/);
+    if (!m || /mock backend/i.test(m[4]) || m[1] !== today) return;
+    const level = /error|failed|did not/i.test(m[4]) ? 'bad' : /warn|low|dropped/i.test(m[4]) ? 'warn' : '';
+    if ((m[3] === 'host' || m[3] === 'slave') && !level) return;
+    events.push({ ts: m[1] + ' ' + m[2], time: m[2].slice(0, 5), source: m[3], text: m[4], level });
+  });
+  events.sort((a, b) => b.ts.localeCompare(a.ts));
+  const nowTime = String((state.data.status && state.data.status.routerDateTime) || '2026-12-12T19:42:00').slice(11, 16);
+  const nowMinutes = Number(nowTime.slice(0, 2)) * 60 + Number(nowTime.slice(3, 5));
+  const upcoming = state.data.automations.filter((r) => r.active && (r.triggers || []).some((t) => t.kind === 'time')).map((r) => {
+    const at = (r.triggers.find((t) => t.kind === 'time') || {}).at || '00:00';
+    const minutes = Number(at.slice(0, 2)) * 60 + Number(at.slice(3, 5));
+    return { rule: r, at, minutes, next: minutes > nowMinutes ? minutes : minutes + 1440 };
+  }).sort((a, b) => a.next - b.next).slice(0, 4);
+  return '<div class="brief-head"><div><div class="day">SATURDAY · 12 DECEMBER</div><h1>Good evening.</h1><p>The house is mostly calm. Three things want a look, and two rules run tonight.</p></div><div class="right"><button class="btn small" data-nav="devices">All devices</button></div></div>' +
+    (rows.length ? '<section class="attention"><span class="glyph">' + icon('alert', 18) + '</span><div><h2>' + rows.length + ' things need attention</h2><p>' + escapeHtml(rows.slice(0, 2).map((r) => r.text).join(' · ')) + '</p></div><div class="right"><button class="btn small" data-nav="devices">Review</button></div></section>' : '') +
+    '<div class="timeline-head"><h2>Today</h2><span class="meta">' + events.length + ' events · newest first</span></div><div class="timeline">' + events.slice(0, 10).map((ev) => '<div class="event"><time>' + ev.time + '</time><i class="dot ' + ev.level + '"></i><div class="body"><h3>' + escapeHtml(ev.text.replace(/\s*\([^)]*\)/g, '')) + '</h3><p>' + escapeHtml(ev.source) + '</p></div><div class="actions">' + (ev.source === 'automation' ? '<button class="btn small ghost" data-nav="automations">Rule</button>' : ev.source === 'device' ? '<button class="btn small ghost" data-nav="devices">Device</button>' : '') + '</div></div>').join('') + '</div>' +
+    '<div class="scheduled"><h2>Coming up</h2>' + upcoming.map((item) => { const label = item.next > 1440 ? 'Tomorrow ' + item.at : item.at; return '<div class="schedule-row"><span class="time">' + escapeHtml(label) + '</span><span class="name">' + escapeHtml(item.rule.name) + '</span><span class="m">' + (item.rule.active ? 'armed' : 'paused') + '</span></div>'; }).join('') + '</div>';
+}
+function roomsPage() {
+  if (!state.data.devices.length) return '<div class="brief-head"><div><div class="day">ROOMS</div><h1>No rooms yet.</h1><p>Rooms are created with devices.</p></div></div><section class="setup"><h2>Pair the first device</h2><p>An empty index is honest; no fabricated rooms.</p><div class="actions"><button class="btn primary" data-pair>Pair first device</button></div></section>';
+  const list = rooms(state.data.devices);
+  return '<div class="brief-head"><div><div class="day">ROOMS</div><h1>Every room.</h1><p>Direct control with the room as the unit.</p></div><div class="right"><button class="btn small" data-nav="devices">Device list</button></div></div><div class="rooms-list">' + list.map((room) => {
+    const on = room.devices.filter(isOn).length;
+    return '<div class="room-row" data-room="' + room.id + '"><span class="name">' + escapeHtml(room.name) + '</span><span class="meta">' + on + ' of ' + room.devices.length + ' on</span><span class="bar"><i style="width:' + (room.devices.length ? Math.round(on / room.devices.length * 100) : 0) + '%"></i></span></div>';
+  }).join('') + '</div>';
+}
+function devicesPage() {
+  if (!state.data.devices.length) return '<div class="brief-head"><div><div class="day">DEVICES</div><h1>Nothing connected.</h1><p>No devices are paired.</p></div></div><section class="setup"><h2>Pair the first device</h2><p>The register and context panel populate automatically.</p><div class="actions"><button class="btn primary" data-pair>Pair first device</button></div></section>';
+  let list = state.data.devices.slice();
+  if (state.query) { const q = state.query.toLowerCase(); list = list.filter((d) => (name(d) + ' ' + (d.room || '') + ' ' + (d.model || '')).toLowerCase().includes(q)); }
+  if (state.filter === 'offline') list = list.filter((d) => d.online === false);
+  list.sort((a, b) => (a.online === false ? -1 : 0) - (b.online === false ? -1 : 0) || name(a).localeCompare(name(b)));
+  return '<div class="brief-head"><div><div class="day">DEVICES</div><h1>Everything connected.</h1><p>' + list.length + ' devices · ' + state.data.devices.filter((d) => d.online === false).length + ' need attention</p></div></div>' +
+    '<div class="timeline-head"><h2>Register</h2><div class="right" style="margin-left:auto"><label class="search" style="display:flex;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px 8px;width:230px;color:var(--dim)"><span data-icon="search"></span><input type="search" value="' + escapeHtml(state.query) + '" placeholder="Filter devices" data-device-search aria-label="Filter devices" style="border:0;background:none;outline:0;width:100%;color:var(--text);font-size:12px"></label></div></div>' +
+    '<div class="device-list">' + list.map((d) => {
+      const v = deviceValue(d);
+      return '<div class="dev-row ' + (selectedDevice() && selectedDevice().ieee === d.ieee ? 'selected' : '') + '" data-device="' + escapeHtml(d.ieee) + '"><span class="glyph">' + iconForDevice(d) + '</span><span class="n">' + escapeHtml(name(d)) + '<small>' + escapeHtml(d.room || '') + '</small></span><span class="v ' + valuesTone(v.tone) + '">' + escapeHtml(v.label) + (v.unit ? ' ' + escapeHtml(v.unit) : '') + '</span><span class="v" style="color:var(--dim)">' + (d.lastSeen ? ago(d.lastSeen, state.data.now) : '—') + '</span></div>';
+    }).join('') + '</div>';
+}
+function automationsPage() {
+  if (!state.data.automations.length) return '<div class="brief-head"><div><div class="day">AUTOMATIONS</div><h1>No rules yet.</h1><p>The house has no scheduled or conditional behaviour.</p></div></div><section class="setup"><h2>Create the first rule</h2><p>Rules are explicit; nothing is generated silently.</p><div class="actions"><button class="btn primary" data-new-rule>New rule</button></div></section>';
+  return '<div class="brief-head"><div><div class="day">AUTOMATIONS</div><h1>Rules that run the house.</h1><p>' + state.data.automations.filter((r) => r.active).length + ' armed · ' + state.data.automations.length + ' total</p></div><div class="right"><button class="btn primary small" data-new-rule>New rule</button></div></div><div class="timeline-head"><h2>Rules</h2><span class="meta">Select a rule to inspect it</span></div><div>' + state.data.automations.map((r) => {
+    const s = ruleSentence(r, state.data.devices);
+    return '<div class="rule-row ' + (r.name === state.rule ? 'selected' : '') + '" data-rule="' + escapeHtml(r.name) + '"><div><h3>' + escapeHtml(r.name) + '</h3><span class="meta">' + escapeHtml(r.group) + ' · ' + (r.lastRun ? 'last ' + ago(r.lastRun, state.data.now) : 'never ran') + '</span></div><div class="side"><span class="meta">' + (r.active ? 'Armed' : 'Paused') + '</span><button class="switch" role="switch" aria-checked="' + String(r.active) + '" aria-label="Toggle ' + escapeHtml(r.name) + '" data-toggle-rule="' + escapeHtml(r.name) + '"><i></i></button></div><div class="s">When <b>' + escapeHtml(s.when) + '</b> → <b>' + escapeHtml(s.then) + '</b></div></div>';
+  }).join('') + '</div>';
+}
+function detail(d) {
+  if (!d) return '<div class="empty">No device selected.</div>';
+  const v = deviceValue(d);
+  const kind = deviceKind(d);
+  const control = canControl();
+  const tabs = [['overview','Overview'],['history','History'],['technical','Technical']];
+  let panel = '';
+  if (state.tab === 'history') panel = '<div id="historyChart" class="history"></div>';
+  else if (state.tab === 'technical') panel = '<div class="kv"><span class="k">IEEE</span><span class="v mono">' + escapeHtml(d.ieee) + '</span><span class="k">Transport</span><span class="v">' + escapeHtml(d.transport || '—') + '</span><span class="k">Firmware</span><span class="v">' + escapeHtml(d.firmware || '—') + '</span><span class="k">State topic</span><span class="v mono">' + escapeHtml((d.topics && d.topics.state) || '—') + '</span><span class="k">Command topic</span><span class="v mono">' + escapeHtml((d.topics && d.topics.set) || '—') + '</span><span class="k">Clusters</span><span class="v mono">' + escapeHtml((((d.endpoints || [])[0] || {}).clusters || []).join(' ')) + '</span></div>';
+  else panel = '<div class="kv"><span class="k">Room</span><span class="v">' + escapeHtml(d.room || '—') + '</span><span class="k">Manufacturer</span><span class="v">' + escapeHtml(d.manufacturer || '—') + '</span><span class="k">Model</span><span class="v">' + escapeHtml(d.model || '—') + '</span><span class="k">Signal</span><span class="v">' + (d.transport === 'mqtt' ? 'Bus' : (d.rssi || '—') + ' dBm') + '</span><span class="k">Battery</span><span class="v">' + (typeof d.battery === 'number' ? d.battery + '%' : 'Mains') + '</span><span class="k">Last seen</span><span class="v">' + (d.lastSeen ? ago(d.lastSeen, state.data.now) : '—') + '</span></div>';
+  return '<div class="brief-head"><div><div class="day">DEVICE</div><h1>' + escapeHtml(name(d)) + '</h1><p>' + escapeHtml(d.room || '') + ' · ' + escapeHtml(d.manufacturer || '') + ' ' + escapeHtml(d.model || '') + '</p></div><div class="right"><button class="btn small" data-back>← Devices</button></div></div><div class="detail"><div class="dstate"><b>' + escapeHtml(v.label) + (v.unit ? ' ' + escapeHtml(v.unit) : '') + '</b><span>' + (d.online === false ? 'Commands disabled' : 'Ready') + '</span></div>' +
+    (control && (kind === 'light' || kind === 'plug') && d.online !== false ? '<div class="control"><span class="l">Power</span><button class="switch" role="switch" aria-checked="' + String(isOn(d)) + '" aria-label="Toggle ' + escapeHtml(name(d)) + '" data-detail-toggle="' + escapeHtml(d.ieee) + '"><i></i></button></div>' : '') +
+    (control && typeof (d.state || {}).brightness === 'number' ? '<div class="control"><span class="l">Brightness</span><input class="slider" type="range" min="0" max="254" value="' + ((d.state || {}).brightness || 0) + '" data-brightness="' + escapeHtml(d.ieee) + '" aria-label="Brightness"></div>' : '') +
+    (kind === 'cover' ? '<div class="control"><span class="l">Position</span><input class="slider" type="range" min="0" max="100" value="' + (Number((d.state || {}).position) || 0) + '" data-position="' + escapeHtml(d.ieee) + '" aria-label="Position"></div>' : '') +
+    '<div class="tabs">' + tabs.map(([id,label]) => '<button type="button" class="' + (state.tab === id ? 'active' : '') + '" data-tab="' + id + '">' + label + '</button>').join('') + '</div><div>' + panel + '</div></div>';
+}
+async function drawHistory(d) {
+  const target = document.getElementById('historyChart'); if (!target) return;
+  try {
+    const payload = await api('/api/history?ieee=' + encodeURIComponent(d.ieee) + '&param=state&from=' + (state.data.now - 86400) + '&to=' + state.data.now);
+    const vals = (payload.points || []).slice(-96).map((p) => Number(p.v) || 0);
+    if (!vals.length) { target.innerHTML = '<p class="empty">No history recorded.</p>'; return; }
+    const min = Math.min(...vals), max = Math.max(...vals), w = 600, h = 140, pad = 8;
+    const path = vals.map((v, i) => { const x = pad + i / Math.max(1, vals.length - 1) * (w - pad * 2); const y = h - pad - (v - min) / Math.max(0.001, max - min) * (h - pad * 2); return (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); }).join(' ');
+    target.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="150" role="img" aria-label="24 hour history"><line x1="8" y1="' + (h - 8) + '" x2="' + (w - 8) + '" y2="' + (h - 8) + '" stroke="var(--line)"/><path d="' + path + '" fill="none" stroke="var(--accent)" stroke-width="2"/><text x="8" y="14" fill="var(--muted)" font-size="10">' + max.toFixed(1) + '</text><text x="8" y="' + (h - 12) + '" fill="var(--muted)" font-size="10">' + min.toFixed(1) + '</text></svg>';
+  } catch (e) { target.innerHTML = '<p class="empty">History unavailable.</p>'; }
+}
+const paletteActions = () => {
+  const list = [
+    { label: 'Open the brief', kind: 'Navigate', screen: 'overview' },
+    { label: 'Open rooms', kind: 'Navigate', screen: 'rooms' },
+    { label: 'Open devices', kind: 'Navigate', screen: 'devices' },
+    { label: 'Open automations', kind: 'Navigate', screen: 'automations' },
+    { label: 'Open system', kind: 'Navigate', screen: 'system' },
+    { label: 'All lights off', kind: 'Action', action: 'alloff' },
+  ];
+  state.data.devices.slice(0, 8).forEach((d) => list.push({ label: name(d), kind: deviceTypeLabel(d) + ' · ' + (d.room || ''), device: d.ieee }));
+  return list;
+};
+function renderPalette(query) {
+  const host = document.querySelector('[data-palette-list]');
+  if (!host) return;
+  const q = (query || '').toLowerCase();
+  const items = paletteActions().filter((item) => !q || item.label.toLowerCase().includes(q) || (item.kind || '').toLowerCase().includes(q)).slice(0, 14);
+  host.innerHTML = items.length ? items.map((item, index) => '<button type="button" class="palette-item" data-pick="' + index + '"><span data-icon="' + (item.device ? 'device' : item.action ? 'power' : 'arrow') + '"></span><span>' + escapeHtml(item.label) + '</span><span class="kind">' + escapeHtml(item.kind) + '</span></button>').join('') : '<div class="palette-empty">Nothing matches.</div>';
+  glowIcons();
+  host.querySelectorAll('[data-pick]').forEach((button) => { button.onclick = () => runPalette(items[Number(button.dataset.pick)]); });
+}
+function openPalette() {
+  const wrap = document.querySelector('[data-palette]');
+  if (!wrap) return;
+  wrap.hidden = false;
+  wrap.onclick = (event) => { if (event.target === wrap) closePalette(); };
+  renderPalette('');
+  const input = wrap.querySelector('[data-palette-input]');
+  input.value = '';
+  input.focus();
+}
+function closePalette() {
+  const wrap = document.querySelector('[data-palette]');
+  if (wrap) wrap.hidden = true;
+}
+async function runPalette(item) {
+  closePalette();
+  if (!item) return;
+  if (item.device) { state.device = item.device; state.screen = 'device'; go('device', { device: item.device }); return; }
+  if (item.action === 'alloff') {
+    const lights = state.data.devices.filter((d) => deviceKind(d) === 'light' && isOn(d) && d.online !== false);
+    for (const d of lights) await command(d.ieee, 'state=OFF').catch(() => {});
+    toast(document.body, 'All lights off sent'); await refresh(); return;
+  }
+  if (item.screen) go(item.screen);
+}
+function render() {
+  applyTheme();
+  if (state.screen === 'automations' && !state.rule && state.data.automations.length) state.rule = state.data.automations[0].name;
+  document.querySelectorAll('[data-nav]').forEach((b) => b.classList.toggle('active', b.dataset.nav === state.screen));
+  roomIndex();
+  const main = document.getElementById('brief');
+  if (state.screen === 'rooms') main.innerHTML = roomsPage();
+  else if (state.screen === 'devices') main.innerHTML = devicesPage();
+  else if (state.screen === 'automations') main.innerHTML = automationsPage();
+  else if (state.screen === 'device') main.innerHTML = detail(selectedDevice());
+  else if (state.screen === 'system') main.innerHTML = '<div class="brief-head"><div><div class="day">SYSTEM</div><h1>Gateway.</h1><p>Firmware, radio and history.</p></div></div><div class="kv"><span class="k">Firmware</span><span class="v">' + escapeHtml(state.data.status.version) + '</span><span class="k">Slave</span><span class="v">' + escapeHtml(state.data.status.slaveVersion) + '</span><span class="k">Uptime</span><span class="v">' + escapeHtml(state.data.status.uptimeText || '—') + '</span><span class="k">Zigbee</span><span class="v">' + state.data.status.zigbeeOnline + '/' + state.data.status.zigbeeDevices + '</span><span class="k">MQTT</span><span class="v">' + (state.data.status.mqttConnected ? 'Connected' : 'Offline') + '</span></div>';
+  else main.innerHTML = overview();
+  glowIcons();
+  const count = document.querySelector('[data-device-count]');
+  if (count) count.textContent = state.data.devices.length;
+  const meta = document.querySelector('[data-device-meta]');
+  if (meta) meta.textContent = state.data.devices.length + ' devices · ' + state.data.devices.filter((d) => d.online === false).length + ' offline';
+  contextPanel();
+  wire();
+  if (state.screen === 'device' && state.tab === 'history') drawHistory(selectedDevice());
+}
+function wire() {
+  document.querySelectorAll('[data-nav]').forEach((b) => b.onclick = () => go(b.dataset.nav));
+  document.querySelectorAll('[data-theme-toggle]').forEach((b) => b.onclick = () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; applyTheme(); render(); });
+  document.querySelectorAll('[data-room]').forEach((b) => b.onclick = () => { state.room = b.dataset.room; if (state.screen === 'rooms') state.screen = 'overview'; render(); });
+  document.querySelectorAll('[data-device]').forEach((b) => b.onclick = () => { state.device = b.dataset.device; if (state.screen === 'devices') { render(); } else { state.screen = 'device'; state.tab = 'overview'; go('device', { device: b.dataset.device }); } });
+  document.querySelectorAll('[data-toggle]').forEach((b) => b.onclick = async (e) => { e.stopPropagation(); const d = state.data.devices.find((x) => x.ieee === b.dataset.toggle); b.disabled = true; try { await command(d.ieee, 'state=' + (isOn(d) ? 'OFF' : 'ON')); toast(document.body, 'Command sent'); await refresh(); } catch (err) { b.disabled = false; } });
+  document.querySelectorAll('[data-alloff]').forEach((b) => b.onclick = async () => { const targets = state.data.devices.filter((d) => d.roomId === b.dataset.alloff && isOn(d) && d.online !== false); for (const d of targets) await command(d.ieee, 'state=OFF').catch(() => {}); toast(document.body, 'All off sent'); await refresh(); });
+  document.querySelectorAll('[data-rule]').forEach((b) => b.onclick = () => { state.rule = b.dataset.rule; render(); });
+  document.querySelectorAll('[data-toggle-rule]').forEach((b) => b.onclick = async (e) => { e.stopPropagation(); const r = state.data.automations.find((x) => x.name === b.dataset.toggleRule); try { await api('/api/automations/active', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: r.name, active: !r.active }) }); await refresh(); } catch (err) { toast(document.body, 'Not allowed'); } });
+  const search = document.querySelector('[data-device-search]');
+  if (search) search.oninput = () => { state.query = search.value; const pos = search.selectionStart; render(); const n = document.querySelector('[data-device-search]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
+  const top = document.querySelector('[data-search]');
+  if (top) top.onkeydown = (e) => { if (e.key === 'Enter' && top.value.trim()) go('devices', { q: top.value.trim() }); };
+  document.querySelectorAll('[data-open-device]').forEach((b) => b.onclick = () => { state.device = b.dataset.openDevice; state.screen = 'device'; go('device', { device: b.dataset.openDevice }); });
+  document.querySelectorAll('[data-pair]').forEach((b) => b.onclick = () => toast(document.body, 'Pairing flow opens here'));
+  document.querySelectorAll('[data-new-rule]').forEach((b) => b.onclick = () => toast(document.body, 'Rule editor opens here'));
+  document.querySelectorAll('[data-back]').forEach((b) => b.onclick = () => go('devices'));
+  document.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { state.tab = b.dataset.tab; render(); });
+  document.querySelectorAll('[data-detail-toggle]').forEach((b) => b.onclick = async () => { const d = selectedDevice(); b.disabled = true; try { await command(d.ieee, 'state=' + (isOn(d) ? 'OFF' : 'ON')); toast(document.body, 'Command sent'); await refresh(); } catch (e) { b.disabled = false; } });
+  document.querySelectorAll('[data-brightness]').forEach((i) => i.onchange = async () => { const d = selectedDevice(); await command(d.ieee, 'brightness=' + i.value).catch(() => {}); toast(document.body, 'Brightness sent'); await refresh(); });
+  document.querySelectorAll('[data-position]').forEach((i) => i.onchange = async () => { const d = selectedDevice(); await command(d.ieee, 'position=' + i.value).catch(() => {}); toast(document.body, 'Position sent'); await refresh(); });
+}
+async function refresh() { state.data = await load(); render(); }
+document.addEventListener('keydown', (event) => {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); openPalette(); }
+  if (event.key === 'Escape') closePalette();
+});
+document.addEventListener('input', (event) => { if (event.target.matches('[data-palette-input]')) renderPalette(event.target.value); });
+async function boot() {
+  state.data = await load();
+  try { state.log = (await (await fetch('/api/log', { cache: 'no-store' })).text()).trim().split('\n'); } catch (e) { state.log = []; }
+  applyTheme(); render(); window.__PROTO_READY__ = true;
+}
+boot().catch((e) => { document.getElementById('brief').innerHTML = '<div class="empty">Could not load the brief: ' + escapeHtml(e.message) + '</div>'; });
+</script>
+</body>
+</html>

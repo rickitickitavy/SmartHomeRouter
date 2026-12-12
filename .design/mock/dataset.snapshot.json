@@ -1,0 +1,3111 @@
+{
+ "generatedAt": "2026-12-12T11:17:16+00:00",
+ "seed": 42,
+ "profile": "default",
+ "counts": {
+  "revision": 0,
+  "users": 6,
+  "devices": 34,
+  "consoles": 4,
+  "automations": 12,
+  "scenes": 3,
+  "cameras": 4,
+  "seed": 42,
+  "profile": "default",
+  "now": 1797093720
+ },
+ "devices": [
+  {
+   "ieee": "84:2e:14:00:00:01",
+   "name": "Living room ceiling",
+   "friendlyName": "Living room ceiling",
+   "type": "router",
+   "manufacturer": "IKEA",
+   "model": "TRADFRI bulb E27 WS globe 1055lm",
+   "online": true,
+   "rssi": -58,
+   "linkquality": 118,
+   "battery": null,
+   "routerId": 0,
+   "addedAt": 1767717720,
+   "state": {
+    "state": "ON",
+    "brightness": 180,
+    "color_temp": 2700
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/living-room-ceiling/state",
+    "set": "z2m/living-room-ceiling/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [
+    {
+     "ep": 1,
+     "cluster": "0x0008",
+     "attribute": "0x0000",
+     "value": "180",
+     "type": "uint8"
+    }
+   ],
+   "reportableValues": [
+    {
+     "ep": 1,
+     "cluster": "0x0008",
+     "attribute": "0x0000",
+     "value": "180",
+     "type": "uint8"
+    }
+   ],
+   "firmware": "2.3.093",
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "living",
+   "room": "Living room"
+  },
+  {
+   "ieee": "00:17:88:00:00:02",
+   "name": "Floor lamp",
+   "friendlyName": "Floor lamp",
+   "type": "router",
+   "manufacturer": "Philips",
+   "model": "Hue color lamp LCA001",
+   "online": true,
+   "rssi": -63,
+   "linkquality": 118,
+   "battery": null,
+   "routerId": 1,
+   "addedAt": 1771172987,
+   "state": {
+    "state": "OFF",
+    "brightness": 0
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "OFF"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/floor-lamp/state",
+    "set": "z2m/floor-lamp/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [],
+   "reportableValues": [],
+   "firmware": "1.88.1",
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "living",
+   "room": "Living room"
+  },
+  {
+   "ieee": "00:15:8d:00:00:03",
+   "name": "Bookshelf strip",
+   "friendlyName": "Bookshelf strip",
+   "type": "router",
+   "manufacturer": "Aqara",
+   "model": "LED strip T1",
+   "online": true,
+   "rssi": -71,
+   "linkquality": 118,
+   "battery": null,
+   "routerId": 2,
+   "addedAt": 1786724254,
+   "state": {
+    "state": "ON",
+    "brightness": 64,
+    "color_temp": 3300
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/bookshelf-strip/state",
+    "set": "z2m/bookshelf-strip/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [],
+   "reportableValues": [],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "living",
+   "room": "Living room"
+  },
+  {
+   "ieee": "00:15:8d:00:00:04",
+   "name": "Living room curtains",
+   "friendlyName": "Living room curtains",
+   "type": "enddevice",
+   "manufacturer": "Aqara",
+   "model": "Curtain driver E1",
+   "online": true,
+   "rssi": -66,
+   "linkquality": 118,
+   "battery": 86,
+   "routerId": 0,
+   "addedAt": 1779811521,
+   "state": {
+    "state": "OPEN",
+    "position": 100
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "OPEN",
+     "position": 100
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/living-room-curtains/state",
+    "set": "z2m/living-room-curtains/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [
+    {
+     "ep": 1,
+     "cluster": "0x0102",
+     "attribute": "0x0008",
+     "value": "100",
+     "type": "uint8"
+    }
+   ],
+   "reportableValues": [
+    {
+     "ep": 1,
+     "cluster": "0x0102",
+     "attribute": "0x0008",
+     "value": "100",
+     "type": "uint8"
+    }
+   ],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "living",
+   "room": "Living room"
+  },
+  {
+   "ieee": "00:15:8d:00:00:05",
+   "name": "Living room sensor",
+   "friendlyName": "Living room sensor",
+   "type": "enddevice",
+   "manufacturer": "Aqara",
+   "model": "Motion sensor P1",
+   "online": true,
+   "rssi": -69,
+   "linkquality": 118,
+   "battery": 74,
+   "routerId": 1,
+   "addedAt": 1784130788,
+   "state": {
+    "occupancy": true,
+    "temperature": 21.6,
+    "illuminance": 184
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/living-room-sensor/state",
+    "set": "z2m/living-room-sensor/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [
+    {
+     "ep": 1,
+     "cluster": "0x0406",
+     "attribute": "0x0000",
+     "value": "1",
+     "type": "bool"
+    },
+    {
+     "ep": 1,
+     "cluster": "0x0402",
+     "attribute": "0x0000",
+     "value": "21.6",
+     "type": "float"
+    },
+    {
+     "ep": 1,
+     "cluster": "0x0400",
+     "attribute": "0x0000",
+     "value": "184",
+     "type": "uint16"
+    }
+   ],
+   "reportableValues": [
+    {
+     "ep": 1,
+     "cluster": "0x0406",
+     "attribute": "0x0000",
+     "value": "1",
+     "type": "bool"
+    },
+    {
+     "ep": 1,
+     "cluster": "0x0402",
+     "attribute": "0x0000",
+     "value": "21.6",
+     "type": "float"
+    },
+    {
+     "ep": 1,
+     "cluster": "0x0400",
+     "attribute": "0x0000",
+     "value": "184",
+     "type": "uint16"
+    }
+   ],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "living",
+   "room": "Living room"
+  },
+  {
+   "ieee": "84:2e:14:00:00:06",
+   "name": "Kitchen counter",
+   "friendlyName": "Kitchen counter",
+   "type": "router",
+   "manufacturer": "IKEA",
+   "model": "TRADFRI bulb GU10 WS 400lm",
+   "online": true,
+   "rssi": -55,
+   "linkquality": 118,
+   "battery": null,
+   "routerId": 2,
+   "addedAt": 1772898055,
+   "state": {
+    "state": "ON",
+    "brightness": 220,
+    "color_temp": 4000
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/kitchen-counter/state",
+    "set": "z2m/kitchen-counter/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [],
+   "reportableValues": [],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "kitchen",
+   "room": "Kitchen"
+  },
+  {
+   "ieee": "84:2e:14:00:00:07",
+   "name": "Dining pendant",
+   "friendlyName": "Dining pendant",
+   "type": "router",
+   "manufacturer": "IKEA",
+   "model": "TRADFRI bulb E27 opal 1000lm",
+   "online": true,
+   "rssi": -52,
+   "linkquality": 118,
+   "battery": null,
+   "routerId": 0,
+   "addedAt": 1772901322,
+   "state": {
+    "state": "ON",
+    "brightness": 140,
+    "color_temp": 2400
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/dining-pendant/state",
+    "set": "z2m/dining-pendant/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [],
+   "reportableValues": [],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "dining",
+   "room": "Dining room"
+  },
+  {
+   "ieee": "84:cc:a8:00:00:08",
+   "name": "Kitchen socket",
+   "friendlyName": "Kitchen socket",
+   "type": "mqtt",
+   "manufacturer": "Shelly",
+   "model": "Plus Plug S",
+   "online": true,
+   "rssi": 0,
+   "linkquality": 118,
+   "battery": null,
+   "routerId": 1,
+   "addedAt": 1788884589,
+   "state": {
+    "state": "ON",
+    "power": 8.4,
+    "voltage": 231,
+    "energy": 1.84
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [],
+   "topics": {
+    "state": "z2m/kitchen-socket/state",
+    "set": "z2m/kitchen-socket/set"
+   },
+   "transport": "mqtt",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [
+    {
+     "ep": 1,
+     "cluster": "0x0b04",
+     "attribute": "0x050b",
+     "value": "8.4",
+     "type": "float"
+    }
+   ],
+   "reportableValues": [
+    {
+     "ep": 1,
+     "cluster": "0x0b04",
+     "attribute": "0x050b",
+     "value": "8.4",
+     "type": "float"
+    }
+   ],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "kitchen",
+   "room": "Kitchen"
+  },
+  {
+   "ieee": "00:12:4b:00:00:09",
+   "name": "Coffee machine",
+   "friendlyName": "Coffee machine",
+   "type": "router",
+   "manufacturer": "Sonoff",
+   "model": "S31 Lite",
+   "online": true,
+   "rssi": -74,
+   "linkquality": 118,
+   "battery": null,
+   "routerId": 2,
+   "addedAt": 1760803856,
+   "state": {
+    "state": "OFF",
+    "power": 0.4,
+    "energy": 0.31
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/coffee-machine/state",
+    "set": "z2m/coffee-machine/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [],
+   "reportableValues": [],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "kitchen",
+   "room": "Kitchen"
+  },
+  {
+   "ieee": "00:15:8d:00:00:0a",
+   "name": "Kitchen sensor",
+   "friendlyName": "Kitchen sensor",
+   "type": "enddevice",
+   "manufacturer": "Aqara",
+   "model": "Temperature and humidity sensor T1",
+   "online": true,
+   "rssi": -61,
+   "linkquality": 118,
+   "battery": 91,
+   "routerId": 0,
+   "addedAt": 1778083123,
+   "state": {
+    "temperature": 22.9,
+    "humidity": 51
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/kitchen-sensor/state",
+    "set": "z2m/kitchen-sensor/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [
+    {
+     "ep": 1,
+     "cluster": "0x0402",
+     "attribute": "0x0000",
+     "value": "22.9",
+     "type": "float"
+    },
+    {
+     "ep": 1,
+     "cluster": "0x0405",
+     "attribute": "0x0000",
+     "value": "51",
+     "type": "float"
+    }
+   ],
+   "reportableValues": [
+    {
+     "ep": 1,
+     "cluster": "0x0402",
+     "attribute": "0x0000",
+     "value": "22.9",
+     "type": "float"
+    },
+    {
+     "ep": 1,
+     "cluster": "0x0405",
+     "attribute": "0x0000",
+     "value": "51",
+     "type": "float"
+    }
+   ],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "kitchen",
+   "room": "Kitchen"
+  },
+  {
+   "ieee": "00:15:8d:00:00:0b",
+   "name": "Dishwasher leak",
+   "friendlyName": "Dishwasher leak",
+   "type": "enddevice",
+   "manufacturer": "Aqara",
+   "model": "Water leak sensor T1",
+   "online": true,
+   "rssi": -77,
+   "linkquality": 118,
+   "battery": 63,
+   "routerId": 1,
+   "addedAt": 1780674390,
+   "state": {
+    "water_leak": false,
+    "battery_low": false
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "OFF"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/dishwasher-leak/state",
+    "set": "z2m/dishwasher-leak/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [
+    {
+     "ep": 1,
+     "cluster": "0x0500",
+     "attribute": "0x0000",
+     "value": "0",
+     "type": "bool"
+    }
+   ],
+   "reportableValues": [
+    {
+     "ep": 1,
+     "cluster": "0x0500",
+     "attribute": "0x0000",
+     "value": "0",
+     "type": "bool"
+    }
+   ],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "kitchen",
+   "room": "Kitchen"
+  },
+  {
+   "ieee": "84:2e:14:00:00:0c",
+   "name": "Hallway ceiling",
+   "friendlyName": "Hallway ceiling",
+   "type": "router",
+   "manufacturer": "IKEA",
+   "model": "TRADFRI bulb E27 WS 1055lm",
+   "online": true,
+   "rssi": -64,
+   "linkquality": 118,
+   "battery": null,
+   "routerId": 2,
+   "addedAt": 1768581657,
+   "state": {
+    "state": "ON",
+    "brightness": 90,
+    "color_temp": 3000
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/hallway-ceiling/state",
+    "set": "z2m/hallway-ceiling/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [],
+   "reportableValues": [],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "hall",
+   "room": "Hallway"
+  },
+  {
+   "ieee": "00:15:8d:00:00:0d",
+   "name": "Front door",
+   "friendlyName": "Front door",
+   "type": "enddevice",
+   "manufacturer": "Aqara",
+   "model": "Smart lock A100",
+   "online": true,
+   "rssi": -73,
+   "linkquality": 118,
+   "battery": 58,
+   "routerId": 0,
+   "addedAt": 1761668924,
+   "state": {
+    "state": "LOCKED",
+    "battery_low": false
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "LOCKED"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/front-door/state",
+    "set": "z2m/front-door/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [
+    {
+     "ep": 1,
+     "cluster": "0x0101",
+     "attribute": "0x0000",
+     "value": "1",
+     "type": "bool"
+    }
+   ],
+   "reportableValues": [
+    {
+     "ep": 1,
+     "cluster": "0x0101",
+     "attribute": "0x0000",
+     "value": "1",
+     "type": "bool"
+    }
+   ],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "hall",
+   "room": "Hallway"
+  },
+  {
+   "ieee": "18:69:d8:00:00:0e",
+   "name": "Hallway motion",
+   "friendlyName": "Hallway motion",
+   "type": "enddevice",
+   "manufacturer": "Tuya",
+   "model": "PIR sensor ZY-M100",
+   "online": true,
+   "rssi": -81,
+   "linkquality": 42,
+   "battery": 44,
+   "routerId": 1,
+   "addedAt": 1790612191,
+   "state": {
+    "occupancy": false
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "OFF"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/hallway-motion/state",
+    "set": "z2m/hallway-motion/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [
+    {
+     "ep": 1,
+     "cluster": "0x0406",
+     "attribute": "0x0000",
+     "value": "0",
+     "type": "bool"
+    }
+   ],
+   "reportableValues": [
+    {
+     "ep": 1,
+     "cluster": "0x0406",
+     "attribute": "0x0000",
+     "value": "0",
+     "type": "bool"
+    }
+   ],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "hall",
+   "room": "Hallway"
+  },
+  {
+   "ieee": "00:0b:57:00:00:0f",
+   "name": "Hallway thermostat",
+   "friendlyName": "Hallway thermostat",
+   "type": "enddevice",
+   "manufacturer": "Danfoss",
+   "model": "Ally thermostat",
+   "online": true,
+   "rssi": -67,
+   "linkquality": 118,
+   "battery": 72,
+   "routerId": 2,
+   "addedAt": 1774627458,
+   "state": {
+    "occupied_heating_setpoint": 21.5,
+    "running_state": "heat"
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/hallway-thermostat/state",
+    "set": "z2m/hallway-thermostat/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [
+    {
+     "ep": 1,
+     "cluster": "0x0201",
+     "attribute": "0x0012",
+     "value": "21.5",
+     "type": "float"
+    }
+   ],
+   "reportableValues": [
+    {
+     "ep": 1,
+     "cluster": "0x0201",
+     "attribute": "0x0012",
+     "value": "21.5",
+     "type": "float"
+    }
+   ],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "hall",
+   "room": "Hallway"
+  },
+  {
+   "ieee": "00:17:88:00:00:10",
+   "name": "Study desk lamp",
+   "friendlyName": "Study desk lamp",
+   "type": "router",
+   "manufacturer": "Philips",
+   "model": "Hue desk lamp",
+   "online": true,
+   "rssi": -59,
+   "linkquality": 118,
+   "battery": null,
+   "routerId": 0,
+   "addedAt": 1782402725,
+   "state": {
+    "state": "ON",
+    "brightness": 132,
+    "color_temp": 2900
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/study-desk-lamp/state",
+    "set": "z2m/study-desk-lamp/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [],
+   "reportableValues": [],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "study",
+   "room": "Study"
+  },
+  {
+   "ieee": "00:15:8d:00:00:11",
+   "name": "Study monitor backlight",
+   "friendlyName": "Study monitor backlight",
+   "type": "router",
+   "manufacturer": "Aqara",
+   "model": "LED strip T1",
+   "online": true,
+   "rssi": -70,
+   "linkquality": 118,
+   "battery": null,
+   "routerId": 1,
+   "addedAt": 1789486792,
+   "state": {
+    "state": "ON",
+    "brightness": 42,
+    "color_temp": 4700
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/study-monitor-backlight/state",
+    "set": "z2m/study-monitor-backlight/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [],
+   "reportableValues": [],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "study",
+   "room": "Study"
+  },
+  {
+   "ieee": "02:1a:c5:00:00:12",
+   "name": "Study CO2",
+   "friendlyName": "Study CO2",
+   "type": "mqtt",
+   "manufacturer": "ESPHome",
+   "model": "SCD41 air quality node",
+   "online": true,
+   "rssi": 0,
+   "linkquality": 118,
+   "battery": null,
+   "routerId": 2,
+   "addedAt": 1791909259,
+   "state": {
+    "co2": 782,
+    "temperature": 22.1,
+    "humidity": 43
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [],
+   "topics": {
+    "state": "z2m/study-co2/state",
+    "set": "z2m/study-co2/set"
+   },
+   "transport": "mqtt",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [
+    {
+     "ep": 1,
+     "cluster": "0x0402",
+     "attribute": "0x0000",
+     "value": "22.1",
+     "type": "float"
+    },
+    {
+     "ep": 1,
+     "cluster": "0x0405",
+     "attribute": "0x0000",
+     "value": "43",
+     "type": "float"
+    },
+    {
+     "ep": 1,
+     "cluster": "0x040d",
+     "attribute": "0x0000",
+     "value": "782",
+     "type": "uint16"
+    }
+   ],
+   "reportableValues": [
+    {
+     "ep": 1,
+     "cluster": "0x0402",
+     "attribute": "0x0000",
+     "value": "22.1",
+     "type": "float"
+    },
+    {
+     "ep": 1,
+     "cluster": "0x0405",
+     "attribute": "0x0000",
+     "value": "43",
+     "type": "float"
+    },
+    {
+     "ep": 1,
+     "cluster": "0x040d",
+     "attribute": "0x0000",
+     "value": "782",
+     "type": "uint16"
+    }
+   ],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "study",
+   "room": "Study"
+  },
+  {
+   "ieee": "84:2e:14:00:00:13",
+   "name": "Bedroom ceiling",
+   "friendlyName": "Bedroom ceiling",
+   "type": "router",
+   "manufacturer": "IKEA",
+   "model": "TRADFRI bulb E27 WS globe 1055lm",
+   "online": true,
+   "rssi": -62,
+   "linkquality": 118,
+   "battery": null,
+   "routerId": 0,
+   "addedAt": 1770308526,
+   "state": {
+    "state": "OFF",
+    "brightness": 0
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/bedroom-ceiling/state",
+    "set": "z2m/bedroom-ceiling/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [],
+   "reportableValues": [],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "bedroom",
+   "room": "Bedroom"
+  },
+  {
+   "ieee": "00:15:8d:00:00:14",
+   "name": "Bedside reading",
+   "friendlyName": "Bedside reading",
+   "type": "router",
+   "manufacturer": "Aqara",
+   "model": "LED bulb T1",
+   "online": true,
+   "rssi": -72,
+   "linkquality": 42,
+   "battery": null,
+   "routerId": 1,
+   "addedAt": 1785859793,
+   "state": {
+    "state": "OFF",
+    "brightness": 0
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/bedside-reading/state",
+    "set": "z2m/bedside-reading/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [],
+   "reportableValues": [],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "bedroom",
+   "room": "Bedroom"
+  },
+  {
+   "ieee": "00:15:8d:00:00:15",
+   "name": "Bedroom blinds",
+   "friendlyName": "Bedroom blinds",
+   "type": "enddevice",
+   "manufacturer": "Aqara",
+   "model": "Roller shade driver E1",
+   "online": true,
+   "rssi": -68,
+   "linkquality": 118,
+   "battery": 79,
+   "routerId": 2,
+   "addedAt": 1779379060,
+   "state": {
+    "state": "CLOSED",
+    "position": 0
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "CLOSED",
+     "position": 0
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/bedroom-blinds/state",
+    "set": "z2m/bedroom-blinds/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [],
+   "reportableValues": [],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "bedroom",
+   "room": "Bedroom"
+  },
+  {
+   "ieee": "00:0b:57:00:00:16",
+   "name": "Bedroom thermostat",
+   "friendlyName": "Bedroom thermostat",
+   "type": "enddevice",
+   "manufacturer": "Danfoss",
+   "model": "Ally thermostat",
+   "online": true,
+   "rssi": -76,
+   "linkquality": 118,
+   "battery": 68,
+   "routerId": 0,
+   "addedAt": 1774626327,
+   "state": {
+    "occupied_heating_setpoint": 19.0,
+    "running_state": "heat"
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/bedroom-thermostat/state",
+    "set": "z2m/bedroom-thermostat/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [],
+   "reportableValues": [],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "bedroom",
+   "room": "Bedroom"
+  },
+  {
+   "ieee": "00:04:74:00:00:17",
+   "name": "Kids night light",
+   "friendlyName": "Kids night light",
+   "type": "router",
+   "manufacturer": "Legrand",
+   "model": "Smart plug",
+   "online": true,
+   "rssi": -58,
+   "linkquality": 118,
+   "battery": null,
+   "routerId": 1,
+   "addedAt": 1776357594,
+   "state": {
+    "state": "ON",
+    "power": 1.2
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/kids-night-light/state",
+    "set": "z2m/kids-night-light/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [],
+   "reportableValues": [],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "kids",
+   "room": "Kids room"
+  },
+  {
+   "ieee": "00:12:4b:00:00:18",
+   "name": "Bathroom fan",
+   "friendlyName": "Bathroom fan",
+   "type": "router",
+   "manufacturer": "Sonoff",
+   "model": "ZBMINI relay",
+   "online": true,
+   "rssi": -79,
+   "linkquality": 42,
+   "battery": null,
+   "routerId": 2,
+   "addedAt": 1763396861,
+   "state": {
+    "state": "OFF"
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/bathroom-fan/state",
+    "set": "z2m/bathroom-fan/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [],
+   "reportableValues": [],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "bath",
+   "room": "Bathroom"
+  },
+  {
+   "ieee": "00:15:8d:00:00:19",
+   "name": "Bathroom humidity",
+   "friendlyName": "Bathroom humidity",
+   "type": "enddevice",
+   "manufacturer": "Aqara",
+   "model": "Temperature and humidity sensor T1",
+   "online": true,
+   "rssi": -70,
+   "linkquality": 118,
+   "battery": 81,
+   "routerId": 0,
+   "addedAt": 1780244128,
+   "state": {
+    "temperature": 23.8,
+    "humidity": 68
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/bathroom-humidity/state",
+    "set": "z2m/bathroom-humidity/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [
+    {
+     "ep": 1,
+     "cluster": "0x0402",
+     "attribute": "0x0000",
+     "value": "23.8",
+     "type": "float"
+    },
+    {
+     "ep": 1,
+     "cluster": "0x0405",
+     "attribute": "0x0000",
+     "value": "68",
+     "type": "float"
+    }
+   ],
+   "reportableValues": [
+    {
+     "ep": 1,
+     "cluster": "0x0402",
+     "attribute": "0x0000",
+     "value": "23.8",
+     "type": "float"
+    },
+    {
+     "ep": 1,
+     "cluster": "0x0405",
+     "attribute": "0x0000",
+     "value": "68",
+     "type": "float"
+    }
+   ],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "bath",
+   "room": "Bathroom"
+  },
+  {
+   "ieee": "84:cc:a8:00:00:1a",
+   "name": "Washing machine",
+   "friendlyName": "Washing machine",
+   "type": "mqtt",
+   "manufacturer": "Shelly",
+   "model": "Plus Plug S",
+   "online": true,
+   "rssi": 0,
+   "linkquality": 118,
+   "battery": null,
+   "routerId": 1,
+   "addedAt": 1793203395,
+   "state": {
+    "state": "ON",
+    "power": 412.6,
+    "voltage": 229,
+    "energy": 0.74
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [],
+   "topics": {
+    "state": "z2m/washing-machine/state",
+    "set": "z2m/washing-machine/set"
+   },
+   "transport": "mqtt",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [
+    {
+     "ep": 1,
+     "cluster": "0x0b04",
+     "attribute": "0x050b",
+     "value": "412.6",
+     "type": "float"
+    }
+   ],
+   "reportableValues": [
+    {
+     "ep": 1,
+     "cluster": "0x0b04",
+     "attribute": "0x050b",
+     "value": "412.6",
+     "type": "float"
+    }
+   ],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "laundry",
+   "room": "Laundry"
+  },
+  {
+   "ieee": "00:15:8d:00:00:1b",
+   "name": "Laundry leak",
+   "friendlyName": "Laundry leak",
+   "type": "enddevice",
+   "manufacturer": "Aqara",
+   "model": "Water leak sensor T1",
+   "online": true,
+   "rssi": -84,
+   "linkquality": 42,
+   "battery": 55,
+   "routerId": 2,
+   "addedAt": 1784130662,
+   "state": {
+    "water_leak": false
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "OFF"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/laundry-leak/state",
+    "set": "z2m/laundry-leak/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [],
+   "reportableValues": [],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "laundry",
+   "room": "Laundry"
+  },
+  {
+   "ieee": "00:0d:6f:00:00:1c",
+   "name": "Garage door",
+   "friendlyName": "Garage door",
+   "type": "enddevice",
+   "manufacturer": "Bosch",
+   "model": "Door/window contact II",
+   "online": true,
+   "rssi": -88,
+   "linkquality": 42,
+   "battery": 37,
+   "routerId": 0,
+   "addedAt": 1765985929,
+   "state": {
+    "contact": true,
+    "battery_low": false
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/garage-door/state",
+    "set": "z2m/garage-door/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [
+    {
+     "ep": 1,
+     "cluster": "0x0405",
+     "attribute": "0x0000",
+     "value": "37",
+     "type": "float"
+    }
+   ],
+   "reportableValues": [
+    {
+     "ep": 1,
+     "cluster": "0x0405",
+     "attribute": "0x0000",
+     "value": "37",
+     "type": "float"
+    }
+   ],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "garage",
+   "room": "Garage"
+  },
+  {
+   "ieee": "18:69:d8:00:00:1d",
+   "name": "Garage heater",
+   "friendlyName": "Garage heater",
+   "type": "router",
+   "manufacturer": "Tuya",
+   "model": "Smart relay 16A",
+   "online": true,
+   "rssi": -80,
+   "linkquality": 118,
+   "battery": null,
+   "routerId": 1,
+   "addedAt": 1788453196,
+   "state": {
+    "state": "ON",
+    "power": 1180
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/garage-heater/state",
+    "set": "z2m/garage-heater/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [],
+   "reportableValues": [],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "garage",
+   "room": "Garage"
+  },
+  {
+   "ieee": "00:12:4b:00:00:1e",
+   "name": "Terrace light",
+   "friendlyName": "Terrace light",
+   "type": "router",
+   "manufacturer": "Sonoff",
+   "model": "ZBMINI-L",
+   "online": false,
+   "rssi": -91,
+   "linkquality": 42,
+   "battery": null,
+   "routerId": 2,
+   "addedAt": 1778084463,
+   "state": {
+    "state": "OFF"
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/terrace-light/state",
+    "set": "z2m/terrace-light/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [],
+   "reportableValues": [],
+   "firmware": null,
+   "lastSeen": 1797072120,
+   "lastSeenText": "2026-12-12 13:42:00",
+   "roomId": "terrace",
+   "room": "Terrace"
+  },
+  {
+   "ieee": "84:cc:a8:00:00:1f",
+   "name": "EV charger",
+   "friendlyName": "EV charger",
+   "type": "mqtt",
+   "manufacturer": "Shelly",
+   "model": "Pro 3EM",
+   "online": true,
+   "rssi": 0,
+   "linkquality": 118,
+   "battery": null,
+   "routerId": 0,
+   "addedAt": 1794499730,
+   "state": {
+    "state": "OFF",
+    "power": 0,
+    "energy": 184.6
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [],
+   "topics": {
+    "state": "z2m/ev-charger/state",
+    "set": "z2m/ev-charger/set"
+   },
+   "transport": "mqtt",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [],
+   "reportableValues": [],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "garage",
+   "room": "Garage"
+  },
+  {
+   "ieee": "18:69:d8:00:00:20",
+   "name": "Terrace soil",
+   "friendlyName": "Terrace soil",
+   "type": "enddevice",
+   "manufacturer": "Tuya",
+   "model": "Soil moisture sensor",
+   "online": true,
+   "rssi": -93,
+   "linkquality": 42,
+   "battery": 18,
+   "routerId": 1,
+   "addedAt": 1785858997,
+   "state": {
+    "soil_moisture": 31
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/terrace-soil/state",
+    "set": "z2m/terrace-soil/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [],
+   "reportableData": [
+    {
+     "ep": 1,
+     "cluster": "0x0408",
+     "attribute": "0x0000",
+     "value": "31",
+     "type": "uint8"
+    }
+   ],
+   "reportableValues": [
+    {
+     "ep": 1,
+     "cluster": "0x0408",
+     "attribute": "0x0000",
+     "value": "31",
+     "type": "uint8"
+    }
+   ],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "terrace",
+   "room": "Terrace"
+  },
+  {
+   "ieee": "00:15:8d:00:00:21",
+   "name": "Scene controller",
+   "friendlyName": "Scene controller",
+   "type": "enddevice",
+   "manufacturer": "Aqara",
+   "model": "Wireless mini switch T1",
+   "online": true,
+   "rssi": -60,
+   "linkquality": 118,
+   "battery": 92,
+   "routerId": 2,
+   "addedAt": 1787586264,
+   "state": {},
+   "status": [
+    {
+     "ep": 1,
+     "state": "OFF"
+    }
+   ],
+   "endpoints": [
+    {
+     "endpoint": 1,
+     "clusters": [
+      "0x0006",
+      "0x0008",
+      "0x0300"
+     ]
+    }
+   ],
+   "topics": {
+    "state": "z2m/scene-controller/state",
+    "set": "z2m/scene-controller/set"
+   },
+   "transport": "zigbee",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [
+    {
+     "id": "single",
+     "label": "Single press",
+     "command": "single"
+    },
+    {
+     "id": "double",
+     "label": "Double press",
+     "command": "double"
+    },
+    {
+     "id": "hold",
+     "label": "Hold",
+     "command": "hold"
+    }
+   ],
+   "userDataFields": [],
+   "reportableData": [],
+   "reportableValues": [],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "living",
+   "room": "Living room"
+  },
+  {
+   "ieee": "02:1a:c5:00:00:22",
+   "name": "Workshop panel",
+   "friendlyName": "Workshop panel",
+   "type": "mqtt",
+   "manufacturer": "ESPHome",
+   "model": "Custom attributes node",
+   "online": true,
+   "rssi": 0,
+   "linkquality": 118,
+   "battery": null,
+   "routerId": 0,
+   "addedAt": 1795883931,
+   "state": {
+    "contacts": 2
+   },
+   "status": [
+    {
+     "ep": 1,
+     "state": "ON"
+    }
+   ],
+   "endpoints": [],
+   "topics": {
+    "state": "z2m/workshop-panel/state",
+    "set": "z2m/workshop-panel/set"
+   },
+   "transport": "mqtt",
+   "channels": 1,
+   "publishToMqtt": true,
+   "configurable": true,
+   "customCommands": [],
+   "userDataFields": [
+    {
+     "id": "0x0001",
+     "name": "Tool count",
+     "value": "12"
+    },
+    {
+     "id": "0x0002",
+     "name": "Filter life",
+     "value": "68%"
+    }
+   ],
+   "reportableData": [],
+   "reportableValues": [],
+   "firmware": null,
+   "lastSeen": 1797093702,
+   "lastSeenText": "2026-12-12 19:41:42",
+   "roomId": "study",
+   "room": "Study"
+  }
+ ],
+ "consoles": [
+  {
+   "id": "home",
+   "name": "Home",
+   "active": true,
+   "columns": 3,
+   "owner": "dmitry",
+   "sharedWith": [
+    "anna",
+    "guest"
+   ],
+   "updatedAt": 1792687320,
+   "widgets": [
+    {
+     "title": "Living room",
+     "showGroupOnOff": false,
+     "fullWidth": false,
+     "viewport": "vertical",
+     "devices": [
+      {
+       "ieee": "84:2e:14:00:00:01",
+       "channel": 1,
+       "param": "state",
+       "title": "Ceiling",
+       "viewStyle": "icon",
+       "icon": "mdi:lightbulb",
+       "showTitle": true,
+       "titlePosition": "below",
+       "decimals": 0
+      },
+      {
+       "ieee": "00:15:8d:00:00:04",
+       "channel": 1,
+       "param": "position",
+       "title": "Curtains",
+       "viewStyle": "gauge",
+       "icon": "mdi:lightbulb",
+       "showTitle": true,
+       "titlePosition": "below",
+       "decimals": 0,
+       "gauge": {
+        "type": "arc",
+        "min": 0,
+        "max": 100
+       }
+      },
+      {
+       "ieee": "00:15:8d:00:00:05",
+       "channel": 1,
+       "param": "reportable:0x0402/0x0000",
+       "title": "Temp",
+       "viewStyle": "default",
+       "icon": "mdi:lightbulb",
+       "showTitle": true,
+       "titlePosition": "below",
+       "decimals": 1,
+       "unit": {
+        "value": "°C"
+       }
+      }
+     ]
+    },
+    {
+     "title": "Kitchen",
+     "showGroupOnOff": true,
+     "fullWidth": false,
+     "viewport": "vertical",
+     "devices": [
+      {
+       "ieee": "84:2e:14:00:00:06",
+       "channel": 1,
+       "param": "state",
+       "title": "Counter",
+       "viewStyle": "icon",
+       "icon": "mdi:lightbulb",
+       "showTitle": true,
+       "titlePosition": "below",
+       "decimals": 0
+      },
+      {
+       "ieee": "00:15:8d:00:00:0a",
+       "channel": 1,
+       "param": "reportable:0x0402/0x0000",
+       "title": "Indoor",
+       "viewStyle": "default",
+       "icon": "mdi:lightbulb",
+       "showTitle": true,
+       "titlePosition": "below",
+       "decimals": 1,
+       "unit": {
+        "value": "°C"
+       }
+      },
+      {
+       "ieee": "00:12:4b:00:00:09",
+       "channel": 1,
+       "param": "state",
+       "title": "Coffee",
+       "viewStyle": "icon",
+       "icon": "mdi:lightbulb",
+       "showTitle": true,
+       "titlePosition": "below",
+       "decimals": 0
+      }
+     ]
+    },
+    {
+     "title": "Bedroom",
+     "showGroupOnOff": false,
+     "fullWidth": false,
+     "viewport": "vertical",
+     "devices": [
+      {
+       "ieee": "84:2e:14:00:00:13",
+       "channel": 1,
+       "param": "state",
+       "title": "Ceiling",
+       "viewStyle": "icon",
+       "icon": "mdi:lightbulb",
+       "showTitle": true,
+       "titlePosition": "below",
+       "decimals": 0
+      },
+      {
+       "ieee": "00:15:8d:00:00:15",
+       "channel": 1,
+       "param": "position",
+       "title": "Blinds",
+       "viewStyle": "gauge",
+       "icon": "mdi:lightbulb",
+       "showTitle": true,
+       "titlePosition": "below",
+       "decimals": 0,
+       "gauge": {
+        "type": "arc",
+        "min": 0,
+        "max": 100
+       }
+      },
+      {
+       "ieee": "00:0b:57:00:00:16",
+       "channel": 1,
+       "param": "reportable:0x0201/0x0012",
+       "title": "Setpoint",
+       "viewStyle": "default",
+       "icon": "mdi:lightbulb",
+       "showTitle": true,
+       "titlePosition": "below",
+       "decimals": 1,
+       "unit": {
+        "value": "°C"
+       }
+      }
+     ]
+    },
+    {
+     "title": "House",
+     "showGroupOnOff": false,
+     "fullWidth": true,
+     "viewport": "horizontal",
+     "devices": [
+      {
+       "ieee": "00:15:8d:00:00:0d",
+       "channel": 1,
+       "param": "state",
+       "title": "Front door",
+       "viewStyle": "icon",
+       "icon": "mdi:door-closed-lock",
+       "showTitle": true,
+       "titlePosition": "below",
+       "decimals": 0
+      },
+      {
+       "ieee": "00:0d:6f:00:00:1c",
+       "channel": 1,
+       "param": "state",
+       "title": "Garage",
+       "viewStyle": "icon",
+       "icon": "mdi:garage",
+       "showTitle": true,
+       "titlePosition": "below",
+       "decimals": 0,
+       "iconOffColor": "#d97706"
+      },
+      {
+       "ieee": "84:cc:a8:00:00:1f",
+       "channel": 1,
+       "param": "power",
+       "title": "EV charge",
+       "viewStyle": "default",
+       "icon": "mdi:lightbulb",
+       "showTitle": true,
+       "titlePosition": "below",
+       "decimals": 0,
+       "unit": {
+        "value": "W"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "evening",
+   "name": "Evening",
+   "active": true,
+   "columns": 2,
+   "owner": "anna",
+   "sharedWith": [
+    "dmitry"
+   ],
+   "updatedAt": 1796056920,
+   "widgets": [
+    {
+     "title": "Downstairs",
+     "showGroupOnOff": true,
+     "fullWidth": false,
+     "viewport": "vertical",
+     "devices": [
+      {
+       "ieee": "84:2e:14:00:00:01",
+       "channel": 1,
+       "param": "brightness",
+       "title": "Ceiling",
+       "viewStyle": "default",
+       "icon": "mdi:lightbulb",
+       "showTitle": true,
+       "titlePosition": "below",
+       "decimals": 0
+      },
+      {
+       "ieee": "00:17:88:00:00:02",
+       "channel": 1,
+       "param": "state",
+       "title": "Floor lamp",
+       "viewStyle": "icon",
+       "icon": "mdi:lightbulb",
+       "showTitle": true,
+       "titlePosition": "below",
+       "decimals": 0
+      },
+      {
+       "ieee": "00:15:8d:00:00:03",
+       "channel": 1,
+       "param": "brightness",
+       "title": "Shelf",
+       "viewStyle": "default",
+       "icon": "mdi:lightbulb",
+       "showTitle": true,
+       "titlePosition": "below",
+       "decimals": 0
+      }
+     ]
+    },
+    {
+     "title": "Wind down",
+     "showGroupOnOff": false,
+     "fullWidth": false,
+     "viewport": "vertical",
+     "devices": [
+      {
+       "ieee": "00:15:8d:00:00:14",
+       "channel": 1,
+       "param": "state",
+       "title": "Reading",
+       "viewStyle": "icon",
+       "icon": "mdi:lightbulb",
+       "showTitle": true,
+       "titlePosition": "below",
+       "decimals": 0
+      },
+      {
+       "ieee": "00:15:8d:00:00:04",
+       "channel": 1,
+       "param": "position",
+       "title": "Curtains",
+       "viewStyle": "gauge",
+       "icon": "mdi:lightbulb",
+       "showTitle": true,
+       "titlePosition": "below",
+       "decimals": 0,
+       "gauge": {
+        "type": "arc",
+        "min": 0,
+        "max": 100
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "energy",
+   "name": "Energy",
+   "active": true,
+   "columns": 2,
+   "owner": "dmitry",
+   "sharedWith": [],
+   "updatedAt": 1796834520,
+   "widgets": [
+    {
+     "title": "Load",
+     "showGroupOnOff": false,
+     "fullWidth": true,
+     "viewport": "horizontal",
+     "devices": [
+      {
+       "ieee": "84:cc:a8:00:00:08",
+       "channel": 1,
+       "param": "power",
+       "title": "Kitchen",
+       "viewStyle": "default",
+       "icon": "mdi:lightbulb",
+       "showTitle": true,
+       "titlePosition": "below",
+       "decimals": 0,
+       "unit": {
+        "value": "W"
+       }
+      },
+      {
+       "ieee": "84:cc:a8:00:00:1a",
+       "channel": 1,
+       "param": "power",
+       "title": "Laundry",
+       "viewStyle": "default",
+       "icon": "mdi:lightbulb",
+       "showTitle": true,
+       "titlePosition": "below",
+       "decimals": 0,
+       "unit": {
+        "value": "W"
+       }
+      },
+      {
+       "ieee": "84:cc:a8:00:00:1f",
+       "channel": 1,
+       "param": "power",
+       "title": "Charger",
+       "viewStyle": "default",
+       "icon": "mdi:lightbulb",
+       "showTitle": true,
+       "titlePosition": "below",
+       "decimals": 0,
+       "unit": {
+        "value": "W"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kids",
+   "name": "Mira's room",
+   "active": true,
+   "columns": 1,
+   "owner": "mira",
+   "sharedWith": [
+    "dmitry"
+   ],
+   "updatedAt": 1793637720,
+   "widgets": [
+    {
+     "title": "Mira",
+     "showGroupOnOff": false,
+     "fullWidth": false,
+     "viewport": "vertical",
+     "devices": [
+      {
+       "ieee": "00:04:74:00:00:17",
+       "channel": 1,
+       "param": "state",
+       "title": "Night light",
+       "viewStyle": "icon",
+       "icon": "mdi:weather-night",
+       "showTitle": true,
+       "titlePosition": "below",
+       "decimals": 0
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "automations": [
+  {
+   "name": "Hallway light on motion",
+   "group": "Lighting",
+   "active": true,
+   "triggers": [
+    {
+     "kind": "device",
+     "ieee": "18:69:d8:00:00:0e",
+     "key": "occupancy",
+     "value": "true"
+    }
+   ],
+   "conditions": [
+    {
+     "kind": "time",
+     "after": "17:00",
+     "before": "07:00"
+    }
+   ],
+   "actions": [
+    {
+     "kind": "command",
+     "ieee": "84:2e:14:00:00:0c",
+     "command": "state=ON"
+    }
+   ],
+   "lastRun": 1797086520,
+   "runCount": 1841,
+   "updatedAt": 1790181720
+  },
+  {
+   "name": "Morning blinds",
+   "group": "Lighting",
+   "active": true,
+   "triggers": [
+    {
+     "kind": "time",
+     "at": "07:20"
+    }
+   ],
+   "conditions": [
+    {
+     "kind": "weekday"
+    }
+   ],
+   "actions": [
+    {
+     "kind": "command",
+     "ieee": "00:15:8d:00:00:15",
+     "command": "position=100"
+    },
+    {
+     "kind": "command",
+     "ieee": "00:15:8d:00:00:04",
+     "command": "position=100"
+    }
+   ],
+   "lastRun": 1797050520,
+   "runCount": 312,
+   "updatedAt": 1784997720
+  },
+  {
+   "name": "Bathroom fan on humidity",
+   "group": "Climate",
+   "active": true,
+   "triggers": [
+    {
+     "kind": "device",
+     "ieee": "00:15:8d:00:00:19",
+     "key": "humidity",
+     "value": "70"
+    }
+   ],
+   "conditions": [],
+   "actions": [
+    {
+     "kind": "command",
+     "ieee": "00:12:4b:00:00:18",
+     "command": "state=ON"
+    }
+   ],
+   "lastRun": 1797000120,
+   "runCount": 96,
+   "updatedAt": 1779813720
+  },
+  {
+   "name": "Leak alarm and shutoff",
+   "group": "Safety",
+   "active": true,
+   "triggers": [
+    {
+     "kind": "device",
+     "ieee": "00:15:8d:00:00:0b",
+     "key": "water_leak",
+     "value": "true"
+    },
+    {
+     "kind": "device",
+     "ieee": "00:15:8d:00:00:1b",
+     "key": "water_leak",
+     "value": "true"
+    }
+   ],
+   "conditions": [],
+   "actions": [
+    {
+     "kind": "command",
+     "ieee": "84:cc:a8:00:00:08",
+     "command": "state=OFF"
+    },
+    {
+     "kind": "command",
+     "ieee": "84:cc:a8:00:00:1a",
+     "command": "state=OFF"
+    },
+    {
+     "kind": "email",
+     "to": "dmitry@example.test",
+     "subject": "Water leak detected"
+    }
+   ],
+   "lastRun": null,
+   "runCount": 0,
+   "updatedAt": 1778085720
+  },
+  {
+   "name": "Away mode",
+   "group": "Presence",
+   "active": false,
+   "triggers": [
+    {
+     "kind": "manual"
+    }
+   ],
+   "conditions": [],
+   "actions": [
+    {
+     "kind": "command",
+     "ieee": "84:2e:14:00:00:01",
+     "command": "state=OFF"
+    },
+    {
+     "kind": "command",
+     "ieee": "84:2e:14:00:00:0c",
+     "command": "state=OFF"
+    },
+    {
+     "kind": "command",
+     "ieee": "00:15:8d:00:00:0d",
+     "command": "state=LOCK"
+    }
+   ],
+   "lastRun": 1796661720,
+   "runCount": 28,
+   "updatedAt": 1794501720
+  },
+  {
+   "name": "Night dimming",
+   "group": "Lighting",
+   "active": true,
+   "triggers": [
+    {
+     "kind": "time",
+     "at": "23:30"
+    }
+   ],
+   "conditions": [],
+   "actions": [
+    {
+     "kind": "command",
+     "ieee": "84:2e:14:00:00:06",
+     "command": "brightness=12"
+    },
+    {
+     "kind": "command",
+     "ieee": "84:2e:14:00:00:0c",
+     "command": "brightness=8"
+    }
+   ],
+   "lastRun": 1797021720,
+   "runCount": 402,
+   "updatedAt": 1789317720
+  },
+  {
+   "name": "Coffee warm-up",
+   "group": "Morning",
+   "active": true,
+   "triggers": [
+    {
+     "kind": "time",
+     "at": "06:55"
+    }
+   ],
+   "conditions": [
+    {
+     "kind": "weekday"
+    }
+   ],
+   "actions": [
+    {
+     "kind": "command",
+     "ieee": "00:12:4b:00:00:09",
+     "command": "state=ON"
+    }
+   ],
+   "lastRun": 1797046920,
+   "runCount": 511,
+   "updatedAt": 1782405720
+  },
+  {
+   "name": "Terrace light at dusk",
+   "group": "Lighting",
+   "active": true,
+   "triggers": [
+    {
+     "kind": "sun",
+     "event": "sunset",
+     "offsetMin": -20
+    }
+   ],
+   "conditions": [],
+   "actions": [
+    {
+     "kind": "command",
+     "ieee": "00:12:4b:00:00:1e",
+     "command": "state=ON"
+    }
+   ],
+   "lastRun": 1797079320,
+   "runCount": 268,
+   "updatedAt": 1786725720
+  },
+  {
+   "name": "Garage heater below 4°C",
+   "group": "Climate",
+   "active": true,
+   "triggers": [
+    {
+     "kind": "device",
+     "ieee": "00:0d:6f:00:00:1c",
+     "key": "temperature",
+     "value": "4",
+     "op": "below"
+    }
+   ],
+   "conditions": [],
+   "actions": [
+    {
+     "kind": "command",
+     "ieee": "18:69:d8:00:00:1d",
+     "command": "state=ON"
+    }
+   ],
+   "lastRun": 1796316120,
+   "runCount": 7,
+   "updatedAt": 1795538520
+  },
+  {
+   "name": "Kids bedtime",
+   "group": "Family",
+   "active": true,
+   "triggers": [
+    {
+     "kind": "time",
+     "at": "20:30"
+    }
+   ],
+   "conditions": [],
+   "actions": [
+    {
+     "kind": "command",
+     "ieee": "00:04:74:00:00:17",
+     "command": "state=ON"
+    },
+    {
+     "kind": "command",
+     "ieee": "00:04:74:00:00:17",
+     "command": "brightness=20"
+    }
+   ],
+   "lastRun": 1797014520,
+   "runCount": 355,
+   "updatedAt": 1776357720
+  },
+  {
+   "name": "CO₂ ventilation",
+   "group": "Climate",
+   "active": false,
+   "triggers": [
+    {
+     "kind": "device",
+     "ieee": "02:1a:c5:00:00:12",
+     "key": "co2",
+     "value": "1100"
+    }
+   ],
+   "conditions": [],
+   "actions": [
+    {
+     "kind": "http",
+     "url": "http://192.168.1.40/vent?on=1",
+     "method": "POST"
+    }
+   ],
+   "lastRun": 1796143320,
+   "runCount": 44,
+   "updatedAt": 1794933720
+  },
+  {
+   "name": "Shabbat lights",
+   "group": "Family",
+   "active": false,
+   "triggers": [
+    {
+     "kind": "time",
+     "at": "18:05"
+    }
+   ],
+   "conditions": [
+    {
+     "kind": "weekday",
+     "days": [
+      "fri"
+     ]
+    }
+   ],
+   "actions": [
+    {
+     "kind": "command",
+     "ieee": "84:2e:14:00:00:07",
+     "command": "state=ON"
+    }
+   ],
+   "lastRun": 1796402520,
+   "runCount": 30,
+   "updatedAt": 1791909720
+  }
+ ],
+ "scenes": [
+  {
+   "id": 1,
+   "name": "Ground floor",
+   "hasBake": true,
+   "sceneSize": 1.0,
+   "updatedAt": 1794156120,
+   "floors": [
+    {
+     "name": "Ground",
+     "height": 0.01
+    }
+   ],
+   "walls": [
+    {
+     "x1": 0,
+     "y1": 0,
+     "x2": 6,
+     "y2": 0
+    }
+   ],
+   "windows": [],
+   "doors": [],
+   "zones": [
+    {
+     "name": "Living room",
+     "points": [
+      [
+       0,
+       0
+      ],
+      [
+       4,
+       0
+      ],
+      [
+       4,
+       4
+      ],
+      [
+       0,
+       4
+      ]
+     ]
+    },
+    {
+     "name": "Kitchen",
+     "points": [
+      [
+       4,
+       0
+      ],
+      [
+       8,
+       0
+      ],
+      [
+       8,
+       3
+      ],
+      [
+       4,
+       3
+      ]
+     ]
+    }
+   ],
+   "pins": [
+    {
+     "id": "p1",
+     "ieee": "84:2e:14:00:00:01",
+     "x": 2.0,
+     "y": 2.0,
+     "z": 0.9,
+     "viewStyle": "icon",
+     "icon": "mdi:ceiling-light",
+     "title": "Ceiling"
+    },
+    {
+     "id": "p2",
+     "ieee": "00:15:8d:00:00:04",
+     "x": 3.1,
+     "y": 0.2,
+     "z": 0.4,
+     "viewStyle": "gauge",
+     "title": "Curtains",
+     "gauge": {
+      "type": "arc",
+      "min": 0,
+      "max": 100
+     }
+    }
+   ],
+   "sceneModel": {
+    "version": 2,
+    "style": "plan"
+   }
+  },
+  {
+   "id": 2,
+   "name": "First floor",
+   "hasBake": false,
+   "sceneSize": 0.82,
+   "updatedAt": 1791823320,
+   "floors": [
+    {
+     "name": "First",
+     "height": 0.01
+    }
+   ],
+   "walls": [],
+   "windows": [],
+   "doors": [],
+   "zones": [],
+   "pins": [],
+   "sceneModel": {
+    "version": 2,
+    "style": "plan"
+   }
+  },
+  {
+   "id": 3,
+   "name": "Garden and terrace",
+   "hasBake": true,
+   "sceneSize": 1.4,
+   "updatedAt": 1796316120,
+   "floors": [
+    {
+     "name": "Outside",
+     "height": 0.01
+    }
+   ],
+   "walls": [],
+   "windows": [],
+   "doors": [],
+   "zones": [],
+   "pins": [
+    {
+     "id": "p1",
+     "ieee": "00:12:4b:00:00:1e",
+     "x": 4.0,
+     "y": 3.2,
+     "z": 0.6,
+     "viewStyle": "icon",
+     "icon": "mdi:outdoor-light",
+     "title": "Terrace"
+    }
+   ],
+   "sceneModel": {
+    "version": 2,
+    "style": "plan"
+   }
+  }
+ ],
+ "cameras": [
+  {
+   "id": "cam-entry",
+   "name": "Front entrance",
+   "host": "192.168.10.21",
+   "port": 554,
+   "manufacturer": "Reolink",
+   "model": "RLC-810A",
+   "active": true,
+   "url": "rtsp://192.168.10.21:554/h264Preview_01_main",
+   "subStreamUrl": "rtsp://192.168.10.21:554/h264Preview_01_sub",
+   "username": "viewer",
+   "snapshotUrl": "/api/cameras/media?id=cam-entry",
+   "status": "online",
+   "lastSeen": 1797093716,
+   "users": [
+    "dmitry",
+    "anna"
+   ]
+  },
+  {
+   "id": "cam-drive",
+   "name": "Driveway",
+   "host": "192.168.10.22",
+   "port": 554,
+   "manufacturer": "Dahua",
+   "model": "IPC-HFW2431T",
+   "active": true,
+   "url": "rtsp://192.168.10.22:554/cam/realmonitor?channel=1&subtype=0",
+   "subStreamUrl": "",
+   "username": "viewer",
+   "snapshotUrl": "/api/cameras/media?id=cam-drive",
+   "status": "online",
+   "lastSeen": 1797093711,
+   "users": [
+    "dmitry"
+   ]
+  },
+  {
+   "id": "cam-yard",
+   "name": "Back yard",
+   "host": "192.168.10.23",
+   "port": 554,
+   "manufacturer": "Hikvision",
+   "model": "DS-2CD2043G2",
+   "active": true,
+   "url": "rtsp://192.168.10.23:554/Streaming/Channels/101",
+   "subStreamUrl": "",
+   "username": "viewer",
+   "snapshotUrl": "/api/cameras/media?id=cam-yard",
+   "status": "offline",
+   "lastSeen": 1797082920,
+   "users": []
+  },
+  {
+   "id": "cam-nursery",
+   "name": "Mira's room",
+   "host": "192.168.10.24",
+   "port": 554,
+   "manufacturer": "Reolink",
+   "model": "E1 Pro",
+   "active": false,
+   "url": "rtsp://192.168.10.24:554/h264Preview_01_main",
+   "subStreamUrl": "",
+   "username": "viewer",
+   "snapshotUrl": "/api/cameras/media?id=cam-nursery",
+   "status": "disabled",
+   "lastSeen": 1793637720,
+   "users": [
+    "anna"
+   ]
+  }
+ ],
+ "users": [
+  {
+   "userName": "dmitry",
+   "addedAt": 1764261720,
+   "isAdmin": true,
+   "editDevices": true,
+   "addDevices": true,
+   "removeDevices": true,
+   "editUsers": true,
+   "editConsoles": true,
+   "editScenes": true,
+   "monitor": true,
+   "controlDevices": true,
+   "isBlocked": false,
+   "theme": "dark",
+   "consoles": [
+    "home",
+    "evening",
+    "energy"
+   ]
+  },
+  {
+   "userName": "anna",
+   "addedAt": 1764952920,
+   "isAdmin": false,
+   "editDevices": false,
+   "addDevices": false,
+   "removeDevices": false,
+   "editUsers": false,
+   "editConsoles": true,
+   "editScenes": true,
+   "monitor": true,
+   "controlDevices": true,
+   "isBlocked": false,
+   "theme": "light",
+   "consoles": [
+    "home",
+    "evening"
+   ]
+  },
+  {
+   "userName": "mira",
+   "addedAt": 1778949720,
+   "isAdmin": false,
+   "editDevices": false,
+   "addDevices": false,
+   "removeDevices": false,
+   "editUsers": false,
+   "editConsoles": false,
+   "editScenes": false,
+   "monitor": true,
+   "controlDevices": true,
+   "isBlocked": false,
+   "theme": "dark",
+   "consoles": [
+    "kids"
+   ]
+  },
+  {
+   "userName": "guest",
+   "addedAt": 1791564120,
+   "isAdmin": false,
+   "editDevices": false,
+   "addDevices": false,
+   "removeDevices": false,
+   "editUsers": false,
+   "editConsoles": false,
+   "editScenes": false,
+   "monitor": true,
+   "controlDevices": false,
+   "isBlocked": false,
+   "theme": "dark",
+   "consoles": [
+    "home"
+   ]
+  },
+  {
+   "userName": "service",
+   "addedAt": 1795279320,
+   "isAdmin": false,
+   "editDevices": true,
+   "addDevices": true,
+   "removeDevices": true,
+   "editUsers": false,
+   "editConsoles": false,
+   "editScenes": false,
+   "monitor": true,
+   "controlDevices": true,
+   "isBlocked": false,
+   "theme": "dark",
+   "consoles": []
+  },
+  {
+   "userName": "archive",
+   "addedAt": 1771173720,
+   "isAdmin": false,
+   "editDevices": false,
+   "addDevices": false,
+   "removeDevices": false,
+   "editUsers": false,
+   "editConsoles": false,
+   "editScenes": false,
+   "monitor": true,
+   "controlDevices": false,
+   "isBlocked": true,
+   "theme": "light",
+   "consoles": []
+  }
+ ]
+}

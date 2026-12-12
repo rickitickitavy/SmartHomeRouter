@@ -1,0 +1,72 @@
+{
+ "generatedAt": "2026-12-12T11:43:45.037Z",
+ "results": [
+  {
+   "id": "device-search",
+   "section": "devices",
+   "button": "#addDeviceBtn",
+   "overlay": {
+    "id": "searchDialog",
+    "role": null,
+    "ariaModal": null
+   },
+   "screenshot": "screenshots/before/dialogs/device-search.png"
+  },
+  {
+   "id": "console-editor",
+   "section": "consoles",
+   "buttonText": "Add console",
+   "overlay": {
+    "id": "consoleEditDialog",
+    "role": null,
+    "ariaModal": null
+   },
+   "screenshot": "screenshots/before/dialogs/console-editor.png"
+  },
+  {
+   "id": "automation-editor",
+   "section": "automation",
+   "buttonText": "Add",
+   "overlay": {
+    "id": "automationEditDialog",
+    "role": null,
+    "ariaModal": null
+   },
+   "screenshot": "screenshots/before/dialogs/automation-editor.png"
+  },
+  {
+   "id": "user-editor",
+   "section": "security",
+   "buttonText": "Add user",
+   "overlay": {
+    "id": "userDialog",
+    "role": null,
+    "ariaModal": null
+   },
+   "screenshot": "screenshots/before/dialogs/user-editor.png"
+  },
+  {
+   "id": "camera-editor",
+   "section": "cameras",
+   "buttonText": "Add",
+   "overlay": {
+    "id": "cameraDialog",
+    "role": null,
+    "ariaModal": null
+   },
+   "screenshot": "screenshots/before/dialogs/camera-editor.png"
+  },
+  {
+   "id": "full-backup",
+   "section": "system",
+   "tab": "maintenance",
+   "buttonText": "Full backup",
+   "overlay": {
+    "id": "fullBackupDialog",
+    "role": null,
+    "ariaModal": null
+   },
+   "screenshot": "screenshots/before/dialogs/full-backup.png"
+  }
+ ]
+}

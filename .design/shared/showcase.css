@@ -1,0 +1,41 @@
+/* Development component-showcase layout. Concept CSS supplies the visual language. */
+.showcase { max-width: 1180px; margin: 0 auto; padding: 34px 24px 80px; }
+.showcase-head { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 24px; }
+.showcase-head h1 { margin: 0; font-size: 30px; letter-spacing: -.035em; }
+.showcase-head p { color: var(--muted, #5f6b66); margin: 5px 0 0; max-width: 70ch; font-size: 13px; }
+.showcase-head .right { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.showcase-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 28px; border-bottom: 1px solid var(--line, #e1e5df); padding-bottom: 12px; }
+.showcase-nav a { color: var(--muted, #5f6b66); text-decoration: none; font-size: 12px; padding: 4px 7px; border-radius: 5px; }
+.showcase-nav a:hover { background: var(--surface-2, #f4f5f1); color: var(--text, #171c1a); }
+.spec { margin-bottom: 34px; }
+.spec > h2 { margin: 0 0 3px; font-size: 18px; letter-spacing: -.02em; }
+.spec > .note { margin: 0 0 14px; color: var(--muted, #5f6b66); font-size: 12px; }
+.spec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; align-items: start; }
+.spec-panel { border: 1px solid var(--line, #e1e5df); border-radius: var(--radius, 8px); background: var(--surface, #fff); padding: 16px; min-width: 0; }
+.spec-label { color: var(--dim, #6e7c74); font-size: 10px; letter-spacing: .07em; text-transform: uppercase; margin-bottom: 9px; }
+.spec-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.spec-stack { display: grid; gap: 8px; }
+.type-specimen { border-top: 1px solid var(--line, #e1e5df); padding: 10px 0; display: grid; grid-template-columns: 160px 1fr; gap: 12px; align-items: baseline; }
+.type-specimen:first-child { border-top: 0; }
+.type-specimen small { color: var(--dim, #6e7c74); font-size: 10px; }
+.type-specimen .page { font-size: 30px; line-height: 1.1; letter-spacing: -.035em; font-weight: 650; }
+.type-specimen .section { font-size: 19px; line-height: 1.2; letter-spacing: -.02em; font-weight: 650; }
+.type-specimen .body { font-size: 15px; line-height: 1.55; }
+.type-specimen .secondary { font-size: 12.5px; color: var(--muted, #5f6b66); }
+.type-specimen .num { font-size: 28px; font-variant-numeric: tabular-nums; letter-spacing: -.03em; font-weight: 600; }
+.showcase .input, .showcase .select { width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid var(--line, #d8ddd8); border-radius: 7px; background: var(--surface, #fff); color: var(--text, #171c1a); font-size: 13px; }
+.showcase .input:focus, .showcase .select:focus { outline: 2px solid var(--focus, #2447e8); outline-offset: 1px; }
+.menu { position: absolute; z-index: 120; min-width: 190px; background: var(--surface, #fff); border: 1px solid var(--line, #e1e5df); border-radius: 8px; box-shadow: 0 12px 30px rgba(20,30,24,.16); padding: 5px; }
+.menu button { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; text-align: left; padding: 8px 9px; border-radius: 5px; font-size: 12px; color: var(--text, #171c1a); }
+.menu button:hover { background: var(--surface-2, #f4f5f1); }
+.menu hr { border: 0; border-top: 1px solid var(--line, #e1e5df); margin: 4px 0; }
+.spec-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.spec-table th { text-align: left; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim, #6e7c74); padding: 7px 6px; border-bottom: 1px solid var(--line, #e1e5df); }
+.spec-table td { padding: 8px 6px; border-bottom: 1px solid var(--line, #e1e5df); }
+.states { display: flex; flex-wrap: wrap; gap: 12px; }
+.states > div { display: grid; gap: 5px; justify-items: center; font-size: 10px; color: var(--dim, #6e7c74); }
+.icon-spec { display: flex; align-items: center; gap: 10px; }
+.icon-spec .icon { color: var(--text, #171c1a); }
+.icon-spec small { color: var(--dim, #6e7c74); font-size: 10px; }
+footer.showcase-foot { border-top: 1px solid var(--line, #e1e5df); padding-top: 14px; color: var(--dim, #6e7c74); font-size: 11px; display: flex; gap: 16px; flex-wrap: wrap; }
+@media (max-width: 700px) { .showcase { padding: 20px 14px 80px; } .showcase-head { display: block; } .showcase-head .right { margin-top: 12px; } .type-specimen { grid-template-columns: 110px 1fr; } }

@@ -1,0 +1,84 @@
+{
+ "results": [
+  {
+   "label": "device-search",
+   "w": 768,
+   "h": 197,
+   "docOverflow": 0,
+   "panelOverflow": 0,
+   "focus": true,
+   "violations": [],
+   "errors": []
+  },
+  {
+   "label": "device-editor",
+   "w": 960,
+   "h": 512,
+   "docOverflow": 0,
+   "panelOverflow": 0,
+   "focus": true,
+   "violations": [],
+   "errors": []
+  },
+  {
+   "label": "automation-editor",
+   "w": 1100,
+   "h": 920,
+   "docOverflow": 0,
+   "panelOverflow": 0,
+   "focus": true,
+   "violations": [],
+   "errors": []
+  },
+  {
+   "label": "user-add",
+   "w": 608,
+   "h": 880,
+   "docOverflow": 0,
+   "panelOverflow": 0,
+   "focus": true,
+   "violations": [],
+   "errors": []
+  },
+  {
+   "label": "camera-editor",
+   "w": 760,
+   "h": 733,
+   "docOverflow": 0,
+   "panelOverflow": 0,
+   "focus": true,
+   "violations": [],
+   "errors": []
+  },
+  {
+   "label": "scene-editor",
+   "w": 1120,
+   "h": 920,
+   "docOverflow": 0,
+   "panelOverflow": 2,
+   "focus": true,
+   "violations": [],
+   "errors": []
+  },
+  {
+   "label": "console-editor",
+   "w": 1120,
+   "h": 920,
+   "docOverflow": 0,
+   "panelOverflow": 0,
+   "focus": true,
+   "violations": [],
+   "errors": []
+  },
+  {
+   "label": "command-palette",
+   "w": 560,
+   "h": 380,
+   "docOverflow": 0,
+   "panelOverflow": 0,
+   "focus": true,
+   "violations": [],
+   "errors": []
+  }
+ ]
+}

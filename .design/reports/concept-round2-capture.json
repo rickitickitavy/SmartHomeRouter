@@ -1,0 +1,725 @@
+{
+ "generatedAt": "2026-12-12T12:17:47.168Z",
+ "captures": [
+  {
+   "concept": "hearth",
+   "screen": "overview",
+   "theme": null,
+   "scenario": "default",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/hearth/overview__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 1879,
+    "title": "Mini-HA — Hearth"
+   }
+  },
+  {
+   "concept": "hearth",
+   "screen": "rooms",
+   "theme": null,
+   "scenario": "default",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/hearth/rooms__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 1729,
+    "title": "Mini-HA — Hearth"
+   }
+  },
+  {
+   "concept": "hearth",
+   "screen": "devices",
+   "theme": null,
+   "scenario": "default",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/hearth/devices__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 2348,
+    "title": "Mini-HA — Hearth"
+   }
+  },
+  {
+   "concept": "hearth",
+   "screen": "automations",
+   "theme": null,
+   "scenario": "default",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/hearth/automations__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 1597,
+    "title": "Mini-HA — Hearth"
+   }
+  },
+  {
+   "concept": "hearth",
+   "screen": "device",
+   "theme": null,
+   "scenario": "default",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/hearth/device__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 832,
+    "title": "Mini-HA — Hearth"
+   }
+  },
+  {
+   "concept": "hearth",
+   "screen": "overview",
+   "theme": null,
+   "scenario": "default",
+   "width": 390,
+   "height": 844,
+   "file": "screenshots/concepts/hearth/overview__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "bodyHeight": 3396,
+    "title": "Mini-HA — Hearth"
+   }
+  },
+  {
+   "concept": "hearth",
+   "screen": "rooms",
+   "theme": null,
+   "scenario": "default",
+   "width": 390,
+   "height": 844,
+   "file": "screenshots/concepts/hearth/rooms__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "bodyHeight": 2785,
+    "title": "Mini-HA — Hearth"
+   }
+  },
+  {
+   "concept": "hearth",
+   "screen": "devices",
+   "theme": null,
+   "scenario": "default",
+   "width": 390,
+   "height": 844,
+   "file": "screenshots/concepts/hearth/devices__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "bodyHeight": 4159,
+    "title": "Mini-HA — Hearth"
+   }
+  },
+  {
+   "concept": "hearth",
+   "screen": "automations",
+   "theme": null,
+   "scenario": "default",
+   "width": 390,
+   "height": 844,
+   "file": "screenshots/concepts/hearth/automations__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 441,
+    "clientWidth": 390,
+    "bodyHeight": 1827,
+    "title": "Mini-HA — Hearth"
+   }
+  },
+  {
+   "concept": "hearth",
+   "screen": "device",
+   "theme": null,
+   "scenario": "default",
+   "width": 390,
+   "height": 844,
+   "file": "screenshots/concepts/hearth/device__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "bodyHeight": 1201,
+    "title": "Mini-HA — Hearth"
+   }
+  },
+  {
+   "concept": "atlas",
+   "screen": "overview",
+   "theme": null,
+   "scenario": "default",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/atlas/overview__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 900,
+    "title": "Mini-HA — Atlas"
+   }
+  },
+  {
+   "concept": "atlas",
+   "screen": "rooms",
+   "theme": null,
+   "scenario": "default",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/atlas/rooms__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 1083,
+    "title": "Mini-HA — Atlas"
+   }
+  },
+  {
+   "concept": "atlas",
+   "screen": "devices",
+   "theme": null,
+   "scenario": "default",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/atlas/devices__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 2065,
+    "title": "Mini-HA — Atlas"
+   }
+  },
+  {
+   "concept": "atlas",
+   "screen": "automations",
+   "theme": null,
+   "scenario": "default",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/atlas/automations__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 1329,
+    "title": "Mini-HA — Atlas"
+   }
+  },
+  {
+   "concept": "atlas",
+   "screen": "device",
+   "theme": null,
+   "scenario": "default",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/atlas/device__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 900,
+    "title": "Mini-HA — Atlas"
+   }
+  },
+  {
+   "concept": "atlas",
+   "screen": "overview",
+   "theme": null,
+   "scenario": "default",
+   "width": 390,
+   "height": 844,
+   "file": "screenshots/concepts/atlas/overview__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "bodyHeight": 1717,
+    "title": "Mini-HA — Atlas"
+   }
+  },
+  {
+   "concept": "atlas",
+   "screen": "rooms",
+   "theme": null,
+   "scenario": "default",
+   "width": 390,
+   "height": 844,
+   "file": "screenshots/concepts/atlas/rooms__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "bodyHeight": 2342,
+    "title": "Mini-HA — Atlas"
+   }
+  },
+  {
+   "concept": "atlas",
+   "screen": "devices",
+   "theme": null,
+   "scenario": "default",
+   "width": 390,
+   "height": 844,
+   "file": "screenshots/concepts/atlas/devices__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "bodyHeight": 4174,
+    "title": "Mini-HA — Atlas"
+   }
+  },
+  {
+   "concept": "atlas",
+   "screen": "automations",
+   "theme": null,
+   "scenario": "default",
+   "width": 390,
+   "height": 844,
+   "file": "screenshots/concepts/atlas/automations__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "bodyHeight": 1524,
+    "title": "Mini-HA — Atlas"
+   }
+  },
+  {
+   "concept": "atlas",
+   "screen": "device",
+   "theme": null,
+   "scenario": "default",
+   "width": 390,
+   "height": 844,
+   "file": "screenshots/concepts/atlas/device__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "bodyHeight": 969,
+    "title": "Mini-HA — Atlas"
+   }
+  },
+  {
+   "concept": "daylight",
+   "screen": "overview",
+   "theme": null,
+   "scenario": "default",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/daylight/overview__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 953,
+    "title": "Mini-HA — Daylight"
+   }
+  },
+  {
+   "concept": "daylight",
+   "screen": "rooms",
+   "theme": null,
+   "scenario": "default",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/daylight/rooms__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 900,
+    "title": "Mini-HA — Daylight"
+   }
+  },
+  {
+   "concept": "daylight",
+   "screen": "devices",
+   "theme": null,
+   "scenario": "default",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/daylight/devices__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 2068,
+    "title": "Mini-HA — Daylight"
+   }
+  },
+  {
+   "concept": "daylight",
+   "screen": "automations",
+   "theme": null,
+   "scenario": "default",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/daylight/automations__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 1399,
+    "title": "Mini-HA — Daylight"
+   }
+  },
+  {
+   "concept": "daylight",
+   "screen": "device",
+   "theme": null,
+   "scenario": "default",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/daylight/device__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 900,
+    "title": "Mini-HA — Daylight"
+   }
+  },
+  {
+   "concept": "daylight",
+   "screen": "overview",
+   "theme": null,
+   "scenario": "default",
+   "width": 390,
+   "height": 844,
+   "file": "screenshots/concepts/daylight/overview__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "bodyHeight": 995,
+    "title": "Mini-HA — Daylight"
+   }
+  },
+  {
+   "concept": "daylight",
+   "screen": "rooms",
+   "theme": null,
+   "scenario": "default",
+   "width": 390,
+   "height": 844,
+   "file": "screenshots/concepts/daylight/rooms__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "bodyHeight": 844,
+    "title": "Mini-HA — Daylight"
+   }
+  },
+  {
+   "concept": "daylight",
+   "screen": "devices",
+   "theme": null,
+   "scenario": "default",
+   "width": 390,
+   "height": 844,
+   "file": "screenshots/concepts/daylight/devices__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "bodyHeight": 2074,
+    "title": "Mini-HA — Daylight"
+   }
+  },
+  {
+   "concept": "daylight",
+   "screen": "automations",
+   "theme": null,
+   "scenario": "default",
+   "width": 390,
+   "height": 844,
+   "file": "screenshots/concepts/daylight/automations__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "bodyHeight": 1558,
+    "title": "Mini-HA — Daylight"
+   }
+  },
+  {
+   "concept": "daylight",
+   "screen": "device",
+   "theme": null,
+   "scenario": "default",
+   "width": 390,
+   "height": 844,
+   "file": "screenshots/concepts/daylight/device__390x844.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "bodyHeight": 844,
+    "title": "Mini-HA — Daylight"
+   }
+  },
+  {
+   "concept": "hearth",
+   "screen": "overview",
+   "theme": "dark",
+   "scenario": "default",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/hearth/overview-dark__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 1879,
+    "title": "Mini-HA — Hearth"
+   }
+  },
+  {
+   "concept": "atlas",
+   "screen": "overview",
+   "theme": "light",
+   "scenario": "default",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/atlas/overview-light__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 900,
+    "title": "Mini-HA — Atlas"
+   }
+  },
+  {
+   "concept": "daylight",
+   "screen": "overview",
+   "theme": "dark",
+   "scenario": "default",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/daylight/overview-dark__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 953,
+    "title": "Mini-HA — Daylight"
+   }
+  },
+  {
+   "concept": "hearth",
+   "screen": "overview",
+   "theme": null,
+   "scenario": "dense",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/hearth/overview-dense__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 1985,
+    "title": "Mini-HA — Hearth"
+   }
+  },
+  {
+   "concept": "hearth",
+   "screen": "overview",
+   "theme": null,
+   "scenario": "empty",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/hearth/overview-empty__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 754,
+    "title": "Mini-HA — Hearth"
+   }
+  },
+  {
+   "concept": "hearth",
+   "screen": "overview",
+   "theme": null,
+   "scenario": "domain-offline",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/hearth/overview-domain-offline__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 1879,
+    "title": "Mini-HA — Hearth"
+   }
+  },
+  {
+   "concept": "hearth",
+   "screen": "overview",
+   "theme": null,
+   "scenario": "content-stress",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/hearth/overview-content-stress__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 1879,
+    "title": "Mini-HA — Hearth"
+   }
+  },
+  {
+   "concept": "atlas",
+   "screen": "overview",
+   "theme": null,
+   "scenario": "dense",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/atlas/overview-dense__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 900,
+    "title": "Mini-HA — Atlas"
+   }
+  },
+  {
+   "concept": "atlas",
+   "screen": "overview",
+   "theme": null,
+   "scenario": "empty",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/atlas/overview-empty__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 900,
+    "title": "Mini-HA — Atlas"
+   }
+  },
+  {
+   "concept": "atlas",
+   "screen": "overview",
+   "theme": null,
+   "scenario": "domain-offline",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/atlas/overview-domain-offline__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 900,
+    "title": "Mini-HA — Atlas"
+   }
+  },
+  {
+   "concept": "atlas",
+   "screen": "overview",
+   "theme": null,
+   "scenario": "content-stress",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/atlas/overview-content-stress__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 900,
+    "title": "Mini-HA — Atlas"
+   }
+  },
+  {
+   "concept": "daylight",
+   "screen": "overview",
+   "theme": null,
+   "scenario": "dense",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/daylight/overview-dense__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 924,
+    "title": "Mini-HA — Daylight"
+   }
+  },
+  {
+   "concept": "daylight",
+   "screen": "overview",
+   "theme": null,
+   "scenario": "empty",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/daylight/overview-empty__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 900,
+    "title": "Mini-HA — Daylight"
+   }
+  },
+  {
+   "concept": "daylight",
+   "screen": "overview",
+   "theme": null,
+   "scenario": "domain-offline",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/daylight/overview-domain-offline__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 953,
+    "title": "Mini-HA — Daylight"
+   }
+  },
+  {
+   "concept": "daylight",
+   "screen": "overview",
+   "theme": null,
+   "scenario": "content-stress",
+   "width": 1440,
+   "height": 900,
+   "file": "screenshots/concepts/daylight/overview-content-stress__1440x900.png",
+   "errors": [],
+   "metrics": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "bodyHeight": 953,
+    "title": "Mini-HA — Daylight"
+   }
+  }
+ ]
+}

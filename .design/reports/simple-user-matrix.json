@@ -1,0 +1,233 @@
+{
+ "out": [
+  {
+   "viewport": "1440",
+   "lang": "ru",
+   "panel": 0,
+   "errors": [],
+   "path": "/user",
+   "overflow": 0,
+   "titles": 1,
+   "domains": 10,
+   "arcs": 0,
+   "text": "Mini-HA\nПанели управления\nГлавная\nelena\nEN\nГлавная\n\n4 зоны · 5 / 12 активно\n\nВсе на связи\nLiving room\n2 / 3 активно\nCeiling\nВключено\nЯркость\n71%\nCurtains\nОткрыт"
+  },
+  {
+   "viewport": "1440",
+   "lang": "ru",
+   "panel": 1,
+   "errors": [],
+   "path": "/user",
+   "overflow": 0,
+   "titles": 1,
+   "domains": 10,
+   "arcs": 0,
+   "text": "Mini-HA\nПанели управления\nГлавная\nelena\nEN\nГлавная\n\n4 зоны · 5 / 12 активно\n\nВсе на связи\nLiving room\n2 / 3 активно\nCeiling\nВключено\nЯркость\n71%\nCurtains\nОткрыт"
+  },
+  {
+   "viewport": "1440",
+   "lang": "ru",
+   "panel": 2,
+   "errors": [],
+   "path": "/user",
+   "overflow": 0,
+   "titles": 1,
+   "domains": 10,
+   "arcs": 0,
+   "text": "Mini-HA\nПанели управления\nГлавная\nelena\nEN\nГлавная\n\n4 зоны · 5 / 12 активно\n\nВсе на связи\nLiving room\n2 / 3 активно\nCeiling\nВключено\nЯркость\n71%\nCurtains\nОткрыт"
+  },
+  {
+   "viewport": "1440",
+   "lang": "ru",
+   "panel": 3,
+   "errors": [],
+   "path": "/user",
+   "overflow": 0,
+   "titles": 1,
+   "domains": 10,
+   "arcs": 0,
+   "text": "Mini-HA\nПанели управления\nГлавная\nelena\nEN\nГлавная\n\n4 зоны · 5 / 12 активно\n\nВсе на связи\nLiving room\n2 / 3 активно\nCeiling\nВключено\nЯркость\n71%\nCurtains\nОткрыт"
+  },
+  {
+   "viewport": "1440",
+   "lang": "en",
+   "panel": 0,
+   "errors": [],
+   "path": "/user",
+   "overflow": 0,
+   "titles": 1,
+   "domains": 10,
+   "arcs": 0,
+   "text": "Mini-HA\nControl consoles\nHome\nelena\nRU\nHome\n\n4 areas · 5 / 12 active\n\nAll online\nLiving room\n2 / 3 active\nCeiling\nOn\nBrightness\n71%\nCurtains\nOpen\n100%\nOpen cove"
+  },
+  {
+   "viewport": "1440",
+   "lang": "en",
+   "panel": 1,
+   "errors": [],
+   "path": "/user",
+   "overflow": 0,
+   "titles": 1,
+   "domains": 10,
+   "arcs": 0,
+   "text": "Mini-HA\nControl consoles\nHome\nelena\nRU\nHome\n\n4 areas · 5 / 12 active\n\nAll online\nLiving room\n2 / 3 active\nCeiling\nOn\nBrightness\n71%\nCurtains\nOpen\n100%\nOpen cove"
+  },
+  {
+   "viewport": "1440",
+   "lang": "en",
+   "panel": 2,
+   "errors": [],
+   "path": "/user",
+   "overflow": 0,
+   "titles": 1,
+   "domains": 10,
+   "arcs": 0,
+   "text": "Mini-HA\nControl consoles\nHome\nelena\nRU\nHome\n\n4 areas · 5 / 12 active\n\nAll online\nLiving room\n2 / 3 active\nCeiling\nOn\nBrightness\n71%\nCurtains\nOpen\n100%\nOpen cove"
+  },
+  {
+   "viewport": "1440",
+   "lang": "en",
+   "panel": 3,
+   "errors": [],
+   "path": "/user",
+   "overflow": 0,
+   "titles": 1,
+   "domains": 10,
+   "arcs": 0,
+   "text": "Mini-HA\nControl consoles\nHome\nelena\nRU\nHome\n\n4 areas · 5 / 12 active\n\nAll online\nLiving room\n2 / 3 active\nCeiling\nOn\nBrightness\n71%\nCurtains\nOpen\n100%\nOpen cove"
+  },
+  {
+   "viewport": "390",
+   "lang": "ru",
+   "panel": 0,
+   "errors": [],
+   "path": "/user",
+   "overflow": 0,
+   "titles": 1,
+   "domains": 10,
+   "arcs": 0,
+   "text": "Mini-HA\nГлавная\nelena\nEN\nГлавная\n\n4 зоны · 5 / 12 активно\n\nВсе на связи\nLiving room\nCeiling\nВключено\nЯркость\n71%\nCurtains\nОткрыто\n100%\nОткрыть\nСтоп\nЗакрыть\nПози"
+  },
+  {
+   "viewport": "390",
+   "lang": "ru",
+   "panel": 1,
+   "errors": [],
+   "path": "/user",
+   "overflow": 0,
+   "titles": 1,
+   "domains": 10,
+   "arcs": 0,
+   "text": "Mini-HA\nГлавная\nelena\nEN\nГлавная\n\n4 зоны · 5 / 12 активно\n\nВсе на связи\nLiving room\nCeiling\nВключено\nЯркость\n71%\nCurtains\nОткрыто\n100%\nОткрыть\nСтоп\nЗакрыть\nПози"
+  },
+  {
+   "viewport": "390",
+   "lang": "ru",
+   "panel": 2,
+   "errors": [],
+   "path": "/user",
+   "overflow": 0,
+   "titles": 1,
+   "domains": 10,
+   "arcs": 0,
+   "text": "Mini-HA\nГлавная\nelena\nEN\nГлавная\n\n4 зоны · 5 / 12 активно\n\nВсе на связи\nLiving room\nCeiling\nВключено\nЯркость\n71%\nCurtains\nОткрыто\n100%\nОткрыть\nСтоп\nЗакрыть\nПози"
+  },
+  {
+   "viewport": "390",
+   "lang": "ru",
+   "panel": 3,
+   "errors": [],
+   "path": "/user",
+   "overflow": 0,
+   "titles": 1,
+   "domains": 10,
+   "arcs": 0,
+   "text": "Mini-HA\nГлавная\nelena\nEN\nГлавная\n\n4 зоны · 5 / 12 активно\n\nВсе на связи\nLiving room\nCeiling\nВключено\nЯркость\n71%\nCurtains\nОткрыто\n100%\nОткрыть\nСтоп\nЗакрыть\nПози"
+  },
+  {
+   "viewport": "390",
+   "lang": "en",
+   "panel": 0,
+   "errors": [],
+   "path": "/user",
+   "overflow": 0,
+   "titles": 1,
+   "domains": 10,
+   "arcs": 0,
+   "text": "Mini-HA\nHome\nelena\nRU\nHome\n\n4 areas · 5 / 12 active\n\nAll online\nLiving room\nCeiling\nOn\nBrightness\n71%\nCurtains\nOpen\n100%\nOpen cover\nStop\nClose cover\nPosition\n10"
+  },
+  {
+   "viewport": "390",
+   "lang": "en",
+   "panel": 1,
+   "errors": [],
+   "path": "/user",
+   "overflow": 0,
+   "titles": 1,
+   "domains": 10,
+   "arcs": 0,
+   "text": "Mini-HA\nHome\nelena\nRU\nHome\n\n4 areas · 5 / 12 active\n\nAll online\nLiving room\nCeiling\nOn\nBrightness\n71%\nCurtains\nOpen\n100%\nOpen cover\nStop\nClose cover\nPosition\n10"
+  },
+  {
+   "viewport": "390",
+   "lang": "en",
+   "panel": 2,
+   "errors": [],
+   "path": "/user",
+   "overflow": 0,
+   "titles": 1,
+   "domains": 10,
+   "arcs": 0,
+   "text": "Mini-HA\nHome\nelena\nRU\nHome\n\n4 areas · 5 / 12 active\n\nAll online\nLiving room\nCeiling\nOn\nBrightness\n71%\nCurtains\nOpen\n100%\nOpen cover\nStop\nClose cover\nPosition\n10"
+  },
+  {
+   "viewport": "390",
+   "lang": "en",
+   "panel": 3,
+   "errors": [],
+   "path": "/user",
+   "overflow": 0,
+   "titles": 1,
+   "domains": 10,
+   "arcs": 0,
+   "text": "Mini-HA\nHome\nelena\nRU\nHome\n\n4 areas · 5 / 12 active\n\nAll online\nLiving room\nCeiling\nOn\nBrightness\n71%\nCurtains\nOpen\n100%\nOpen cover\nStop\nClose cover\nPosition\n10"
+  },
+  {
+   "viewport": "390",
+   "scenario": "role-blocked",
+   "errors": [],
+   "path": "/user",
+   "login": true,
+   "overflow": 0,
+   "text": "EN\nMini-HA\nКонсоль Atlas\nВойти\nИмя пользователя\nПароль\nЗапомнить меня\nВойти"
+  },
+  {
+   "viewport": "390",
+   "scenario": "login",
+   "errors": [],
+   "path": "/user",
+   "login": true,
+   "overflow": 0,
+   "text": "EN\nMini-HA\nКонсоль Atlas\nВойти\nИмя пользователя\nПароль\nЗапомнить меня\nВойти"
+  },
+  {
+   "viewport": "390",
+   "scenario": "error-server",
+   "errors": [],
+   "path": "/user",
+   "login": true,
+   "overflow": 0,
+   "text": "EN\nMini-HA\nКонсоль Atlas\nВойти\nИмя пользователя\nПароль\nЗапомнить меня\nВойти"
+  },
+  {
+   "viewport": "390",
+   "scenario": "message-error",
+   "errors": [],
+   "path": "/user",
+   "login": true,
+   "overflow": 0,
+   "text": "EN\nMini-HA\nКонсоль Atlas\nВойти\nИмя пользователя\nПароль\nЗапомнить меня\nВойти"
+  }
+ ],
+ "fails": []
+}

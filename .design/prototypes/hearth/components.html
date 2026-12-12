@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Hearth — components</title>
+<link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="/__design/shared/showcase.css"></head>
+<body>
+<main class="showcase">
+<header class="showcase-head"><div><p class="eyebrow" style="color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase">Development only</p><h1>Hearth components</h1><p>Component states at real sizes, using the same mock devices and the shared Phosphor registry. No component is shown only in its happy path.</p></div><div class="right"><a class="btn small" href="index.html">Open Hearth</a><a class="btn small" href="/__design/shared/icon-gallery.html">Icon gallery</a></div></header>
+<nav class="showcase-nav"><a href="#type">Type</a><a href="#rows">Rows</a><a href="#controls">Controls</a><a href="#status">Status</a><a href="#nav">Navigation</a><a href="#forms">Forms</a><a href="#data">Data</a><a href="#states">States</a></nav>
+
+<section class="spec" id="type"><h2>Typography</h2><p class="note">15px body, 19–20px section, 30–32px page, tabular values. Secondary text stays above 4.5:1.</p><div class="spec-panel">
+<div class="type-specimen"><small>Page</small><div class="page">Living room</div></div>
+<div class="type-specimen"><small>Section</small><div class="section">Scenes</div></div>
+<div class="type-specimen"><small>Body</small><div class="body">The house is quiet. Three lights are on and the front door is locked.</div></div>
+<div class="type-specimen"><small>Secondary</small><div class="secondary">Living room · Light · Zigbee · last seen 8s ago</div></div>
+<div class="type-specimen"><small>Numeric</small><div class="num">71% <span style="font-size:13px;color:var(--muted);font-weight:400">brightness</span></div></div>
+</div></section>
+
+<section class="spec" id="rows"><h2>Device rows and tiles</h2><div class="spec-grid">
+<div class="spec-panel"><div class="spec-label">Room device row · on / off / offline</div><div class="device-list">
+<div class="device-row on"><span data-icon="device.light" data-size="20"></span><div class="name">Living room ceiling<small>Light · Zigbee</small></div><span class="state">71 %</span><button class="switch" role="switch" aria-checked="true" aria-label="Power"><i></i></button></div>
+<div class="device-row"><span data-icon="device.lamp" data-size="20"></span><div class="name">Floor lamp<small>Light · Zigbee</small></div><span class="state">Off</span><button class="switch" role="switch" aria-checked="false" aria-label="Power"><i></i></button></div>
+<div class="device-row"><span data-icon="device.light" data-size="20"></span><div class="name">Terrace light<small>Light · Zigbee</small></div><span class="state bad">Offline</span><span data-icon="state.offline" data-size="16"></span></div>
+</div></div>
+<div class="spec-panel"><div class="spec-label">Device tile · compact</div><div style="display:grid;gap:10px"><div style="border:1px solid var(--line);border-radius:12px;padding:14px"><div style="display:flex;gap:10px;align-items:center"><span data-icon="device.light" data-size="22"></span><b>Bookshelf strip</b><span style="margin-left:auto;color:var(--muted);font-size:12px">25%</span></div><div style="color:var(--muted);font-size:12px;margin-top:4px">Living room · warm white</div></div><div style="border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--forest-soft)"><div style="display:flex;gap:10px;align-items:center"><span data-icon="device.curtain" data-size="22"></span><b>Curtains</b><span style="margin-left:auto;color:var(--muted);font-size:12px">Open</span></div></div></div></div>
+</div></section>
+
+<section class="spec" id="controls"><h2>Controls</h2><div class="spec-grid">
+<div class="spec-panel"><div class="spec-label">Light control</div><div class="master-light" style="border-bottom:0;padding-bottom:6px"><div><div class="label">Room brightness</div><div class="value">48<small>%</small></div></div><div class="power" data-icon="action.power" data-size="22"></div><input class="slider" type="range" min="0" max="100" value="48" style="--pct:48%" aria-label="Brightness"><div class="presets"><button class="preset">25%</button><button class="preset">50%</button><button class="preset">75%</button><button class="preset">100%</button></div></div></div>
+<div class="spec-panel"><div class="spec-label">Climate</div><div class="climate" style="padding:0;border:0"><div class="eyebrow">Climate</div><div class="temp"><b>21.6°</b><span>inside</span></div><p class="conditions">Via Hallway thermostat · target 21.5° · 48% humidity</p><div class="setpoint"><span class="label">Target</span><span class="value">21.5°</span><span class="stepper"><button aria-label="Lower">−</button><button aria-label="Raise">+</button></span></div></div></div>
+<div class="spec-panel"><div class="spec-label">Curtain control</div><div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--muted)">Position</span><b>40% open</b></div><input class="slider" type="range" min="0" max="100" value="40" style="--pct:40%" aria-label="Curtain position"><div class="presets"><button class="preset">Closed</button><button class="preset">Half</button><button class="preset">Open</button></div></div>
+<div class="spec-panel"><div class="spec-label">Scene control</div><div class="scenes" style="grid-template-columns:1fr 1fr"><button class="scene"><span data-icon="system.sun" data-size="20"></span><span><b>Morning</b><small>Soft light</small></span></button><button class="scene"><span data-icon="system.moon" data-size="20"></span><span><b>Evening</b><small>Dim</small></span></button></div></div>
+</div></section>
+
+<section class="spec" id="status"><h2>Status, battery, signal</h2><div class="spec-grid">
+<div class="spec-panel"><div class="spec-label">Device status</div><div class="spec-stack"><div style="display:flex;gap:8px;align-items:center;font-size:13px"><span data-icon="state.ok" data-size="16" style="color:var(--ok)"></span>Online · reachable</div><div style="display:flex;gap:8px;align-items:center;font-size:13px"><span data-icon="state.warning" data-size="16" style="color:var(--amber)"></span>Battery low</div><div style="display:flex;gap:8px;align-items:center;font-size:13px"><span data-icon="state.offline" data-size="16" style="color:var(--danger)"></span>Offline since 6h</div></div></div>
+<div class="spec-panel"><div class="spec-label">Battery + signal</div><div class="spec-stack"><div style="display:flex;gap:12px;align-items:center;font-size:12px"><span data-icon="battery.low" data-size="17" style="color:var(--amber)"></span>18% · replace soon</div><div style="display:flex;gap:12px;align-items:center;font-size:12px"><span data-icon="battery.high" data-size="17"></span>86% · healthy</div><div style="display:flex;gap:12px;align-items:center;font-size:12px;color:var(--amber)"><span data-icon="signal.low" data-size="17"></span>−81 dBm · weak</div><div style="display:flex;gap:12px;align-items:center;font-size:12px"><span data-icon="network.mqtt" data-size="17"></span>Bus · MQTT</div></div></div>
+</div></section>
+
+<section class="spec" id="nav"><h2>Navigation</h2><div class="spec-grid">
+<div class="spec-panel"><div class="spec-label">Site navigation</div><nav style="display:flex;gap:4px;flex-wrap:wrap"><button class="btn small" style="background:var(--forest-soft);border-color:transparent;color:var(--forest)">Home</button><button class="btn small" style="border-color:transparent;background:none;color:var(--muted)">Rooms</button><button class="btn small" style="border-color:transparent;background:none;color:var(--muted)">Devices</button><button class="btn small" style="border-color:transparent;background:none;color:var(--muted)">Automations</button></nav></div>
+<div class="spec-panel"><div class="spec-label">Room tabs</div><div class="room-tabs" role="tablist" style="margin:0;border:0"><button class="room-tab" role="tab" aria-selected="true"><span data-icon="room.living" data-size="17"></span>Living room<span class="n">3/6</span></button><button class="room-tab" role="tab" aria-selected="false"><span data-icon="room.kitchen" data-size="17"></span>Kitchen<span class="n">2/5</span></button><button class="room-tab" role="tab" aria-selected="false"><span data-icon="room.bedroom" data-size="17"></span>Bedroom<span class="n">0/4</span></button></div></div>
+</div></section>
+
+<section class="spec" id="forms"><h2>Actions and inputs</h2><div class="spec-grid">
+<div class="spec-panel"><div class="spec-label">Buttons</div><div class="spec-row"><button class="btn btn-primary">Turn on</button><button class="btn">Cancel</button><button class="btn btn-quiet">Quiet</button><button class="btn" disabled>Disabled</button></div></div>
+<div class="spec-panel"><div class="spec-label">Toggle</div><div class="spec-row"><button class="switch" role="switch" aria-checked="true" aria-label="On"><i></i></button><button class="switch" role="switch" aria-checked="false" aria-label="Off"><i></i></button><button class="switch" role="switch" aria-checked="false" aria-label="Disabled" disabled><i></i></button><span style="font-size:12px;color:var(--muted)">On / off / disabled</span></div></div>
+<div class="spec-panel"><div class="spec-label">Inputs</div><div class="spec-stack"><label class="field"><span>Device name</span><input class="input" value="Living room ceiling"></label><label class="field"><span>Room</span><select class="select"><option>Living room</option><option>Kitchen</option></select></label></div></div>
+<div class="spec-panel"><div class="spec-label">Search</div><label class="search-field" style="width:100%;min-width:0"><span data-icon="action.search" data-size="16"></span><input placeholder="Search devices" aria-label="Search"></label></div>
+<div class="spec-panel"><div class="spec-label">Dialog and menu</div><div class="spec-row"><button class="btn" data-demo-dialog>Open dialog</button><button class="btn" data-demo-menu>Context menu</button></div></div>
+</div></section>
+
+<section class="spec" id="data"><h2>Data presentation</h2><div class="spec-grid">
+<div class="spec-panel"><div class="spec-label">Detail panel</div><div style="display:flex;gap:12px;align-items:flex-start"><span data-icon="device.light" data-size="26" style="color:var(--forest)"></span><div><b style="font-size:17px">Living room ceiling</b><div style="color:var(--muted);font-size:12px;margin-top:2px">Living room · IKEA · Zigbee</div><div style="font-size:28px;letter-spacing:-.04em;font-weight:600;margin-top:10px">71%</div><div style="color:var(--muted);font-size:12px">Reachable · 8s ago</div></div></div></div>
+<div class="spec-panel"><div class="spec-label">Automation row</div><article class="rule" style="border-bottom:0;padding:0"><div><div class="name">Hallway light on motion</div><div class="meta">Lighting · last 2h ago · 1841 runs</div><div class="sentence">When <b>Hallway motion detects motion</b>, turn on Hallway ceiling.</div></div><div class="side"><span class="last">Armed</span><button class="switch" role="switch" aria-checked="true" aria-label="Toggle rule"><i></i></button></div></article></div>
+<div class="spec-panel"><div class="spec-label">Data table</div><table class="spec-table"><thead><tr><th>Device</th><th>State</th><th>Signal</th></tr></thead><tbody><tr><td>Living room ceiling</td><td>71%</td><td>−58 dBm</td></tr><tr><td>Floor lamp</td><td>Off</td><td>−63 dBm</td></tr><tr><td>Terrace light</td><td>Offline</td><td>−91 dBm</td></tr></tbody></table></div>
+</div></section>
+
+<section class="spec" id="states"><h2>Page states</h2><div class="spec-grid">
+<div class="spec-panel"><div class="spec-label">Empty</div><div style="text-align:center;padding:18px"><span data-icon="nav.home" data-size="26" style="color:var(--forest)"></span><div style="font-weight:650;margin-top:8px">No devices yet</div><p style="color:var(--muted);font-size:12px;margin:4px 0 12px">Pair the first device to populate the house.</p><button class="btn btn-primary small">Pair device</button></div></div>
+<div class="spec-panel"><div class="spec-label">Error</div><div style="text-align:center;padding:18px"><span data-icon="state.error" data-size="24" style="color:var(--danger)"></span><div style="font-weight:650;margin-top:8px">Could not reach the house</div><p style="color:var(--muted);font-size:12px;margin:4px 0 12px">The gateway did not respond.</p><button class="btn small">Try again</button></div></div>
+<div class="spec-panel"><div class="spec-label">Loading</div><div style="text-align:center;padding:24px"><div class="loading-state" style="padding:0"><div class="spinner"></div>Reading the house…</div></div></div>
+</div></section>
+<footer class="showcase-foot"><span>Hearth · development showcase</span><span>Phosphor Icons (MIT)</span><a href="components.html">Top</a></footer>
+</main>
+<script type="module" src="/__design/shared/showcase.js"></script>
+</body></html>

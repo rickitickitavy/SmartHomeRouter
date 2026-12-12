@@ -1,0 +1,170 @@
+{
+ "generatedAt": "2026-12-12T16:24:46.910Z",
+ "checks": 33,
+ "results": [
+  {
+   "label": "overview",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "devices",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "place",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "automation",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "status",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "network",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "security",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "account",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "cameras",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "scenes",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "consoles",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "interconnect",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "system",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "ru-devices",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "ru-place",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "ru-automation",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "ru-status",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "devices-390",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "place-390",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "automation-390",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "status-390",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "device-dialog",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "automation-editor",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "user-dialog",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "camera-dialog",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "scene-editor",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "console-editor",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "palette",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "dash-role-simple",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "dash-role-member",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "dash-role-viewer",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "dash-simple-390",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "domain-gallery",
+   "violations": []
+  }
+ ]
+}

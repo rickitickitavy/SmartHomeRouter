@@ -1,0 +1,721 @@
+{
+ "generatedAt": "2026-12-12T11:09:39.175Z",
+ "scenario": "default",
+ "pageKind": "console",
+ "viewport": {
+  "width": 1440,
+  "height": 900
+ },
+ "offlineIcons": false,
+ "tag": "baseline",
+ "base": "http://127.0.0.1:8787",
+ "results": [
+  {
+   "state": "place",
+   "screenshot": "screenshots/before/desktop/default__place.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "button-name",
+      "impact": "critical",
+      "help": "Buttons must have discernible text",
+      "nodes": 1,
+      "targets": [
+       ".console-switch"
+      ]
+     },
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "status",
+   "screenshot": "screenshots/before/desktop/default__status.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "scrollable-region-focusable",
+      "impact": "serious",
+      "help": "Scrollable region must have keyboard access",
+      "nodes": 1,
+      "targets": [
+       "#section-status > .settings-scroll"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "network",
+   "screenshot": "screenshots/before/desktop/default__network.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "label",
+      "impact": "critical",
+      "help": "Form elements must have labels",
+      "nodes": 1,
+      "targets": [
+       "#wifiOtgEnabled"
+      ]
+     },
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "network:wifi",
+   "screenshot": "screenshots/before/desktop/default__network-wifi.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "label",
+      "impact": "critical",
+      "help": "Form elements must have labels",
+      "nodes": 1,
+      "targets": [
+       "#wifiOtgEnabled"
+      ]
+     },
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "network:mqtt",
+   "screenshot": "screenshots/before/desktop/default__network-mqtt.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "network:zigbee",
+   "screenshot": "screenshots/before/desktop/default__network-zigbee.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "devices",
+   "screenshot": "screenshots/before/desktop/default__devices.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "empty-table-header",
+      "impact": "minor",
+      "help": "Table header text should not be empty",
+      "nodes": 1,
+      "targets": [
+       "th[aria-label=\"Online\"]"
+      ]
+     },
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "scrollable-region-focusable",
+      "impact": "serious",
+      "help": "Scrollable region must have keyboard access",
+      "nodes": 1,
+      "targets": [
+       "#section-devices > .settings-scroll"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "automation",
+   "screenshot": "screenshots/before/desktop/default__automation.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "cameras",
+   "screenshot": "screenshots/before/desktop/default__cameras.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "scenes",
+   "screenshot": "screenshots/before/desktop/default__scenes.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "consoles",
+   "screenshot": "screenshots/before/desktop/default__consoles.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "security",
+   "screenshot": "screenshots/before/desktop/default__security.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "interconnect",
+   "screenshot": "screenshots/before/desktop/default__interconnect.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "empty-table-header",
+      "impact": "minor",
+      "help": "Table header text should not be empty",
+      "nodes": 1,
+      "targets": [
+       "#interconnectPeersTable > thead > tr > th:nth-child(6)"
+      ]
+     },
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "system",
+   "screenshot": "screenshots/before/desktop/default__system.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "label",
+      "impact": "critical",
+      "help": "Form elements must have labels",
+      "nodes": 1,
+      "targets": [
+       "#memoryLogViewer"
+      ]
+     },
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "system:log",
+   "screenshot": "screenshots/before/desktop/default__system-log.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "label",
+      "impact": "critical",
+      "help": "Form elements must have labels",
+      "nodes": 1,
+      "targets": [
+       "#memoryLogViewer"
+      ]
+     },
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "system:update",
+   "screenshot": "screenshots/before/desktop/default__system-update.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "label",
+      "impact": "critical",
+      "help": "Form elements must have labels",
+      "nodes": 1,
+      "targets": [
+       "#updateCodeFile"
+      ]
+     },
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "system:hardware",
+   "screenshot": "screenshots/before/desktop/default__system-hardware.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "system:date-time",
+   "screenshot": "screenshots/before/desktop/default__system-date-time.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "system:internal-db",
+   "screenshot": "screenshots/before/desktop/default__system-internal-db.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "system:maintenance",
+   "screenshot": "screenshots/before/desktop/default__system-maintenance.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "account",
+   "screenshot": "screenshots/before/desktop/default__account.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  }
+ ],
+ "summary": {
+  "states": 21,
+  "consoleErrors": 0,
+  "pageErrors": 0,
+  "axeViolations": 31,
+  "horizontalOverflow": 0,
+  "unhandledMockOps": []
+ }
+}

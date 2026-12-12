@@ -1,0 +1,86 @@
+{
+ "generatedAt": "2026-12-12T16:06:47.015Z",
+ "checks": [
+  {
+   "name": "mock server answers",
+   "ok": true,
+   "detail": "scenario default, seed 42"
+  },
+  {
+   "name": "API coverage is complete",
+   "ok": true,
+   "detail": "97/97"
+  },
+  {
+   "name": "unknown operations fail closed",
+   "ok": true,
+   "detail": "HTTP 501"
+  },
+  {
+   "name": "scenario empty serves its own dataset",
+   "ok": true,
+   "detail": "0 devices"
+  },
+  {
+   "name": "scenario dense serves its own dataset",
+   "ok": true,
+   "detail": "98 devices"
+  },
+  {
+   "name": "scenario sparse serves its own dataset",
+   "ok": true,
+   "detail": "3 devices"
+  },
+  {
+   "name": "default dataset is populated",
+   "ok": true,
+   "detail": "34 devices"
+  },
+  {
+   "name": "device command mutates the shared dataset",
+   "ok": true,
+   "detail": "state OFF"
+  },
+  {
+   "name": "reset restores the deterministic dataset",
+   "ok": true,
+   "detail": "state ON"
+  },
+  {
+   "name": "wrong password is refused",
+   "ok": true,
+   "detail": "HTTP 401"
+  },
+  {
+   "name": "blocked account is refused",
+   "ok": true,
+   "detail": "HTTP 403"
+  },
+  {
+   "name": "scenario panel is hidden by default",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "scenario panel opens with ?__panel=1",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "scenario explorer lists every scenario",
+   "ok": true,
+   "detail": "33 cards"
+  },
+  {
+   "name": "screenshots are deterministic for a fixed scenario",
+   "ok": true,
+   "detail": "e3b2e72f63dd"
+  },
+  {
+   "name": "no unexpected external hosts",
+   "ok": true,
+   "detail": "none"
+  }
+ ],
+ "externalHosts": []
+}
