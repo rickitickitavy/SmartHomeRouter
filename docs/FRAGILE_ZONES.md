@@ -7,7 +7,7 @@ These areas took substantial optimization and are easy to regress. They are **fr
 1. **Do not change** a fragile zone (or anything that can influence it) unless a human explicitly agrees in the current conversation.
 2. Agreement must name the zone id (for example: `I approve fragile zone slave-spi-ota`).
 3. Agents MUST stop and ask before planning or editing when the work touches a frozen path or its influence surface.
-4. Cursor **hooks deny** edits to hard-frozen paths until a human writes a temporary allow entry (see below). Rules alone are not enough.
+4. Cursor **hooks deny** edits to hard-frozen paths until a human writes a temporary allow entry (see below). In DeepSeek Harness, run `python3 .dsh/hooks/guard.py edit <path>` before editing; it enforces the same list. Rules alone are not enough.
 
 Related ADRs (why the design exists — not a substitute for this freeze):
 
@@ -15,7 +15,7 @@ Related ADRs (why the design exists — not a substitute for this freeze):
 - [0003 — Two chips, two images, joined ZIP](adr/0003-two-chips-two-images-joined-zip.md)
 - [0011 — Fragile zone freeze policy](adr/0011-fragile-zone-freeze.md)
 
-Machine-readable path list used by the hook: [`.cursor/fragile-zones.json`](../.cursor/fragile-zones.json).
+Machine-readable path lists: [`.dsh/fragile-zones.json`](../.dsh/fragile-zones.json) for DeepSeek Harness and [`.cursor/fragile-zones.json`](../.cursor/fragile-zones.json) for Cursor. Keep them in sync.
 
 ---
 

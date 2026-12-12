@@ -1,4 +1,6 @@
 
+~/.local/bin/dsh --profile dsh-tui
+
 # history-restore-stream (host 5.0.136 / slave 5.0.40): stream restore+Full backup history;
 # quiesce ingest during backup encode; Status read dropped debug-only. Lab: 5.2/5.3 still open.
 
@@ -26,3 +28,958 @@ scripts/.venv-mqtt-load/bin/python scripts/mqtt_load_clients.py --host 192.168.4
 
 E (96832) ZB_ESP_MAC: No buffer, handle it in the next iteration
 
+
+
+1970-01-01 00:00:00 [host] INFO: Load settings...
+1970-01-01 00:00:00 [host] INFO: Settings loaded. Version 8
+1970-01-01 00:00:00 [host] INFO: Loading 1280 main bytes
+1970-01-01 00:00:00 [host] INFO: ----- SETTINGS ----
+1970-01-01 00:00:00 [host] INFO:   wifi bssid: HOME
+1970-01-01 00:00:00 [host] INFO:   deviceName: P4-HA-router
+1970-01-01 00:00:00 [host] INFO:   MODE STA
+1970-01-01 00:00:00 [host] INFO:   OTG_ENABLED: false
+1970-01-01 00:00:00 [host] INFO:   AP IP: 192.168.0.1
+1970-01-01 00:00:00 [host] INFO:   mqtt serverType: local
+1970-01-01 00:00:00 [host] INFO:   mqtt server: 192.168.4.250:1883
+1970-01-01 00:00:00 [host] INFO:   mqtt base: z2m
+1970-01-01 00:00:00 [host] INFO:   mqtt born topic: homeassistant/status
+1970-01-01 00:00:00 [host] INFO:   mqtt born interval min: 5
+1970-01-01 00:00:00 [host] INFO:   zigbee channel: 15
+1970-01-01 00:00:00 [host] INFO:   zigbee permitJoinOnBootSec: 60
+1970-01-01 00:00:00 [host] INFO:   email host: smtp.gmail.com:587 configured=yes
+1970-01-01 00:00:00 [host] INFO:   devices used: 0/128
+1970-01-01 00:00:00 [host] INFO:   spi speed Hz: 10000000
+1970-01-01 00:00:00 [host] INFO:   rf update spi speed Hz: 2000000
+1970-01-01 00:00:00 [host] INFO:   led brightness blue/green: 25/1
+1970-01-01 00:00:00 [host] INFO: Loading 1280 main bytes
+1970-01-01 00:00:00 [host] INFO: Host device list loaded 35 device(s)
+1970-01-01 00:00:00 [host] INFO: Loaded 5 console user(s)
+1970-01-01 00:00:00 [host] INFO: Loaded 11 control console(s)
+1970-01-01 00:00:00 [host] INFO: Loaded 8 automation(s)
+1970-01-01 00:00:00 [host] INFO: Loaded 13 scene(s)
+1970-01-01 00:00:00 [host] INFO: Loaded 12 camera(s)
+1970-01-01 00:00:00 [host] INFO: History SD backup interval applied: 60 min (persistOnSd=0)
+1970-01-01 00:00:04 [host] INFO: SD boot probe start
+1970-01-01 00:00:04 [host] INFO: SD power enabled (GPIO45 LOW)
+1970-01-01 00:00:04 [host] INFO: SD mounted capacityMb=14910 freeMb=14886
+1970-01-01 00:00:04 [host] INFO: SD boot probe ok (pre-formatted)
+1970-01-01 00:00:04 [host] INFO: SD unmounted (mount RAM released)
+1970-01-01 00:00:04 [host] INFO: History SD backup interval applied: 60 min (persistOnSd=1)
+1970-01-01 00:00:04 [host] INFO: SD remount for session
+1970-01-01 00:00:05 [host] INFO: SD mounted capacityMb=14910 freeMb=14886
+1970-01-01 00:00:05 [host] INFO: SD unmounted (mount RAM released)
+1970-01-01 00:00:05 [host] INFO: SD remount for session
+1970-01-01 00:00:06 [host] INFO: SD mounted capacityMb=14910 freeMb=14886
+2026-12-12 14:50:10 [host] INFO: History stream restore: begin fileSeries=55 packedPages=6144 entrySize=2048 fileValues=3501832
+2026-12-12 14:50:42 [host] INFO: History test dev ch=0 cl=0x0402 attr=0x0000 pages=169 values=86127 start=10-12-2026 11:50:52 last=12-12-2026 12:56:06
+2026-12-12 14:50:42 [host] INFO: History test dev ch=0 cl=0x0405 attr=0x0000 pages=169 values=86262 start=10-12-2026 11:59:24 last=12-12-2026 12:56:06
+2026-12-12 14:50:42 [host] INFO: History outdoor_sensor ch=0 cl=0x0402 attr=0x0000 pages=138 values=70042 start=09-12-2026 21:19:23 last=11-12-2026 22:46:30
+2026-12-12 14:50:42 [host] INFO: History outdoor_sensor ch=0 cl=0x0405 attr=0x0000 pages=136 values=69212 start=09-12-2026 21:18:28 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History guest-house-tempr ch=0 cl=0x0402 attr=0x0000 pages=1 values=0
+2026-12-12 14:50:42 [host] INFO: History House-temperature-fwsen ch=0 cl=0x0402 attr=0x0000 pages=1 values=0
+2026-12-12 14:50:42 [host] INFO: History Flower-sens3 ch=0 cl=0x0402 attr=0x0000 pages=1 values=0
+2026-12-12 14:50:42 [host] INFO: History Flower-sens3 ch=0 cl=0x0405 attr=0x0000 pages=1 values=0
+2026-12-12 14:50:42 [host] INFO: History Flower-sensor 2 ch=0 cl=0x0405 attr=0x0000 pages=1 values=0
+2026-12-12 14:50:42 [host] INFO: History Flower-sensor 2 ch=0 cl=0x0402 attr=0x0000 pages=1 values=0
+2026-12-12 14:50:42 [host] INFO: History Flower-lime ch=0 cl=0x0405 attr=0x0000 pages=1 values=0
+2026-12-12 14:50:42 [host] INFO: History Flower-lime ch=0 cl=0x0402 attr=0x0000 pages=1 values=0
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0100 pages=169 values=19553 start=11-12-2026 15:59:41 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0101 pages=169 values=86357 start=10-12-2026 22:49:00 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0102 pages=87 values=70947 start=09-12-2026 20:55:15 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0103 pages=169 values=85850 start=10-12-2026 22:57:13 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0104 pages=169 values=86007 start=10-12-2026 22:56:02 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0105 pages=169 values=86252 start=10-12-2026 22:49:49 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0106 pages=169 values=86258 start=10-12-2026 22:49:43 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0107 pages=169 values=86007 start=10-12-2026 22:55:56 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0108 pages=169 values=86001 start=10-12-2026 22:55:57 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0109 pages=169 values=86004 start=10-12-2026 22:56:01 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010a pages=169 values=86005 start=10-12-2026 22:55:56 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010b pages=169 values=86010 start=10-12-2026 22:55:57 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010c pages=169 values=85861 start=10-12-2026 22:57:20 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010d pages=169 values=86004 start=10-12-2026 22:56:01 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010e pages=169 values=86014 start=10-12-2026 22:55:54 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010f pages=169 values=86004 start=10-12-2026 22:55:55 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0110 pages=169 values=86001 start=10-12-2026 22:56:03 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0111 pages=169 values=86004 start=10-12-2026 20:23:38 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0112 pages=169 values=86238 start=10-12-2026 22:50:00 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0113 pages=169 values=85990 start=10-12-2026 22:56:10 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0114 pages=169 values=86008 start=10-12-2026 22:56:01 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0115 pages=169 values=86003 start=10-12-2026 22:56:01 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0116 pages=169 values=86007 start=10-12-2026 22:55:58 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0117 pages=169 values=86004 start=10-12-2026 22:55:58 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History woodshed ch=1 cl=0x0000 attr=0x0000 pages=86 values=69940 start=09-12-2026 21:31:23 last=11-12-2026 22:46:31
+2026-12-12 14:50:42 [host] INFO: History pump home ch=1 cl=0x0000 attr=0x0000 pages=86 values=69992 start=09-12-2026 21:26:57 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History House-hall-main-light ch=1 cl=0x0000 attr=0x0000 pages=1 values=0
+2026-12-12 14:50:42 [host] INFO: History light back guest house ch=1 cl=0x0000 attr=0x0000 pages=86 values=69774 start=09-12-2026 21:29:41 last=11-12-2026 22:46:31
+2026-12-12 14:50:42 [host] INFO: History Gates light ch=1 cl=0x0000 attr=0x0000 pages=86 values=69802 start=09-12-2026 21:26:47 last=11-12-2026 22:46:31
+2026-12-12 14:50:42 [host] INFO: History Light around birds ch=1 cl=0x0000 attr=0x0000 pages=86 values=69560 start=09-12-2026 21:34:04 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History Light in birdbarn ch=1 cl=0x0000 attr=0x0000 pages=86 values=69952 start=09-12-2026 21:22:08 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History Lite on gate corner ch=1 cl=0x0000 attr=0x0000 pages=86 values=69788 start=09-12-2026 21:25:31 last=11-12-2026 22:46:30
+2026-12-12 14:50:42 [host] INFO: History -Main door outdoor ligh ch=1 cl=0x0000 attr=0x0000 pages=86 values=69926 start=09-12-2026 21:25:32 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History Facade ch=1 cl=0x0000 attr=0x0000 pages=86 values=69743 start=09-12-2026 21:25:45 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History HOUSE stair sublight ch=1 cl=0x0000 attr=0x0000 pages=86 values=70016 start=09-12-2026 21:21:53 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History House. stairs light ch=1 cl=0x0000 attr=0x0000 pages=86 values=69801 start=09-12-2026 21:27:08 last=11-12-2026 22:46:26
+2026-12-12 14:50:42 [host] INFO: History House. Second floor. ha ch=1 cl=0x0000 attr=0x0000 pages=87 values=70804 start=09-12-2026 20:54:25 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History water pressure ch=1 cl=0x0000 attr=0x0000 pages=169 values=86121 start=10-12-2026 22:52:39 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History House water relay ch=1 cl=0x0000 attr=0x0000 pages=86 values=69814 start=09-12-2026 21:24:19 last=11-12-2026 22:46:32
+2026-12-12 14:50:42 [host] INFO: History guirland ch=1 cl=0x0000 attr=0x0000 pages=86 values=69873 start=09-12-2026 21:27:54 last=11-12-2026 22:46:31
+2026-12-12 14:50:42 [host] INFO: History river pump ch=1 cl=0x0000 attr=0x0000 pages=87 values=71026 start=09-12-2026 20:56:51 last=11-12-2026 22:46:31
+2026-12-12 14:50:42 [host] INFO: History Camera power (gate. unu ch=1 cl=0x0000 attr=0x0000 pages=87 values=70867 start=09-12-2026 21:03:31 last=11-12-2026 22:46:31
+2026-12-12 14:50:42 [host] INFO: History wc ch=1 cl=0x0000 attr=0x0000 pages=1 values=1 start=09-12-2026 11:12:59 last=09-12-2026 11:12:59
+2026-12-12 14:50:42 [host] INFO: History restore summary: series=55/55 skipped=0 pages=6144 values=3501832 start=09-12-2026 11:12:59 last=12-12-2026 12:56:06
+2026-12-12 14:50:42 [host] INFO: SD unmounted (mount RAM released)
+2026-12-12 14:50:42 [host] INFO: History SD restore keep-file (no delete-after-restore)
+2026-12-12 14:50:42 [host] INFO: History snapshot restored from SD
+2026-12-12 14:50:42 [host] INFO: Interconnect outbound worker started (async checkAlive/exchanges)
+2026-12-12 14:50:42 [host] INFO: Interconnect listening on 10241
+2026-12-12 14:50:42 [host] INFO: SPI clock 10000000 Hz
+2026-12-12 14:50:42 [host] INFO: Slave reset released (sync), waiting SLAVE_READY
+2026-12-12 14:50:42 [host] INFO: MQTT client reloaded from settings
+2026-12-12 14:50:43 [host] INFO: MQTT broker listening on 0.0.0.0:1883
+2026-12-12 14:50:43 [host] INFO: MQTT connected to local broker
+2026-12-12 14:50:43 [host] INFO: Interconnect Main: requesting VERSION from 1 Repeater(s)
+2026-12-12 14:50:43 [host] INFO: Interconnect Main boot: pushed shared settings to paired Repeaters
+2026-12-12 14:50:43 [host] INFO: Console store saved 11 console(s)
+2026-12-12 14:50:43 [host] INFO: SLAVE_READY
+2026-12-12 14:50:43 [host] INFO: Pushing settings to slave
+2026-12-12 14:50:43 [host] INFO: Automation store saved 8 automation(s)
+2026-12-12 14:50:43 [slave] INFO: role=slave
+2026-12-12 14:50:43 [slave] INFO: z2m-gateway slave 5.0.40
+2026-12-12 14:50:43 [slave] INFO: Reset 1
+2026-12-12 14:50:43 [slave] INFO: Zigbee runtime copy only; devices and users stay on the host
+2026-12-12 14:50:43 [host] INFO: Slave settings applied, waiting for Zigbee start
+2026-12-12 14:50:43 [slave] INFO: Starting Zigbee coordinator on channel 15
+2026-12-12 14:50:43 [slave] INFO: Zigbee TX power 20 dBm
+2026-12-12 14:50:43 [slave] INFO: Zigbee coordinator started ieee=AC:EB:E6:FF:FE:DA:30:5C
+2026-12-12 14:50:43 [slave] INFO: SPI slave pump resumed after radio start
+2026-12-12 14:50:44 [host] INFO: Slave Zigbee started
+2026-12-12 14:50:44 [host] INFO: Pushed 15 device(s) to slave registry
+2026-12-12 14:50:44 [slave] INFO: Zigbee send read cl=0x0001 attr=0x0021 ok name=test dev ieee=98:88:E0:FF:FE:71:39:3C nwk=0x73C2 ep=1
+2026-12-12 14:50:44 [slave] INFO: Status read queued ieee=A4:C1:38:A6:A0:9E:AD:AC eps=1
+2026-12-12 14:50:44 [slave] INFO: Serving 15 registered device(s)
+2026-12-12 14:50:51 [host] INFO: Email SMTP account check ok
+2026-12-12 14:50:52 [slave] WARNING: Status read dropped ep=1
+2026-12-12 14:50:52 [slave] WARNING: Status read dropped ep=1
+2026-12-12 14:50:53 [host] INFO: CONFIG_REQUEST from slave
+2026-12-12 14:50:53 [host] INFO: CONFIG_REQUEST: re-pushing settings (normal configure path)
+2026-12-12 14:50:53 [host] INFO: Pushing settings to slave
+2026-12-12 14:50:53 [slave] INFO: CONFIG_REQUEST queued
+2026-12-12 14:50:53 [host] INFO: Slave settings applied, waiting for Zigbee start
+2026-12-12 14:50:53 [slave] INFO: Settings again; coordinator already started
+2026-12-12 14:50:53 [host] INFO: Slave Zigbee started
+2026-12-12 14:50:53 [host] INFO: Pushed 15 device(s) to slave registry
+2026-12-12 14:50:58 [host] WARNING: Interconnect VERSION probe failed @192.168.4.208:10241
+2026-12-12 14:51:00 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 14:51:00 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+2026-12-12 14:51:02 [host] INFO: Zigbee status collect requested after server-born
+2026-12-12 14:52:00 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 14:52:00 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+2026-12-12 14:52:42 [host] INFO: MQTT send topic=homeassistant/status data=online
+2026-12-12 14:52:42 [host] INFO: Zigbee status collect requested after server-born
+2026-12-12 14:53:00 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 14:53:00 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+ESP-ROM:esp32p4-eco2-20240710
+Build:Jul 10 2024
+rst:0x7 (HP_SYS_HP_WDT_RESET),boot:0xf (SPI_FAST_FLASH_BOOT)
+Core0 Saved PC:0x4ff00106
+Core1 Saved PC:0x4ff00108
+SPI mode:DIO, clock div:1
+load:0x4ff33ce0,len:0x1078
+load:0x4ff29ed0,len:0xbb8
+load:0x4ff2cbd0,len:0x3424
+entry 0x4ff29ed0
+2026-12-12 11:54:00 [host] INFO: Load settings...
+2026-12-12 11:54:00 [host] INFO: Settings loaded. Version 8
+2026-12-12 11:54:00 [host] INFO: Loading 1280 main bytes
+2026-12-12 11:54:00 [host] INFO: ----- SETTINGS ----
+2026-12-12 11:54:00 [host] INFO:   wifi bssid: HOME
+2026-12-12 11:54:00 [host] INFO:   deviceName: P4-HA-router
+2026-12-12 11:54:00 [host] INFO:   MODE STA
+2026-12-12 11:54:00 [host] INFO:   OTG_ENABLED: false
+2026-12-12 11:54:00 [host] INFO:   AP IP: 192.168.0.1
+2026-12-12 11:54:00 [host] INFO:   mqtt serverType: local
+2026-12-12 11:54:00 [host] INFO:   mqtt server: 192.168.4.250:1883
+2026-12-12 11:54:00 [host] INFO:   mqtt base: z2m
+2026-12-12 11:54:00 [host] INFO:   mqtt born topic: homeassistant/status
+2026-12-12 11:54:00 [host] INFO:   mqtt born interval min: 5
+2026-12-12 11:54:00 [host] INFO:   zigbee channel: 15
+2026-12-12 11:54:00 [host] INFO:   zigbee permitJoinOnBootSec: 60
+2026-12-12 11:54:00 [host] INFO:   email host: smtp.gmail.com:587 configured=yes
+2026-12-12 11:54:00 [host] INFO:   devices used: 0/128
+2026-12-12 11:54:00 [host] INFO:   spi speed Hz: 10000000
+2026-12-12 11:54:00 [host] INFO:   rf update spi speed Hz: 2000000
+2026-12-12 11:54:00 [host] INFO:   led brightness blue/green: 25/1
+2026-12-12 11:54:00 [host] INFO: Loading 1280 main bytes
+2026-12-12 11:54:01 [host] INFO: Host device list loaded 35 device(s)
+2026-12-12 11:54:01 [host] INFO: Loaded 5 console user(s)
+␛6ur: 0x4ff06ade  SP      : 0x4ff230f0  GP      : 0x4ff12580
+TP      : 0x4ff2c3c0  T0      : 0x00000fff  T1      : 0x96240000  T2      : 0x00000000
+S0/FP   : 0x4ff211cc  S1      : 0x00000000  A0      : 0x00000001  A1      : 0x00000000
+A2      : 0x00000004  A3      : 0x00000001  A4      : 0x00000004  A5      : 0x00000001
+A6      : 0xfa000000  A7      : 0x00000000  S2      : 0x00000008  S3      : 0x00000002
+S4      : 0x4ff25b98  S5      : 0x00000034  S6      : 0x03ffffff  S7      : 0x4ff25b9c
+S8      : 0x00000000  S9      : 0x00000000  S10     : 0x00000000  S11     : 0x00000000
+T3      : 0x00000000  T4      : 0x00000000  T5      : 0x00000000  T6      : 0x00000000
+MSTATUS : 0x00001880  MTVEC   : 0x4ff00003  MCAUSE  : 0x00001018  MTVAL   : 0x00000000
+MHARTID : 0x00000001
+
+Stack memory:
+4ff230f0: 0x353f7cc8 0x00000000 0x4ff211cc 0x4ff06ade 0x353f7cc7 0x00000004 0x4ff23178 0x4ff08b26
+4ff23110: 0x00000000 0x00000000 0x00000000 0x00000001 0x00000000 0x00000000 0x00000000 0x4ff08bc8
+4ff23130: 0x4ff25b74 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x4ff22000
+4ff23150: 0x00001880 0xb8000011 0x00000004 0x4ff002d4 0x4ff2b8c0 0x00000000 0x00000000 0x00000000
+4ff23170: 0x00000000 0x00000000 0x500e2000 0x4ff05950 0x4ff0595c 0x4ff231e0 0x4ff231e0 0x4ff23280
+4ff23190: 0x4ff23270 0x00000000 0x4ff2319c 0xffffffff 0x4ff2319c 0x4ff2319c 0x00000001 0x4ff231b0
+4ff231b0: 0xffffffff 0x4ff2ce40 0x4ff2ce40 0x00000000 0x0000000a 0x00000010 0x00000001 0x00000000
+4ff231d0: 0x00000000 0x00000000 0xb33fffff 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff231f0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23210: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23230: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23250: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23270: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x4ff23288 0xffffffff 0x4ff23288
+4ff23290: 0x4ff23288 0x00000000 0x4ff2329c 0xffffffff 0x4ff2329c 0x4ff2329c 0x00000000 0x00000000
+4ff232b0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff232d0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff232f0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23310: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23330: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23350: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23370: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23390: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff233b0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff233d0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff233f0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23410: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23430: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23450: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23470: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23490: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff234b0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff234d0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+
+Core  0 register dump:
+MEPC    : 0x4ff06ada  RA      : 0x4ff06ade  SP      : 0x4ff228d0  GP      : 0x4ff12580
+TP      : 0x4ff2b790  T0      : 0x00000fff  T1      : 0x4fc009d8  T2      : 0x4ff5033c
+S0/FP   : 0x4ff211c4  S1      : 0x00000006  A0      : 0x4ff25de4  A1      : 0xe7ffffff
+A2      : 0x000004b0  A3      : 0x00400000  A4      : 0x00000002  A5      : 0x00000000
+A6      : 0xfa000000  A7      : 0x00000000  S2      : 0x00000008  S3      : 0x00000001
+S4      : 0x4ff25b98  S5      : 0x00000030  S6      : 0x03ffffff  S7      : 0x4ff25b98
+S8      : 0x00000000  S9      : 0x4ff505b4  S10     : 0x00000010  S11     : 0x00000000
+T3      : 0xfefefeff  T4      : 0x37453023  T5      : 0x00353143  T6      : 0xbaad5678
+MSTATUS : 0x00001880  MTVEC   : 0x4ff00003  MCAUSE  : 0x00001018  MTVAL   : 0x00000000
+MHARTID : 0x00000000
+
+Stack memory:
+4ff228d0: 0x356872ab 0x00000000 0x4ff23178 0x4ff08b26 0x00000000 0x00000000 0x00000000 0x00000001
+4ff228f0: 0x00000000 0x00000000 0x00000000 0x4ff08bc8 0x4ff25b70 0x4ff48c28 0x00000000 0x4ff5032c
+4ff22910: 0x4ff504a0 0x4ff501b0 0x00000000 0x4ff5038c 0x00001880 0xb8000013 0x00000000 0x4ff002d4
+4ff22930: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22950: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22970: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22990: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff229b0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff229d0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff229f0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22a10: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22a30: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22a50: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22a70: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22a90: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22ab0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22ad0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22af0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22b10: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22b30: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22b50: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22b70: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22b90: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22bb0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22bd0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22bf0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22c10: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22c30: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22c50: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22c70: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22c90: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22cb0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+
+
+
+ELF file SHA256: b17b1aa5f
+
+0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+
+
+
+ELF file SHA256: b17b1aa5f
+
+ESP-ROM:esp32p4-eco2-20240710
+Build:Jul 10 2024
+rst:0xc (SW_CPU_RESET),boot:0xf (SPI_FAST_FLASH_BOOT)
+Core0 Saved PC:0x400872b4
+Core1 Saved PC:0x4ff018ee
+SPI mode:DIO, clock div:1
+load:0x4ff33ce0,len:0x1078
+load:0x4ff29ed0,len:0xbb8
+load:0x4ff2cbd0,len:0x3424
+entry 0x4ff29ed0
+2026-12-12 11:54:03 [host] INFO: Load settings...
+2026-12-12 11:54:03 [host] INFO: Settings loaded. Version 8
+2026-12-12 11:54:03 [host] INFO: Loading 1280 main bytes
+2026-12-12 11:54:03 [host] INFO: ----- SETTINGS ----
+2026-12-12 11:54:03 [host] INFO:   wifi bssid: HOME
+2026-12-12 11:54:03 [host] INFO:   deviceName: P4-HA-router
+2026-12-12 11:54:03 [host] INFO:   MODE STA
+2026-12-12 11:54:03 [host] INFO:   OTG_ENABLED: false
+2026-12-12 11:54:03 [host] INFO:   AP IP: 192.168.0.1
+2026-12-12 11:54:03 [host] INFO:   mqtt serverType: local
+2026-12-12 11:54:03 [host] INFO:   mqtt server: 192.168.4.250:1883
+2026-12-12 11:54:03 [host] INFO:   mqtt base: z2m
+2026-12-12 11:54:03 [host] INFO:   mqtt born topic: homeassistant/status
+2026-12-12 11:54:03 [host] INFO:   mqtt born interval min: 5
+2026-12-12 11:54:03 [host] INFO:   zigbee channel: 15
+2026-12-12 11:54:03 [host] INFO:   zigbee permitJoinOnBootSec: 60
+2026-12-12 11:54:03 [host] INFO:   email host: smtp.gmail.com:587 configured=yes
+2026-12-12 11:54:03 [host] INFO:   devices used: 0/128
+2026-12-12 11:54:03 [host] INFO:   spi speed Hz: 10000000
+2026-12-12 11:54:03 [host] INFO:   rf update spi speed Hz: 2000000
+2026-12-12 11:54:03 [host] INFO:   led brightness blue/green: 25/1
+2026-12-12 11:54:03 [host] INFO: Loading 1280 main bytes
+2026-12-12 11:54:03 [host] INFO: Host device list loaded 35 device(s)
+2026-12-12 11:54:03 [host] INFO: Loaded 5 console user(s)
+2026-12-12 11:54:03 [host] INFO: Loaded 11 control console(s)
+2026-12-12 11:54:03 [host] INFO: Loaded 8 automation(s)
+2026-12-12 11:54:03 [host] INFO: Loaded 13 scene(s)
+2026-12-12 11:54:03 [host] INFO: Loaded 12 camera(s)
+2026-12-12 11:54:03 [host] INFO: History SD backup interval applied: 60 min (persistOnSd=0)
+2026-12-12 11:54:07 [host] INFO: SD boot probe start
+2026-12-12 11:54:07 [host] INFO: SD power enabled (GPIO45 LOW)
+2026-12-12 11:54:08 [host] INFO: SD mounted capacityMb=14910 freeMb=14886
+2026-12-12 11:54:08 [host] INFO: SD boot probe ok (pre-formatted)
+2026-12-12 11:54:08 [host] INFO: SD unmounted (mount RAM released)
+2026-12-12 11:54:08 [host] INFO: History SD backup interval applied: 60 min (persistOnSd=1)
+2026-12-12 11:54:08 [host] INFO: SD remount for session
+2026-12-12 11:54:08 [host] INFO: SD mounted capacityMb=14910 freeMb=14886
+2026-12-12 11:54:08 [host] INFO: SD unmounted (mount RAM released)
+2026-12-12 11:54:08 [host] INFO: SD remount for session
+2026-12-12 14:54:09 [host] INFO: SD mounted capacityMb=14910 freeMb=14886
+2026-12-12 14:54:44 [host] INFO: History stream restore: begin fileSeries=55 packedPages=6144 entrySize=2048 fileValues=3501832
+2026-12-12 14:55:16 [host] INFO: History test dev ch=0 cl=0x0402 attr=0x0000 pages=169 values=86127 start=10-12-2026 11:50:52 last=12-12-2026 12:56:06
+2026-12-12 14:55:16 [host] INFO: History test dev ch=0 cl=0x0405 attr=0x0000 pages=169 values=86262 start=10-12-2026 11:59:24 last=12-12-2026 12:56:06
+2026-12-12 14:55:16 [host] INFO: History outdoor_sensor ch=0 cl=0x0402 attr=0x0000 pages=138 values=70042 start=09-12-2026 21:19:23 last=11-12-2026 22:46:30
+2026-12-12 14:55:16 [host] INFO: History outdoor_sensor ch=0 cl=0x0405 attr=0x0000 pages=136 values=69212 start=09-12-2026 21:18:28 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History guest-house-tempr ch=0 cl=0x0402 attr=0x0000 pages=1 values=0
+2026-12-12 14:55:16 [host] INFO: History House-temperature-fwsen ch=0 cl=0x0402 attr=0x0000 pages=1 values=0
+2026-12-12 14:55:16 [host] INFO: History Flower-sens3 ch=0 cl=0x0402 attr=0x0000 pages=1 values=0
+2026-12-12 14:55:16 [host] INFO: History Flower-sens3 ch=0 cl=0x0405 attr=0x0000 pages=1 values=0
+2026-12-12 14:55:16 [host] INFO: History Flower-sensor 2 ch=0 cl=0x0405 attr=0x0000 pages=1 values=0
+2026-12-12 14:55:16 [host] INFO: History Flower-sensor 2 ch=0 cl=0x0402 attr=0x0000 pages=1 values=0
+2026-12-12 14:55:16 [host] INFO: History Flower-lime ch=0 cl=0x0405 attr=0x0000 pages=1 values=0
+2026-12-12 14:55:16 [host] INFO: History Flower-lime ch=0 cl=0x0402 attr=0x0000 pages=1 values=0
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0100 pages=169 values=19553 start=11-12-2026 15:59:41 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0101 pages=169 values=86357 start=10-12-2026 22:49:00 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0102 pages=87 values=70947 start=09-12-2026 20:55:15 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0103 pages=169 values=85850 start=10-12-2026 22:57:13 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0104 pages=169 values=86007 start=10-12-2026 22:56:02 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0105 pages=169 values=86252 start=10-12-2026 22:49:49 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0106 pages=169 values=86258 start=10-12-2026 22:49:43 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0107 pages=169 values=86007 start=10-12-2026 22:55:56 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0108 pages=169 values=86001 start=10-12-2026 22:55:57 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0109 pages=169 values=86004 start=10-12-2026 22:56:01 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010a pages=169 values=86005 start=10-12-2026 22:55:56 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010b pages=169 values=86010 start=10-12-2026 22:55:57 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010c pages=169 values=85861 start=10-12-2026 22:57:20 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010d pages=169 values=86004 start=10-12-2026 22:56:01 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010e pages=169 values=86014 start=10-12-2026 22:55:54 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010f pages=169 values=86004 start=10-12-2026 22:55:55 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0110 pages=169 values=86001 start=10-12-2026 22:56:03 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0111 pages=169 values=86004 start=10-12-2026 20:23:38 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0112 pages=169 values=86238 start=10-12-2026 22:50:00 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0113 pages=169 values=85990 start=10-12-2026 22:56:10 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0114 pages=169 values=86008 start=10-12-2026 22:56:01 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0115 pages=169 values=86003 start=10-12-2026 22:56:01 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0116 pages=169 values=86007 start=10-12-2026 22:55:58 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0117 pages=169 values=86004 start=10-12-2026 22:55:58 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History woodshed ch=1 cl=0x0000 attr=0x0000 pages=86 values=69940 start=09-12-2026 21:31:23 last=11-12-2026 22:46:31
+2026-12-12 14:55:16 [host] INFO: History pump home ch=1 cl=0x0000 attr=0x0000 pages=86 values=69992 start=09-12-2026 21:26:57 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History House-hall-main-light ch=1 cl=0x0000 attr=0x0000 pages=1 values=0
+2026-12-12 14:55:16 [host] INFO: History light back guest house ch=1 cl=0x0000 attr=0x0000 pages=86 values=69774 start=09-12-2026 21:29:41 last=11-12-2026 22:46:31
+2026-12-12 14:55:16 [host] INFO: History Gates light ch=1 cl=0x0000 attr=0x0000 pages=86 values=69802 start=09-12-2026 21:26:47 last=11-12-2026 22:46:31
+2026-12-12 14:55:16 [host] INFO: History Light around birds ch=1 cl=0x0000 attr=0x0000 pages=86 values=69560 start=09-12-2026 21:34:04 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History Light in birdbarn ch=1 cl=0x0000 attr=0x0000 pages=86 values=69952 start=09-12-2026 21:22:08 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History Lite on gate corner ch=1 cl=0x0000 attr=0x0000 pages=86 values=69788 start=09-12-2026 21:25:31 last=11-12-2026 22:46:30
+2026-12-12 14:55:16 [host] INFO: History -Main door outdoor ligh ch=1 cl=0x0000 attr=0x0000 pages=86 values=69926 start=09-12-2026 21:25:32 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History Facade ch=1 cl=0x0000 attr=0x0000 pages=86 values=69743 start=09-12-2026 21:25:45 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History HOUSE stair sublight ch=1 cl=0x0000 attr=0x0000 pages=86 values=70016 start=09-12-2026 21:21:53 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History House. stairs light ch=1 cl=0x0000 attr=0x0000 pages=86 values=69801 start=09-12-2026 21:27:08 last=11-12-2026 22:46:26
+2026-12-12 14:55:16 [host] INFO: History House. Second floor. ha ch=1 cl=0x0000 attr=0x0000 pages=87 values=70804 start=09-12-2026 20:54:25 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History water pressure ch=1 cl=0x0000 attr=0x0000 pages=169 values=86121 start=10-12-2026 22:52:39 last=11-12-2026 22:46:32
+2026-12-12 14:55:16 [host] INFO: History House water relay ch=1 cl=0x0000 attr=0x0000 pages=86 values=69814 start=09-12-2026 21:24:19 last=11-12-2026 22:46:32
+2026-12-12 14:55:17 [host] INFO: History guirland ch=1 cl=0x0000 attr=0x0000 pages=86 values=69873 start=09-12-2026 21:27:54 last=11-12-2026 22:46:31
+2026-12-12 14:55:17 [host] INFO: History river pump ch=1 cl=0x0000 attr=0x0000 pages=87 values=71026 start=09-12-2026 20:56:51 last=11-12-2026 22:46:31
+2026-12-12 14:55:17 [host] INFO: History Camera power (gate. unu ch=1 cl=0x0000 attr=0x0000 pages=87 values=70867 start=09-12-2026 21:03:31 last=11-12-2026 22:46:31
+2026-12-12 14:55:17 [host] INFO: History wc ch=1 cl=0x0000 attr=0x0000 pages=1 values=1 start=09-12-2026 11:12:59 last=09-12-2026 11:12:59
+2026-12-12 14:55:17 [host] INFO: History restore summary: series=55/55 skipped=0 pages=6144 values=3501832 start=09-12-2026 11:12:59 last=12-12-2026 12:56:06
+2026-12-12 14:55:17 [host] INFO: SD unmounted (mount RAM released)
+2026-12-12 14:55:17 [host] INFO: History SD restore keep-file (no delete-after-restore)
+2026-12-12 14:55:17 [host] INFO: History snapshot restored from SD
+2026-12-12 14:55:17 [host] INFO: Interconnect outbound worker started (async checkAlive/exchanges)
+2026-12-12 14:55:17 [host] INFO: Interconnect listening on 10241
+2026-12-12 14:55:17 [host] INFO: SPI clock 10000000 Hz
+2026-12-12 14:55:17 [host] INFO: Slave reset released (sync), waiting SLAVE_READY
+2026-12-12 14:55:17 [host] INFO: MQTT client reloaded from settings
+2026-12-12 14:55:17 [host] INFO: MQTT broker listening on 0.0.0.0:1883
+2026-12-12 14:55:17 [host] INFO: MQTT connected to local broker
+2026-12-12 14:55:17 [host] INFO: Interconnect Main: requesting VERSION from 1 Repeater(s)
+2026-12-12 14:55:17 [host] INFO: Interconnect Main boot: pushed shared settings to paired Repeaters
+2026-12-12 14:55:17 [host] INFO: Console store saved 11 console(s)
+2026-12-12 14:55:17 [host] INFO: Automation store saved 8 automation(s)
+2026-12-12 14:55:17 [host] INFO: SLAVE_READY
+2026-12-12 14:55:17 [host] INFO: Pushing settings to slave
+2026-12-12 14:55:17 [slave] INFO: role=slave
+2026-12-12 14:55:17 [slave] INFO: z2m-gateway slave 5.0.40
+2026-12-12 14:55:17 [slave] INFO: Reset 1
+2026-12-12 14:55:18 [slave] INFO: Zigbee runtime copy only; devices and users stay on the host
+2026-12-12 14:55:18 [host] INFO: Slave settings applied, waiting for Zigbee start
+2026-12-12 14:55:18 [slave] INFO: Starting Zigbee coordinator on channel 15
+2026-12-12 14:55:18 [slave] INFO: Zigbee TX power 20 dBm
+2026-12-12 14:55:18 [slave] INFO: Zigbee coordinator started ieee=AC:EB:E6:FF:FE:DA:30:5C
+2026-12-12 14:55:18 [slave] INFO: SPI slave pump resumed after radio start
+2026-12-12 14:55:18 [host] INFO: Slave Zigbee started
+2026-12-12 14:55:18 [host] INFO: Pushed 15 device(s) to slave registry
+2026-12-12 14:55:18 [slave] INFO: Zigbee send read cl=0x0001 attr=0x0021 ok name=test dev ieee=98:88:E0:FF:FE:71:39:3C nwk=0x73C2 ep=1
+2026-12-12 14:55:18 [slave] INFO: Status read queued ieee=A4:C1:38:A6:A0:9E:AD:AC eps=1
+2026-12-12 14:55:18 [slave] INFO: Serving 12 registered device(s)
+2026-12-12 14:55:25 [host] INFO: Email SMTP account check ok
+2026-12-12 14:55:26 [slave] WARNING: Status read dropped ep=1
+2026-12-12 14:55:26 [slave] WARNING: Status read dropped ep=1
+2026-12-12 14:55:27 [host] INFO: CONFIG_REQUEST from slave
+2026-12-12 14:55:27 [host] INFO: CONFIG_REQUEST: re-pushing settings (normal configure path)
+2026-12-12 14:55:27 [host] INFO: Pushing settings to slave
+2026-12-12 14:55:27 [slave] INFO: CONFIG_REQUEST queued
+2026-12-12 14:55:28 [host] INFO: Slave settings applied, waiting for Zigbee start
+2026-12-12 14:55:28 [slave] INFO: Settings again; coordinator already started
+2026-12-12 14:55:28 [host] INFO: Slave Zigbee started
+2026-12-12 14:55:28 [host] INFO: Pushed 15 device(s) to slave registry
+2026-12-12 14:55:32 [host] WARNING: Interconnect VERSION probe failed @192.168.4.208:10241
+2026-12-12 14:55:37 [host] INFO: Zigbee status collect requested after server-born
+2026-12-12 14:56:00 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 14:56:00 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+2026-12-12 14:57:00 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 14:57:00 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+2026-12-12 14:57:17 [host] INFO: MQTT send topic=homeassistant/status data=online
+2026-12-12 14:57:17 [host] INFO: Zigbee status collect requested after server-born
+2026-12-12 14:58:01 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 14:58:01 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+2026-12-12 14:59:00 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 14:59:00 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+2026-12-12 15:00:00 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 15:00:00 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+2026-12-12 15:00:37 [host] INFO: Zigbee status collect requested after server-born
+�uru Meditation Error: Core  1 panic'ed (Interrupt wdt timeout on CPU1).
+
+Core  1 register dump:
+MEPC    : 0x4ff03110  RA      : 0x4ff06ade  SP      : 0x4ff230f0  GP      : 0x4ff12580
+TP      : 0x4ff2c3c0  T0      : 0x00000fff  T1      : 0x43940000  T2      : 0x00000000
+S0/FP   : 0x4ff211cc  S1      : 0x00000000  A0      : 0x00000001  A1      : 0x00000000
+A2      : 0x00000004  A3      : 0x00000001  A4      : 0x00000004  A5      : 0x00000001
+A6      : 0xfa000000  A7      : 0x00000000  S2      : 0x00000008  S3      : 0x00000002
+S4      : 0x4ff25b98  S5      : 0x00000034  S6      : 0x03ffffff  S7      : 0x4ff25b9c
+S8      : 0x00000000  S9      : 0x00000000  S10     : 0x00000000  S11     : 0x00000000
+T3      : 0x00000000  T4      : 0x00000000  T5      : 0x00000000  T6      : 0x00000000
+MSTATUS : 0x00001880  MTVEC   : 0x4ff00003  MCAUSE  : 0x00001018  MTVAL   : 0x00000000
+MHARTID : 0x00000001
+
+Stack memory:
+4ff230f0: 0x0c6e53ed 0x00000000 0x4ff211cc 0x4ff06ade 0x0c6e53ec 0x00000004 0x4ff23178 0x4ff08b26
+4ff23110: 0x00000000 0x00000000 0x00000000 0x00000001 0x00000000 0x00000000 0x00000000 0x4ff08bc8
+4ff23130: 0x4ff25b74 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x4ff22000
+4ff23150: 0x00001880 0xb8000011 0x00000004 0x4ff002d4 0x4ff7ee1c 0x00000000 0x00000000 0x4ff83a90
+4ff23170: 0x00000000 0x00000000 0x500e2000 0x4ff05950 0x4ff0595c 0x4ff231e0 0x4ff231e0 0x4ff23280
+4ff23190: 0x4ff23270 0x00000000 0x4ff2319c 0xffffffff 0x4ff2319c 0x4ff2319c 0x00000001 0x4ff231b0
+4ff231b0: 0xffffffff 0x4ff2ce40 0x4ff2ce40 0x00000000 0x0000000a 0x00000010 0x00000001 0x00000000
+4ff231d0: 0x00000000 0x00000000 0xb33fffff 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff231f0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23210: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23230: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23250: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23270: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x4ff23288 0xffffffff 0x4ff23288
+4ff23290: 0x4ff23288 0x00000000 0x4ff2329c 0xffffffff 0x4ff2329c 0x4ff2329c 0x401c6918 0x00000001
+4ff232b0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff232d0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff232f0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23310: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23330: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23350: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23370: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff23390: 0x00000000 0x00000000 0x00000000 0x00000000 0x480aa958 0x00000000 0x00000000 0x01010000
+4ff233b0: 0x00000000 0x4809c824 0x00000000 0x00010000 0x01010000 0x00000000 0x4809c724 0x00000000
+4ff233d0: 0x00010000 0x00000000 0x00000000 0x480aaaec 0x00000000 0x00000000 0x00000000 0x00000000
+4ff233f0: 0x480aaa8c 0x00000000 0x00000000 0x00000000 0x00000000 0x480a66c0 0x00000000 0x00010000
+4ff23410: 0x00000000 0x00000000 0x480a6300 0x00000000 0x00010000 0x00000000 0x00000000 0x480a6744
+4ff23430: 0x00000000 0x00010000 0x00000000 0x00000000 0x480a6660 0x00000000 0x00010000 0x00000000
+4ff23450: 0x00000000 0x4809e084 0x00000000 0x00010000 0x00000000 0x00000000 0x480a64a0 0x00000000
+4ff23470: 0x00010000 0x00000000 0x00000000 0x480a6a28 0x00000000 0x00010001 0x00000000 0x00000000
+4ff23490: 0x4809e244 0x00000000 0x00010000 0x00000000 0x00000000 0x4809e404 0x00000000 0x00010000
+4ff234b0: 0x00000000 0x00000000 0x480a65f8 0x00000000 0x00010000 0x00000000 0x00000000 0x4809e1f0
+4ff234d0: 0x00000000 0x00010000 0x00000000 0x00000000 0x48091808 0x00000000 0x00010000 0x00000000
+
+Core  0 register dump:
+MEPC    : 0x4ff06ada  RA      : 0x4ff06ade  SP      : 0x4ff228d0  GP      : 0x4ff12580
+TP      : 0x4ff2be10  T0      : 0x4ff26000  T1      : 0x4fc009d8  T2      : 0x00000014
+S0/FP   : 0x4ff211c0  S1      : 0x00000005  A0      : 0x4ff25de4  A1      : 0xe7ffffff
+A2      : 0x000004b0  A3      : 0x00400000  A4      : 0x00000002  A5      : 0x00000000
+A6      : 0x00000002  A7      : 0x00000001  S2      : 0x00000008  S3      : 0x00000001
+S4      : 0x4ff25b98  S5      : 0x00000030  S6      : 0x03ffffff  S7      : 0x4ff25b98
+S8      : 0x00000000  S9      : 0x00000000  S10     : 0x00000000  S11     : 0x00000000
+T3      : 0x4ff7c558  T4      : 0x4ff26000  T5      : 0x4ff26000  T6      : 0x00000001
+MSTATUS : 0x00001880  MTVEC   : 0x4ff00003  MCAUSE  : 0x00001018  MTVAL   : 0x00000000
+MHARTID : 0x00000000
+
+Stack memory:
+4ff228d0: 0x0c6e53f2 0x00000000 0x4ff23178 0x4ff08b26 0x4ff142f0 0x0000000c 0x4ff14d40 0x00000001
+4ff228f0: 0x4ff7ca50 0x00000000 0x0000000c 0x4ff08bc8 0x4ff25b70 0x00000000 0x00000000 0x00000000
+4ff22910: 0x00000000 0x00000000 0x00000000 0x4ff22000 0x00001880 0xb8000013 0x00000000 0x4ff002d4
+4ff22930: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22950: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22970: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22990: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff229b0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff229d0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff229f0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22a10: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22a30: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22a50: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22a70: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22a90: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22ab0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22ad0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22af0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22b10: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22b30: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22b50: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22b70: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22b90: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22bb0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22bd0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22bf0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22c10: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22c30: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22c50: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22c70: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22c90: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+4ff22cb0: 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+
+
+
+ELF file SHA256: b17b1aa5f
+
+Rebooting...
+ESP-ROM:esp32p4-eco2-20240710
+Build:Jul 10 2024
+rst:0xc (SW_CPU_RESET),boot:0xf (SPI_FAST_FLASH_BOOT)
+Core0 Saved PC:0x400872b4
+Core1 Saved PC:0x4ff018ee
+SPI mode:DIO, clock div:1
+load:0x4ff33ce0,len:0x1078
+load:0x4ff29ed0,len:0xbb8
+load:0x4ff2cbd0,len:0x3424
+entry 0x4ff29ed0
+2026-12-12 12:00:46 [host] INFO: Load settings...
+2026-12-12 12:00:46 [host] INFO: Settings loaded. Version 8
+2026-12-12 12:00:46 [host] INFO: Loading 1280 main bytes
+2026-12-12 12:00:46 [host] INFO: ----- SETTINGS ----
+2026-12-12 12:00:46 [host] INFO:   wifi bssid: HOME
+2026-12-12 12:00:46 [host] INFO:   deviceName: P4-HA-router
+2026-12-12 12:00:46 [host] INFO:   MODE STA
+2026-12-12 12:00:46 [host] INFO:   OTG_ENABLED: false
+2026-12-12 12:00:46 [host] INFO:   AP IP: 192.168.0.1
+2026-12-12 12:00:46 [host] INFO:   mqtt serverType: local
+2026-12-12 12:00:46 [host] INFO:   mqtt server: 192.168.4.250:1883
+2026-12-12 12:00:46 [host] INFO:   mqtt base: z2m
+2026-12-12 12:00:46 [host] INFO:   mqtt born topic: homeassistant/status
+2026-12-12 12:00:46 [host] INFO:   mqtt born interval min: 5
+2026-12-12 12:00:46 [host] INFO:   zigbee channel: 15
+2026-12-12 12:00:46 [host] INFO:   zigbee permitJoinOnBootSec: 60
+2026-12-12 12:00:46 [host] INFO:   email host: smtp.gmail.com:587 configured=yes
+2026-12-12 12:00:46 [host] INFO:   devices used: 0/128
+2026-12-12 12:00:46 [host] INFO:   spi speed Hz: 10000000
+2026-12-12 12:00:46 [host] INFO:   rf update spi speed Hz: 2000000
+2026-12-12 12:00:46 [host] INFO:   led brightness blue/green: 25/1
+2026-12-12 12:00:46 [host] INFO: Loading 1280 main bytes
+2026-12-12 12:00:46 [host] INFO: Host device list loaded 35 device(s)
+2026-12-12 12:00:46 [host] INFO: Loaded 5 console user(s)
+2026-12-12 12:00:46 [host] INFO: Loaded 11 control console(s)
+2026-12-12 12:00:46 [host] INFO: Loaded 8 automation(s)
+2026-12-12 12:00:46 [host] INFO: Loaded 13 scene(s)
+2026-12-12 12:00:46 [host] INFO: Loaded 12 camera(s)
+2026-12-12 12:00:46 [host] INFO: History SD backup interval applied: 60 min (persistOnSd=0)
+2026-12-12 12:00:50 [host] INFO: SD boot probe start
+2026-12-12 12:00:50 [host] INFO: SD power enabled (GPIO45 LOW)
+2026-12-12 12:00:50 [host] INFO: SD mounted capacityMb=14910 freeMb=14886
+2026-12-12 12:00:50 [host] INFO: SD boot probe ok (pre-formatted)
+2026-12-12 12:00:50 [host] INFO: SD unmounted (mount RAM released)
+2026-12-12 12:00:50 [host] INFO: History SD backup interval applied: 60 min (persistOnSd=1)
+2026-12-12 12:00:51 [host] INFO: SD remount for session
+2026-12-12 12:00:51 [host] INFO: SD mounted capacityMb=14910 freeMb=14886
+2026-12-12 12:00:51 [host] INFO: SD unmounted (mount RAM released)
+2026-12-12 12:00:51 [host] INFO: SD remount for session
+2026-12-12 15:00:52 [host] INFO: SD mounted capacityMb=14910 freeMb=14886
+2026-12-12 15:01:27 [host] INFO: History stream restore: begin fileSeries=55 packedPages=6144 entrySize=2048 fileValues=3501832
+2026-12-12 15:01:59 [host] INFO: History test dev ch=0 cl=0x0402 attr=0x0000 pages=169 values=86127 start=10-12-2026 11:50:52 last=12-12-2026 12:56:06
+2026-12-12 15:01:59 [host] INFO: History test dev ch=0 cl=0x0405 attr=0x0000 pages=169 values=86262 start=10-12-2026 11:59:24 last=12-12-2026 12:56:06
+2026-12-12 15:01:59 [host] INFO: History outdoor_sensor ch=0 cl=0x0402 attr=0x0000 pages=138 values=70042 start=09-12-2026 21:19:23 last=11-12-2026 22:46:30
+2026-12-12 15:01:59 [host] INFO: History outdoor_sensor ch=0 cl=0x0405 attr=0x0000 pages=136 values=69212 start=09-12-2026 21:18:28 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History guest-house-tempr ch=0 cl=0x0402 attr=0x0000 pages=1 values=0
+2026-12-12 15:01:59 [host] INFO: History House-temperature-fwsen ch=0 cl=0x0402 attr=0x0000 pages=1 values=0
+2026-12-12 15:01:59 [host] INFO: History Flower-sens3 ch=0 cl=0x0402 attr=0x0000 pages=1 values=0
+2026-12-12 15:01:59 [host] INFO: History Flower-sens3 ch=0 cl=0x0405 attr=0x0000 pages=1 values=0
+2026-12-12 15:01:59 [host] INFO: History Flower-sensor 2 ch=0 cl=0x0405 attr=0x0000 pages=1 values=0
+2026-12-12 15:01:59 [host] INFO: History Flower-sensor 2 ch=0 cl=0x0402 attr=0x0000 pages=1 values=0
+2026-12-12 15:01:59 [host] INFO: History Flower-lime ch=0 cl=0x0405 attr=0x0000 pages=1 values=0
+2026-12-12 15:01:59 [host] INFO: History Flower-lime ch=0 cl=0x0402 attr=0x0000 pages=1 values=0
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0100 pages=169 values=19553 start=11-12-2026 15:59:41 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0101 pages=169 values=86357 start=10-12-2026 22:49:00 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0102 pages=87 values=70947 start=09-12-2026 20:55:15 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0103 pages=169 values=85850 start=10-12-2026 22:57:13 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0104 pages=169 values=86007 start=10-12-2026 22:56:02 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0105 pages=169 values=86252 start=10-12-2026 22:49:49 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0106 pages=169 values=86258 start=10-12-2026 22:49:43 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0107 pages=169 values=86007 start=10-12-2026 22:55:56 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0108 pages=169 values=86001 start=10-12-2026 22:55:57 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0109 pages=169 values=86004 start=10-12-2026 22:56:01 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010a pages=169 values=86005 start=10-12-2026 22:55:56 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010b pages=169 values=86010 start=10-12-2026 22:55:57 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010c pages=169 values=85861 start=10-12-2026 22:57:20 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010d pages=169 values=86004 start=10-12-2026 22:56:01 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010e pages=169 values=86014 start=10-12-2026 22:55:54 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010f pages=169 values=86004 start=10-12-2026 22:55:55 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0110 pages=169 values=86001 start=10-12-2026 22:56:03 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0111 pages=169 values=86004 start=10-12-2026 20:23:38 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0112 pages=169 values=86238 start=10-12-2026 22:50:00 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0113 pages=169 values=85990 start=10-12-2026 22:56:10 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0114 pages=169 values=86008 start=10-12-2026 22:56:01 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0115 pages=169 values=86003 start=10-12-2026 22:56:01 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0116 pages=169 values=86007 start=10-12-2026 22:55:58 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0117 pages=169 values=86004 start=10-12-2026 22:55:58 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History woodshed ch=1 cl=0x0000 attr=0x0000 pages=86 values=69940 start=09-12-2026 21:31:23 last=11-12-2026 22:46:31
+2026-12-12 15:01:59 [host] INFO: History pump home ch=1 cl=0x0000 attr=0x0000 pages=86 values=69992 start=09-12-2026 21:26:57 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History House-hall-main-light ch=1 cl=0x0000 attr=0x0000 pages=1 values=0
+2026-12-12 15:01:59 [host] INFO: History light back guest house ch=1 cl=0x0000 attr=0x0000 pages=86 values=69774 start=09-12-2026 21:29:41 last=11-12-2026 22:46:31
+2026-12-12 15:01:59 [host] INFO: History Gates light ch=1 cl=0x0000 attr=0x0000 pages=86 values=69802 start=09-12-2026 21:26:47 last=11-12-2026 22:46:31
+2026-12-12 15:01:59 [host] INFO: History Light around birds ch=1 cl=0x0000 attr=0x0000 pages=86 values=69560 start=09-12-2026 21:34:04 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History Light in birdbarn ch=1 cl=0x0000 attr=0x0000 pages=86 values=69952 start=09-12-2026 21:22:08 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History Lite on gate corner ch=1 cl=0x0000 attr=0x0000 pages=86 values=69788 start=09-12-2026 21:25:31 last=11-12-2026 22:46:30
+2026-12-12 15:01:59 [host] INFO: History -Main door outdoor ligh ch=1 cl=0x0000 attr=0x0000 pages=86 values=69926 start=09-12-2026 21:25:32 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History Facade ch=1 cl=0x0000 attr=0x0000 pages=86 values=69743 start=09-12-2026 21:25:45 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History HOUSE stair sublight ch=1 cl=0x0000 attr=0x0000 pages=86 values=70016 start=09-12-2026 21:21:53 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History House. stairs light ch=1 cl=0x0000 attr=0x0000 pages=86 values=69801 start=09-12-2026 21:27:08 last=11-12-2026 22:46:26
+2026-12-12 15:01:59 [host] INFO: History House. Second floor. ha ch=1 cl=0x0000 attr=0x0000 pages=87 values=70804 start=09-12-2026 20:54:25 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History water pressure ch=1 cl=0x0000 attr=0x0000 pages=169 values=86121 start=10-12-2026 22:52:39 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History House water relay ch=1 cl=0x0000 attr=0x0000 pages=86 values=69814 start=09-12-2026 21:24:19 last=11-12-2026 22:46:32
+2026-12-12 15:01:59 [host] INFO: History guirland ch=1 cl=0x0000 attr=0x0000 pages=86 values=69873 start=09-12-2026 21:27:54 last=11-12-2026 22:46:31
+2026-12-12 15:01:59 [host] INFO: History river pump ch=1 cl=0x0000 attr=0x0000 pages=87 values=71026 start=09-12-2026 20:56:51 last=11-12-2026 22:46:31
+2026-12-12 15:01:59 [host] INFO: History Camera power (gate. unu ch=1 cl=0x0000 attr=0x0000 pages=87 values=70867 start=09-12-2026 21:03:31 last=11-12-2026 22:46:31
+2026-12-12 15:01:59 [host] INFO: History wc ch=1 cl=0x0000 attr=0x0000 pages=1 values=1 start=09-12-2026 11:12:59 last=09-12-2026 11:12:59
+2026-12-12 15:01:59 [host] INFO: History restore summary: series=55/55 skipped=0 pages=6144 values=3501832 start=09-12-2026 11:12:59 last=12-12-2026 12:56:06
+2026-12-12 15:01:59 [host] INFO: SD unmounted (mount RAM released)
+2026-12-12 15:01:59 [host] INFO: History SD restore keep-file (no delete-after-restore)
+2026-12-12 15:01:59 [host] INFO: History snapshot restored from SD
+2026-12-12 15:01:59 [host] INFO: Interconnect outbound worker started (async checkAlive/exchanges)
+2026-12-12 15:01:59 [host] INFO: Interconnect listening on 10241
+2026-12-12 15:01:59 [host] INFO: SPI clock 10000000 Hz
+2026-12-12 15:01:59 [host] INFO: Slave reset released (sync), waiting SLAVE_READY
+2026-12-12 15:01:59 [host] INFO: MQTT client reloaded from settings
+2026-12-12 15:02:00 [host] INFO: MQTT broker listening on 0.0.0.0:1883
+2026-12-12 15:02:00 [host] INFO: MQTT connected to local broker
+2026-12-12 15:02:00 [host] INFO: Interconnect Main: requesting VERSION from 1 Repeater(s)
+2026-12-12 15:02:00 [host] INFO: Interconnect Main boot: pushed shared settings to paired Repeaters
+2026-12-12 15:02:00 [host] INFO: SLAVE_READY
+2026-12-12 15:02:00 [host] INFO: Pushing settings to slave
+2026-12-12 15:02:00 [host] INFO: Console store saved 11 console(s)
+2026-12-12 15:02:00 [slave] INFO: role=slave
+2026-12-12 15:02:00 [slave] INFO: z2m-gateway slave 5.0.40
+2026-12-12 15:02:00 [host] INFO: Automation store saved 8 automation(s)
+2026-12-12 15:02:00 [slave] INFO: Reset 1
+2026-12-12 15:02:00 [slave] INFO: Zigbee runtime copy only; devices and users stay on the host
+2026-12-12 15:02:00 [host] INFO: Slave settings applied, waiting for Zigbee start
+2026-12-12 15:02:00 [slave] INFO: Starting Zigbee coordinator on channel 15
+2026-12-12 15:02:00 [slave] INFO: Zigbee TX power 20 dBm
+2026-12-12 15:02:00 [slave] INFO: Zigbee coordinator started ieee=AC:EB:E6:FF:FE:DA:30:5C
+2026-12-12 15:02:00 [slave] INFO: SPI slave pump resumed after radio start
+2026-12-12 15:02:01 [host] INFO: Slave Zigbee started
+2026-12-12 15:02:01 [host] INFO: Pushed 15 device(s) to slave registry
+2026-12-12 15:02:01 [slave] INFO: Zigbee send read cl=0x0001 attr=0x0021 ok name=test dev ieee=98:88:E0:FF:FE:71:39:3C nwk=0x73C2 ep=1
+2026-12-12 15:02:01 [slave] INFO: Status read queued ieee=A4:C1:38:A6:A0:9E:AD:AC eps=1
+2026-12-12 15:02:01 [slave] INFO: Serving 15 registered device(s)
+2026-12-12 15:02:08 [host] INFO: Email SMTP account check ok
+2026-12-12 15:02:09 [slave] WARNING: Status read dropped ep=1
+2026-12-12 15:02:09 [slave] WARNING: Status read dropped ep=1
+2026-12-12 15:02:10 [host] INFO: CONFIG_REQUEST from slave
+2026-12-12 15:02:10 [host] INFO: CONFIG_REQUEST: re-pushing settings (normal configure path)
+2026-12-12 15:02:10 [host] INFO: Pushing settings to slave
+2026-12-12 15:02:10 [slave] INFO: CONFIG_REQUEST queued
+2026-12-12 15:02:10 [host] INFO: Slave settings applied, waiting for Zigbee start
+2026-12-12 15:02:10 [slave] INFO: Settings again; coordinator already started
+2026-12-12 15:02:10 [host] INFO: Slave Zigbee started
+2026-12-12 15:02:10 [host] INFO: Pushed 15 device(s) to slave registry
+2026-12-12 15:02:12 [host] WARNING: Interconnect VERSION probe failed @192.168.4.208:10241
+2026-12-12 15:02:19 [host] INFO: Zigbee status collect requested after server-born
+2026-12-12 15:03:00 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 15:03:00 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+ESP-ROM:esp32p4-eco2-2024␝�ES�␁�ESP-ROM:esp32p4-eco2-20240710
+Build:Jul 10 2024
+rst:0x7 (HP_SYS_HP_WDT_RESET),boot:0xf (SPI_FAST_FLASH_BOOT)
+Core0 Saved PC:0x4ff00106
+Core1 Saved PC:0x4ff00106
+SPI mode:DIO, clock div:1
+load:0x4ff33ce0,len:0x1078
+load:0x4ff29ed0,len:0xbb8
+load:0x4ff2cbd0,len:0x3424
+entry 0x4ff29ed0
+E (311) esp_image: Image hash failed - image is corrupt
+E (312) boot: OTA app partition slot 1 is not bootable
+��ESP-ROM:esp32p4-eco2-20240710
+Build:Jul 10 2024
+rst:0x10 (CHIP_LP_WDT_RESET),boot:0xf (SPI_FAST_FLASH_BOOT)
+SPI mode:DIO, clock div:1
+load:0x4ff33ce0,len:0x1078
+load:0x4ff29ed0,len:0xbb8
+load:0x4ff2cbd0,len:0x3424
+entry 0x4ff29ed0
+1970-01-01 00:00:00 [host] INFO: Load settings...
+1970-01-01 00:00:00 [host] INFO: Settings loaded. Version 8
+1970-01-01 00:00:00 [host] INFO: Loading 1280 main bytes
+1970-01-01 00:00:00 [host] INFO: ----- SETTINGS ----
+1970-01-01 00:00:00 [host] INFO:   wifi bssid: HOME
+1970-01-01 00:00:00 [host] INFO:   deviceName: P4-HA-router
+1970-01-01 00:00:00 [host] INFO:   MODE STA
+1970-01-01 00:00:00 [host] INFO:   OTG_ENABLED: false
+1970-01-01 00:00:00 [host] INFO:   AP IP: 192.168.0.1
+1970-01-01 00:00:00 [host] INFO:   mqtt serverType: local
+1970-01-01 00:00:00 [host] INFO:   mqtt server: 192.168.4.250:1883
+1970-01-01 00:00:00 [host] INFO:   mqtt base: z2m
+1970-01-01 00:00:00 [host] INFO:   mqtt born topic: homeassistant/status
+1970-01-01 00:00:00 [host] INFO:   mqtt born interval min: 5
+1970-01-01 00:00:00 [host] INFO:   zigbee channel: 15
+1970-01-01 00:00:00 [host] INFO:   zigbee permitJoinOnBootSec: 60
+1970-01-01 00:00:00 [host] INFO:   email host: smtp.gmail.com:587 configured=yes
+1970-01-01 00:00:00 [host] INFO:   devices used: 0/128
+1970-01-01 00:00:00 [host] INFO:   spi speed Hz: 10000000
+1970-01-01 00:00:00 [host] INFO:   rf update spi speed Hz: 2000000
+1970-01-01 00:00:00 [host] INFO:   led brightness blue/green: 25/1
+1970-01-01 00:00:00 [host] INFO: Loading 1280 main bytes
+1970-01-01 00:00:00 [host] INFO: Host device list loaded 35 device(s)
+1970-01-01 00:00:00 [host] INFO: Loaded 5 console user(s)
+1970-01-01 00:00:00 [host] INFO: Loaded 11 control console(s)
+1970-01-01 00:00:00 [host] INFO: Loaded 8 automation(s)
+1970-01-01 00:00:00 [host] INFO: Loaded 13 scene(s)
+1970-01-01 00:00:00 [host] INFO: Loaded 12 camera(s)
+1970-01-01 00:00:00 [host] INFO: History SD backup interval applied: 60 min (persistOnSd=0)
+1970-01-01 00:00:04 [host] INFO: SD boot probe start
+1970-01-01 00:00:04 [host] INFO: SD power enabled (GPIO45 LOW)
+1970-01-01 00:00:04 [host] INFO: SD mounted capacityMb=14910 freeMb=14886
+1970-01-01 00:00:04 [host] INFO: SD boot probe ok (pre-formatted)
+1970-01-01 00:00:04 [host] INFO: SD unmounted (mount RAM released)
+1970-01-01 00:00:04 [host] INFO: History SD backup interval applied: 60 min (persistOnSd=1)
+1970-01-01 00:00:04 [host] INFO: SD remount for session
+1970-01-01 00:00:05 [host] INFO: SD mounted capacityMb=14910 freeMb=14886
+1970-01-01 00:00:05 [host] INFO: SD unmounted (mount RAM released)
+1970-01-01 00:00:05 [host] INFO: SD remount for session
+1970-01-01 00:00:06 [host] INFO: SD mounted capacityMb=14910 freeMb=14886
+2026-12-12 15:04:29 [host] INFO: History stream restore: begin fileSeries=55 packedPages=6144 entrySize=2048 fileValues=3501832
+2026-12-12 15:05:01 [host] INFO: History test dev ch=0 cl=0x0402 attr=0x0000 pages=169 values=86127 start=10-12-2026 11:50:52 last=12-12-2026 12:56:06
+2026-12-12 15:05:01 [host] INFO: History test dev ch=0 cl=0x0405 attr=0x0000 pages=169 values=86262 start=10-12-2026 11:59:24 last=12-12-2026 12:56:06
+2026-12-12 15:05:02 [host] INFO: History outdoor_sensor ch=0 cl=0x0402 attr=0x0000 pages=138 values=70042 start=09-12-2026 21:19:23 last=11-12-2026 22:46:30
+2026-12-12 15:05:02 [host] INFO: History outdoor_sensor ch=0 cl=0x0405 attr=0x0000 pages=136 values=69212 start=09-12-2026 21:18:28 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History guest-house-tempr ch=0 cl=0x0402 attr=0x0000 pages=1 values=0
+2026-12-12 15:05:02 [host] INFO: History House-temperature-fwsen ch=0 cl=0x0402 attr=0x0000 pages=1 values=0
+2026-12-12 15:05:02 [host] INFO: History Flower-sens3 ch=0 cl=0x0402 attr=0x0000 pages=1 values=0
+2026-12-12 15:05:02 [host] INFO: History Flower-sens3 ch=0 cl=0x0405 attr=0x0000 pages=1 values=0
+2026-12-12 15:05:02 [host] INFO: History Flower-sensor 2 ch=0 cl=0x0405 attr=0x0000 pages=1 values=0
+2026-12-12 15:05:02 [host] INFO: History Flower-sensor 2 ch=0 cl=0x0402 attr=0x0000 pages=1 values=0
+2026-12-12 15:05:02 [host] INFO: History Flower-lime ch=0 cl=0x0405 attr=0x0000 pages=1 values=0
+2026-12-12 15:05:02 [host] INFO: History Flower-lime ch=0 cl=0x0402 attr=0x0000 pages=1 values=0
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0100 pages=169 values=19553 start=11-12-2026 15:59:41 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0101 pages=169 values=86357 start=10-12-2026 22:49:00 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0102 pages=87 values=70947 start=09-12-2026 20:55:15 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0103 pages=169 values=85850 start=10-12-2026 22:57:13 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0104 pages=169 values=86007 start=10-12-2026 22:56:02 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0105 pages=169 values=86252 start=10-12-2026 22:49:49 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0106 pages=169 values=86258 start=10-12-2026 22:49:43 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0107 pages=169 values=86007 start=10-12-2026 22:55:56 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0108 pages=169 values=86001 start=10-12-2026 22:55:57 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0109 pages=169 values=86004 start=10-12-2026 22:56:01 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010a pages=169 values=86005 start=10-12-2026 22:55:56 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010b pages=169 values=86010 start=10-12-2026 22:55:57 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010c pages=169 values=85861 start=10-12-2026 22:57:20 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010d pages=169 values=86004 start=10-12-2026 22:56:01 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010e pages=169 values=86014 start=10-12-2026 22:55:54 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x010f pages=169 values=86004 start=10-12-2026 22:55:55 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0110 pages=169 values=86001 start=10-12-2026 22:56:03 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0111 pages=169 values=86004 start=10-12-2026 20:23:38 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0112 pages=169 values=86238 start=10-12-2026 22:50:00 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0113 pages=169 values=85990 start=10-12-2026 22:56:10 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0114 pages=169 values=86008 start=10-12-2026 22:56:01 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0115 pages=169 values=86003 start=10-12-2026 22:56:01 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0116 pages=169 values=86007 start=10-12-2026 22:55:58 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History heater ch=0 cl=0xfc00 attr=0x0117 pages=169 values=86004 start=10-12-2026 22:55:58 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History woodshed ch=1 cl=0x0000 attr=0x0000 pages=86 values=69940 start=09-12-2026 21:31:23 last=11-12-2026 22:46:31
+2026-12-12 15:05:02 [host] INFO: History pump home ch=1 cl=0x0000 attr=0x0000 pages=86 values=69992 start=09-12-2026 21:26:57 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History House-hall-main-light ch=1 cl=0x0000 attr=0x0000 pages=1 values=0
+2026-12-12 15:05:02 [host] INFO: History light back guest house ch=1 cl=0x0000 attr=0x0000 pages=86 values=69774 start=09-12-2026 21:29:41 last=11-12-2026 22:46:31
+2026-12-12 15:05:02 [host] INFO: History Gates light ch=1 cl=0x0000 attr=0x0000 pages=86 values=69802 start=09-12-2026 21:26:47 last=11-12-2026 22:46:31
+2026-12-12 15:05:02 [host] INFO: History Light around birds ch=1 cl=0x0000 attr=0x0000 pages=86 values=69560 start=09-12-2026 21:34:04 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History Light in birdbarn ch=1 cl=0x0000 attr=0x0000 pages=86 values=69952 start=09-12-2026 21:22:08 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History Lite on gate corner ch=1 cl=0x0000 attr=0x0000 pages=86 values=69788 start=09-12-2026 21:25:31 last=11-12-2026 22:46:30
+2026-12-12 15:05:02 [host] INFO: History -Main door outdoor ligh ch=1 cl=0x0000 attr=0x0000 pages=86 values=69926 start=09-12-2026 21:25:32 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History Facade ch=1 cl=0x0000 attr=0x0000 pages=86 values=69743 start=09-12-2026 21:25:45 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History HOUSE stair sublight ch=1 cl=0x0000 attr=0x0000 pages=86 values=70016 start=09-12-2026 21:21:53 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History House. stairs light ch=1 cl=0x0000 attr=0x0000 pages=86 values=69801 start=09-12-2026 21:27:08 last=11-12-2026 22:46:26
+2026-12-12 15:05:02 [host] INFO: History House. Second floor. ha ch=1 cl=0x0000 attr=0x0000 pages=87 values=70804 start=09-12-2026 20:54:25 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History water pressure ch=1 cl=0x0000 attr=0x0000 pages=169 values=86121 start=10-12-2026 22:52:39 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History House water relay ch=1 cl=0x0000 attr=0x0000 pages=86 values=69814 start=09-12-2026 21:24:19 last=11-12-2026 22:46:32
+2026-12-12 15:05:02 [host] INFO: History guirland ch=1 cl=0x0000 attr=0x0000 pages=86 values=69873 start=09-12-2026 21:27:54 last=11-12-2026 22:46:31
+2026-12-12 15:05:02 [host] INFO: History river pump ch=1 cl=0x0000 attr=0x0000 pages=87 values=71026 start=09-12-2026 20:56:51 last=11-12-2026 22:46:31
+2026-12-12 15:05:02 [host] INFO: History Camera power (gate. unu ch=1 cl=0x0000 attr=0x0000 pages=87 values=70867 start=09-12-2026 21:03:31 last=11-12-2026 22:46:31
+2026-12-12 15:05:02 [host] INFO: History wc ch=1 cl=0x0000 attr=0x0000 pages=1 values=1 start=09-12-2026 11:12:59 last=09-12-2026 11:12:59
+2026-12-12 15:05:02 [host] INFO: History restore summary: series=55/55 skipped=0 pages=6144 values=3501832 start=09-12-2026 11:12:59 last=12-12-2026 12:56:06
+2026-12-12 15:05:02 [host] INFO: SD unmounted (mount RAM released)
+2026-12-12 15:05:02 [host] INFO: History SD restore keep-file (no delete-after-restore)
+2026-12-12 15:05:02 [host] INFO: History snapshot restored from SD
+2026-12-12 15:05:02 [host] INFO: Interconnect outbound worker started (async checkAlive/exchanges)
+2026-12-12 15:05:02 [host] INFO: Interconnect listening on 10241
+2026-12-12 15:05:02 [host] INFO: SPI clock 10000000 Hz
+2026-12-12 15:05:02 [host] INFO: Slave reset released (sync), waiting SLAVE_READY
+2026-12-12 15:05:02 [host] INFO: MQTT client reloaded from settings
+2026-12-12 15:05:02 [host] INFO: MQTT broker listening on 0.0.0.0:1883
+2026-12-12 15:05:02 [host] INFO: MQTT connected to local broker
+2026-12-12 15:05:02 [host] INFO: Interconnect Main: requesting VERSION from 1 Repeater(s)
+2026-12-12 15:05:02 [host] INFO: Interconnect Main boot: pushed shared settings to paired Repeaters
+2026-12-12 15:05:03 [host] INFO: Console store saved 11 console(s)
+2026-12-12 15:05:03 [host] INFO: SLAVE_READY
+2026-12-12 15:05:03 [host] INFO: Pushing settings to slave
+2026-12-12 15:05:03 [host] INFO: Automation store saved 8 automation(s)
+2026-12-12 15:05:03 [slave] INFO: role=slave
+2026-12-12 15:05:03 [slave] INFO: z2m-gateway slave 5.0.40
+2026-12-12 15:05:03 [slave] INFO: Reset 1
+2026-12-12 15:05:03 [slave] INFO: Zigbee runtime copy only; devices and users stay on the host
+2026-12-12 15:05:03 [host] INFO: Slave settings applied, waiting for Zigbee start
+2026-12-12 15:05:03 [slave] INFO: Starting Zigbee coordinator on channel 15
+2026-12-12 15:05:03 [slave] INFO: Zigbee TX power 20 dBm
+2026-12-12 15:05:03 [slave] INFO: Zigbee coordinator started ieee=AC:EB:E6:FF:FE:DA:30:5C
+2026-12-12 15:05:03 [slave] INFO: SPI slave pump resumed after radio start
+2026-12-12 15:05:03 [host] INFO: Slave Zigbee started
+2026-12-12 15:05:03 [host] INFO: Pushed 15 device(s) to slave registry
+2026-12-12 15:05:03 [slave] INFO: Zigbee send read cl=0x0001 attr=0x0021 ok name=test dev ieee=98:88:E0:FF:FE:71:39:3C nwk=0x73C2 ep=1
+2026-12-12 15:05:03 [slave] INFO: Status read queued ieee=A4:C1:38:A6:A0:9E:AD:AC eps=1
+2026-12-12 15:05:04 [slave] INFO: Serving 15 registered device(s)
+2026-12-12 15:05:10 [host] INFO: Email SMTP account check ok
+2026-12-12 15:05:12 [slave] WARNING: Status read dropped ep=1
+2026-12-12 15:05:12 [slave] WARNING: Status read dropped ep=1
+2026-12-12 15:05:13 [host] INFO: CONFIG_REQUEST from slave
+2026-12-12 15:05:13 [host] INFO: CONFIG_REQUEST: re-pushing settings (normal configure path)
+2026-12-12 15:05:13 [host] INFO: Pushing settings to slave
+2026-12-12 15:05:13 [slave] INFO: CONFIG_REQUEST queued
+2026-12-12 15:05:13 [host] INFO: Slave settings applied, waiting for Zigbee start
+2026-12-12 15:05:13 [slave] INFO: Settings again; coordinator already started
+2026-12-12 15:05:13 [host] INFO: Slave Zigbee started
+2026-12-12 15:05:13 [host] INFO: Pushed 15 device(s) to slave registry
+2026-12-12 15:05:18 [host] WARNING: Interconnect VERSION probe failed @192.168.4.208:10241
+2026-12-12 15:05:22 [host] INFO: Zigbee status collect requested after server-born
+2026-12-12 15:06:00 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 15:06:00 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+2026-12-12 15:07:02 [host] INFO: MQTT send topic=homeassistant/status data=online
+2026-12-12 15:07:02 [host] INFO: Zigbee status collect requested after server-born
+2026-12-12 15:08:00 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 15:08:00 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+2026-12-12 15:09:00 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 15:09:00 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+2026-12-12 15:10:00 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 15:10:00 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+2026-12-12 15:10:22 [host] INFO: Zigbee status collect requested after server-born
+2026-12-12 15:11:00 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 15:11:00 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+2026-12-12 15:12:00 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 15:12:00 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+2026-12-12 15:12:02 [host] INFO: MQTT send topic=homeassistant/status data=online
+2026-12-12 15:12:02 [host] INFO: Zigbee status collect requested after server-born
+2026-12-12 15:13:00 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 15:13:00 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+2026-12-12 15:14:00 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 15:14:00 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+2026-12-12 15:15:00 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 15:15:00 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+2026-12-12 15:15:22 [host] INFO: Zigbee status collect requested after server-born
+2026-12-12 15:16:00 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 15:16:00 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+2026-12-12 15:17:00 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 15:17:00 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+2026-12-12 15:17:02 [host] INFO: MQTT send topic=homeassistant/status data=online
+2026-12-12 15:17:02 [host] INFO: Zigbee status collect requested after server-born
+2026-12-12 15:18:00 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 15:18:00 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+2026-12-12 15:19:00 [host] INFO: Automation ran (time): Light outdoor off
+2026-12-12 15:19:00 [host] INFO: Device command applied ieee=A4:C1:38:1C:52:50:D9:35 body=OFF
+ESP-ROM:esp32p4-eco2-20240710
+Build:Jul 10 2024
+rst:0x7 (HP_SYS_HP_WDT_RESET),boot:0xf (SPI_FAST_FLASH_BOOT)
+Core0 Saved PC:0x4ff00106
+Core1 Saved PC:0x4ff00106
+SPI mode:DIO, clock div:1
+load:0x4ff33ce0,len:0x1078
+load:0x4ff29ed0,len:0xbb8
+load:0x4ff2cbd0,len:0x3424
+entry 0x4ff29ed0
+ESP-ROM:esp32p4-eco2-20240710
+Build:Jul 10 2024
+rst:0x10 (CHIP_LP_WDT_RESET),boot:0xf (SPI_FAST_FLASH_BOOT)
+SPI mode:DIO, clock div:1
+load:0x4ff33ce0,len:0x1078
+load:0x4ff29ed0,len:0xbb8
+load:0x4ff2cbd0,len:0x3424
+entry 0x4ff29ed0
+1970-01-01 00:00:00 [host] INFO: Load settings...
+1970-01-01 00:00:00 [host] INFO: Settings loaded. Version 8
+1970-01-01 00:00:00 [host] INFO: Loading 1280 main bytes
+1970-01-01 00:00:00 [host] INFO: ----- SETTINGS ----
+1970-01-01 00:00:00 [host] INFO:   wifi bssid: HOME
+1970-01-01 00:00:00 [host] INFO:   deviceName: P4-HA-router
+1970-01-01 00:00:00 [host] INFO:   MODE STA
+1970-01-01 00:00:00 [host] INFO:   OTG_ENABLED: false
+1970-01-01 00:00:00 [host] INFO:   AP IP: 192.168.0.1
+1970-01-01 00:00:00 [host] INFO:   mqtt serverType: local
+1970-01-01 00:00:00 [host] INFO:   mqtt ~/.local/bin/dsh --profile dsh-tuiserver: 192.168.4.250:1883
+1970-01-01 00:00:00 [host] INFO:   mqtt base: z2m
+1970-01-01 00:00:00 [host] INFO:   mqtt born topic: homeassistant/status
+1970-01-01 00:00:00 [host] INFO:   mqtt born interval min: 5
+1970-01-01 00:00:00 [host] INFO:   zigbee channel: 15
+1970-01-01 00:00:00 [host] INFO:   zigbee permitJoinOnBootSec: 60
+1970-01-01 00:00:00 [host] INFO:   email host: smtp.gmail.com:587 configured=yes
+1970-01-01 00:00:00 [host] INFO:   devices used: 0/128
+1970-01-01 00:00:00 [host] INFO:   spi speed Hz: 10000000
+1970-01-01 00:00:00 [host] INFO:   rf update spi speed Hz: 2000000
+1970-01-01 00:00:00 [host] INFO:   led brightness blue/green: 25/1
+1970-01-01 00:00:00 [host] INFO: Loading 1280 main bytes
+1970-01-01 00:00:00 [host] INFO: Host device list loaded 35 device(s)
+1970-01-01 00:00:00 [host] INFO: Loaded 5 console user(s)
+1970-01-01 00:00:00 [host] INFO: Loaded 11 control console(s)
+1970-01-01 00:00:00 [host] INFO: Loaded 8 automation(s)
+1970-01-01 00:00:00 [host] INFO: Loaded 13 scene(s)
+1970-01-01 00:00:00 [host] INFO: Loaded 12 camera(s)
+1970-01-01 00:00:00 [host] INFO: History SD backup interval applied: 60 min (persistOnSd=0)
+1970-01-01 00:00:04 [host] INFO: SD boot probe start
+1970-01-01 00:00:04 [host] INFO: SD power enabled (GPIO45 LOW)
+1970-01-01 00:00:04 [host] INFO: SD mounted capacityMb=14910 freeMb=14886
+1970-01-01 00:00:04 [host] INFO: SD boot probe ok (pre-formatted)
+1970-01-01 00:00:04 [host] INFO: SD unmounted (mount RAM released)
+1970-01-01 00:00:04 [host] INFO: History SD backup interval applied: 60 min (persistOnSd=1)
+1970-01-01 00:00:04 [host] INFO: SD remount for session
+1970-01-01 00:00:05 [host] INFO: SD mounted capacityMb=14910 freeMb=14886
+1970-01-01 00:00:05 [host] INFO: SD unmounted (mount RAM released)
+1970-01-01 00:00:05 [host] INFO: SD remount for session
+1970-01-01 00:00:06 [host] INFO: SD mounted capacityMb=14910 freeMb=14886
+
+
+echo 'export DEEPSEEK_API_KEY="410e7c64-0ed4-42a6-9be3-3c489f34db9c"' >> ~/.bashrc
+source ~/.bashrc
