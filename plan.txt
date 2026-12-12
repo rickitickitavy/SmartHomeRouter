@@ -983,3 +983,5 @@ entry 0x4ff29ed0
 
 echo 'export DEEPSEEK_API_KEY="410e7c64-0ed4-42a6-9be3-3c489f34db9c"' >> ~/.bashrc
 source ~/.bashrc
+
+

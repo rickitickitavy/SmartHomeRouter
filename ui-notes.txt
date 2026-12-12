@@ -1,0 +1,19 @@
+0) tab State must have EXACTLY that content what is in original UI and in the same columns and
+1) "Devices" field "Search" almost everytime page freezes completely. Only full reload helps. the same for "Low battery"
+2) column "battery" on "Devices" must or contain a value or be empty
+3) "Devices" column "Path" rename to "location". instead of "direct" must be "local"
+4) "Automation" edit dialog doesn't open by mouse click on row. Only by name text label. Also remove text "automation" from column "name"
+5) decrease column "status" to fit the column name and value. now the column is too wide
+6) make exactly that columns in automation table which was in original UI
+7)  Edit automation dialog: fields of trigger section (When) are very narrow. Use original widths. The field content NEVER fit to fields. Do not place "When" and "if" in one row. Use vertical stack
+8) Automation edit dialog, attached parameters: column "channel" must be as narrow as it possible
+9) after "add action" click in edit automation dialog the viewport scrolls to top. As after ANY button click
+10) plates inform user about success or fails disappears VERY fast. in 0.1 sec or close
+11) read only fields must differs by color. now readonly and editable fields have the same color
+12) place tab STATUS instead of OVERVIEW. Overview - remove.
+13) rename "Rooms" to "Place" and move to the top of all tabs. But tab status (placed after PLACE must be default for base user)
+14) eidt scene dialog. buttons Cancel and Delete placed next to each other. Move Cancel mush closer to Save
+15) place, consoles totaly broken. No gauges, extra top and bottom lines in cells and icons,  wrong sizes of cells, wrong width of not full width widgets. need FILL OLD logic of displaying widgets and it's elements in consoles.
+16) return tab with name of logged in user
+17) remove any project label from top left corner
+18) move language switcher from top right corner into tab wis logged in user name
