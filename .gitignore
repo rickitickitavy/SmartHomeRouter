@@ -1,6 +1,8 @@
 .pio
 .idea/
 .cursor/fragile-zones.allow
+# Local temporary fragile-zone approvals (same rule as the Cursor copy above)
+.dsh/fragile-zones.allow
 include/generated/EmbeddedWebAssets.h
 include/generated/EmbeddedWebAssetsIdf.h
 cmake-build-*/
@@ -23,3 +25,6 @@ dependencies.lock
 scripts/.venv-mqtt-load/
 **/__pycache__/
 *.py[cod]
+# Scratch dirs from the Cursor -> DSH hook migration
+.tmp-hooks/
+.tmp-hooktest/
