@@ -182,7 +182,7 @@ static void logDeviceEvent(
     const char *deviceName,
     const DeviceTopicMap *registeredMap
 ) {
-    // No device list (Repeater radio): do not spam RX here; Main logs DEBUG devices.
+    // No device list (Extender radio): do not spam RX here; Main logs DEBUG devices.
     if (coordinatorForDefaultResponse != nullptr
         && !coordinatorForDefaultResponse->isRegistryReady()) {
         return;
@@ -215,10 +215,10 @@ static void logZigbeeSend(
     bool ok,
     int status
 ) {
-    // Repeater (no device list / registry not ready): always log sends with result.
-    const bool repeaterRadio = coordinatorForDefaultResponse != nullptr
+    // Extender (no device list / registry not ready): always log sends with result.
+    const bool extenderRadio = coordinatorForDefaultResponse != nullptr
         && !coordinatorForDefaultResponse->isRegistryReady();
-    if (!repeaterRadio) {
+    if (!extenderRadio) {
         if (ieee == nullptr || registeredMap == nullptr) {
             return;
         }
@@ -3604,9 +3604,9 @@ void ZigbeeCoordinator::noteApsSendFailed(
 
     const DeviceTopicEntry *entry =
         (!isZeroIeee(ieee) && registeredMap != nullptr) ? registeredMap->findByIeee(ieee) : nullptr;
-    const bool repeaterRadio = !registryReady;
+    const bool extenderRadio = !registryReady;
     const bool debugDevice = entry != nullptr && entry->debug != 0;
-    if (repeaterRadio || debugDevice) {
+    if (extenderRadio || debugDevice) {
         String line = "Zigbee send APS fail status=" + String(sendStatus);
         line += " ep=" + String((unsigned)dstEndpoint);
         if (entry != nullptr && entry->friendlyName != nullptr && entry->friendlyName[0] != '\0') {

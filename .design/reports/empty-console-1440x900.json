@@ -1,0 +1,98 @@
+{
+ "generatedAt": "2026-12-12T11:18:38.987Z",
+ "scenario": "empty",
+ "pageKind": "console",
+ "viewport": {
+  "width": 1440,
+  "height": 900
+ },
+ "offlineIcons": false,
+ "tag": "empty",
+ "base": "http://127.0.0.1:8787",
+ "results": [
+  {
+   "state": "status",
+   "screenshot": "screenshots/before/empty/empty__status.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "skipped": true
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "devices",
+   "screenshot": "screenshots/before/empty/empty__devices.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "skipped": true
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "place",
+   "screenshot": "screenshots/before/empty/empty__place.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "skipped": true
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "automation",
+   "screenshot": "screenshots/before/empty/empty__automation.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "skipped": true
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  }
+ ],
+ "summary": {
+  "states": 4,
+  "consoleErrors": 0,
+  "pageErrors": 0,
+  "axeViolations": 0,
+  "horizontalOverflow": 0,
+  "unhandledMockOps": []
+ }
+}

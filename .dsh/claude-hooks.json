@@ -1,0 +1,13 @@
+{
+  "PreToolUse": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "python3 ${CLAUDE_PROJECT_DIR}/.dsh/hooks/claude_hook.py",
+          "timeout": 10
+        }
+      ]
+    }
+  ]
+}

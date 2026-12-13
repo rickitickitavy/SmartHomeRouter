@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mini-HA — concept comparison</title>
+<style>
+:root { --canvas:#111614; --surface:#171e1a; --line:#2a3731; --text:#eef3ee; --muted:#a5b2a9; --dim:#87978e; --accent:#8fa4ff; }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--canvas); color: var(--text); font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+button, select { font: inherit; color: inherit; }
+.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 18px; border-bottom: 1px solid var(--line); background: rgba(17,22,20,.96); backdrop-filter: blur(10px); }
+.brand { display: flex; align-items: center; gap: 8px; margin-right: 8px; }
+.brand b { font-size: 14px; letter-spacing: -.02em; }
+.brand span { color: var(--muted); font-size: 10px; display: block; }
+.mark { width: 27px; height: 27px; border-radius: 7px; background: var(--accent); color: #101514; display: grid; place-items: center; }
+label { display: grid; gap: 3px; color: var(--dim); font-size: 9.5px; text-transform: uppercase; letter-spacing: .06em; }
+select { min-height: 30px; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 5px; padding: 0 7px; font-size: 11.5px; text-transform: none; letter-spacing: 0; }
+.actions { margin-left: auto; display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+.actions a, .actions button { border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 5px; min-height: 30px; padding: 0 9px; display: inline-flex; align-items: center; text-decoration: none; font-size: 11px; cursor: pointer; }
+.actions a:hover, .actions button:hover { border-color: var(--accent); color: var(--accent); }
+.note { padding: 8px 18px; color: var(--dim); font-size: 11px; border-bottom: 1px solid var(--line); display: flex; gap: 20px; flex-wrap: wrap; }
+.note b { color: var(--text); font-weight: 550; }
+.columns { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 12px; padding: 12px 14px 30px; }
+.col { min-width: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #0d1210; }
+.col-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.col-head b { font-size: 12px; }
+.col-head small { color: var(--dim); font-size: 10px; }
+.col-head .open { margin-left: auto; border: 0; background: none; color: var(--accent); font-size: 10.5px; cursor: pointer; }
+.frame-shell { position: relative; width: 100%; overflow: hidden; background: #0d1210; }
+.frame-shell iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: top left; background: #fff; }
+.focus { position: fixed; inset: 0; z-index: 60; background: #0d1210; display: none; flex-direction: column; }
+.focus.on { display: flex; }
+.focus-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.focus-head b { font-size: 14px; }
+.focus-head button { margin-left: auto; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 5px; min-height: 30px; padding: 0 10px; }
+.focus-frame { flex: 1; width: 100%; border: 0; background: #fff; }
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #eef3ee; color: #111614; border-radius: 999px; padding: 8px 13px; font-size: 11px; z-index: 80; }
+@media (max-width: 1100px) { .columns { grid-template-columns: 1fr; } .col { max-height: 70vh; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark">◉</span><div><b>Mini-HA · concept comparison</b><span>Development only · round 3</span></div></div>
+  <label>Screen<select data-screen><option value="overview">Overview</option><option value="rooms">Rooms</option><option value="devices">Devices</option><option value="automations">Automations</option><option value="device">Device detail</option></select></label>
+  <label>State / role<select data-scenario></select></label>
+  <label>Theme<select data-theme><option value="">Concept default</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+  <label>Viewport<select data-viewport><option value="1440x900">Desktop 1440×900</option><option value="1280x800">Desktop 1280×800</option><option value="1920x1080">Desktop 1920×1080</option><option value="834x1112">Tablet 834×1112</option><option value="390x844">Mobile 390×844</option></select></label>
+  <label>Round<select data-round><option value="refined">Refined (round 3)</option><option value="previous">Previous (round 2)</option></select></label>
+  <div class="actions"><a href="/__design/shared/icon-gallery.html" target="_blank" rel="noopener">Icon gallery</a><a data-components="hearth" href="/__proto/hearth/components.html" target="_blank">Hearth components</a><a data-components="atlas" href="/__proto/atlas/components.html" target="_blank">Atlas components</a><a data-components="daylight" href="/__proto/daylight/components.html" target="_blank">Daylight components</a></div>
+</header>
+<div class="note"><span><b>Same state, same viewport.</b> Frames are scaled for comparison; use “Open” for the interactive page.</span><span>No production controls are present on this page.</span><span data-meta></span></div>
+<section class="columns" data-columns>
+  <article class="col" data-concept="hearth"><header class="col-head"><b>Hearth</b><small>home first</small><button class="open" data-open="hearth">Open ↗</button></header><div class="frame-shell"><iframe title="Hearth preview"></iframe></div></article>
+  <article class="col" data-concept="atlas"><header class="col-head"><b>Atlas</b><small>professional console</small><button class="open" data-open="atlas">Open ↗</button></header><div class="frame-shell"><iframe title="Atlas preview"></iframe></div></article>
+  <article class="col" data-concept="daylight"><header class="col-head"><b>Daylight</b><small>daily brief</small><button class="open" data-open="daylight">Open ↗</button></header><div class="frame-shell"><iframe title="Daylight preview"></iframe></div></article>
+</section>
+<div class="focus" data-focus><div class="focus-head"><b data-focus-title></b><button data-close-focus>Close</button></div><iframe class="focus-frame" data-focus-frame title="Focused preview"></iframe></div>
+<script>
+const scenarios = [
+  ['default','Default · populated'],['dense','Dense dataset'],['empty','Empty'],['sparse','One room'],['content-stress','Long content'],
+  ['domain-offline','Devices offline'],['domain-low-battery','Low batteries'],['domain-pairing','Pairing open'],['domain-updating','Firmware update'],['domain-no-consoles','No consoles'],
+  ['role-owner','Role · owner'],['role-manager','Role · manager'],['role-member','Role · family member'],['role-viewer','Role · read-only guest'],['role-simple','Role · simple user'],['role-technician','Role · technician'],['role-blocked','Role · blocked'],
+];
+const scenarioSelect = document.querySelector('[data-scenario]');
+scenarioSelect.innerHTML = scenarios.map(([v,l]) => `<option value="${v}">${l}</option>`).join('');
+const state = { screen:'overview', scenario:'default', theme:'', viewport:'1440x900', round:'refined' };
+const concepts = { hearth:'Hearth', atlas:'Atlas', daylight:'Daylight' };
+function url(id) {
+  const [w,h] = state.viewport.split('x');
+  const base = state.round === 'previous' ? `/__proto/_previous/${id}/index.html` : `/__proto/${id}/index.html`;
+  const p = new URLSearchParams({ screen: state.screen, __scenario: state.scenario });
+  if (state.theme) p.set('theme', state.theme);
+  return { src: base + '?' + p.toString(), w: Number(w), h: Number(h) };
+}
+function fit() {
+  const [vw,vh] = state.viewport.split('x').map(Number);
+  const cols = document.querySelector('[data-columns]').getBoundingClientRect().width;
+  const colW = (cols - 12 * 2) / 3;
+  const maxH = vh > 1000 ? 560 : 520;
+  const scale = Math.min(colW / vw, maxH / vh);
+  document.querySelectorAll('.frame-shell').forEach((shell) => {
+    const iframe = shell.querySelector('iframe');
+    const { src } = url(shell.closest('.col').dataset.concept);
+    if (iframe.dataset.src !== src) { iframe.dataset.src = src; iframe.src = src; }
+    iframe.style.width = vw + 'px'; iframe.style.height = vh + 'px'; iframe.style.transform = `scale(${scale})`;
+    shell.style.height = Math.round(vh * scale) + 'px';
+  });
+  document.querySelector('[data-meta]').textContent = `${state.viewport.replace('x','×')} · ${state.round} · ${state.scenario}`;
+  const components = { hearth:'/__proto/hearth/components.html', atlas:'/__proto/atlas/components.html', daylight:'/__proto/daylight/components.html' };
+  document.querySelectorAll('[data-components]').forEach((a) => { a.href = components[a.dataset.components]; });
+}
+function sync() { fit(); }
+document.querySelector('[data-screen]').onchange = (e) => { state.screen = e.target.value; sync(); };
+scenarioSelect.onchange = (e) => { state.scenario = e.target.value; sync(); };
+document.querySelector('[data-theme]').onchange = (e) => { state.theme = e.target.value; sync(); };
+document.querySelector('[data-viewport]').onchange = (e) => { state.viewport = e.target.value; sync(); };
+document.querySelector('[data-round]').onchange = (e) => { state.round = e.target.value; sync(); };
+document.querySelectorAll('[data-open]').forEach((b) => b.onclick = () => {
+  const id = b.dataset.open; const { src } = url(id);
+  document.querySelector('[data-focus-title]').textContent = concepts[id] + ' · ' + state.screen + ' · ' + state.scenario + ' · ' + state.round;
+  document.querySelector('[data-focus-frame]').src = src;
+  document.querySelector('[data-focus]').classList.add('on');
+});
+document.querySelector('[data-close-focus]').onclick = () => { document.querySelector('[data-focus]').classList.remove('on'); document.querySelector('[data-focus-frame]').src = 'about:blank'; };
+window.addEventListener('resize', fit);
+fit();
+</script>
+</body>
+</html>

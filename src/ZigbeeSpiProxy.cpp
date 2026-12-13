@@ -1532,7 +1532,7 @@ void ZigbeeSpiProxy::publishHostStores(DeviceTopicMap *topicMap, UserStore *stor
     userReady = true;
     const int deviceCount = topicMap != nullptr ? topicMap->usedCount() : 0;
     if (deviceCount == 0) {
-        // Authoritative empty list (Repeater): clear leftover slave rows; slave stays
+        // Authoritative empty list (Extender): clear leftover slave rows; slave stays
         // not-ready so RX/TX work with no device list (no markRegistryReady on RESET).
         const uint8_t resetFlags = SPI_DEVICE_SYNC_RESET;
         if (!INTER_CHIP_HOST.tryEnqueue(SpiCmdSetDevice, &resetFlags, 1)) {

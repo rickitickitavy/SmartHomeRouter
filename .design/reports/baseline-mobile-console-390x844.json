@@ -1,0 +1,1720 @@
+{
+ "generatedAt": "2026-12-12T11:10:11.073Z",
+ "scenario": "default",
+ "pageKind": "console",
+ "viewport": {
+  "width": 390,
+  "height": 844
+ },
+ "offlineIcons": false,
+ "tag": "baseline-mobile",
+ "base": "http://127.0.0.1:8787",
+ "results": [
+  {
+   "state": "place",
+   "screenshot": "screenshots/before/mobile/default__place.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 425
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 512
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 599
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 686
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 773
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 860
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 947
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 1034
+     },
+     {
+      "tag": "button",
+      "id": "sidebarAccountBtn",
+      "cls": "sidebar-btn sidebar-account",
+      "right": 1121
+     }
+    ],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "button-name",
+      "impact": "critical",
+      "help": "Buttons must have discernible text",
+      "nodes": 1,
+      "targets": [
+       ".console-switch"
+      ]
+     },
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "status",
+   "screenshot": "screenshots/before/mobile/default__status.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 425
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 512
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 599
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 686
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 773
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 860
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 947
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 1034
+     },
+     {
+      "tag": "button",
+      "id": "sidebarAccountBtn",
+      "cls": "sidebar-btn sidebar-account",
+      "right": 1121
+     }
+    ],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "scrollable-region-focusable",
+      "impact": "serious",
+      "help": "Scrollable region must have keyboard access",
+      "nodes": 1,
+      "targets": [
+       "#section-status > .settings-scroll"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "network",
+   "screenshot": "screenshots/before/mobile/default__network.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 425
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 512
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 599
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 686
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 773
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 860
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 947
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 1034
+     },
+     {
+      "tag": "button",
+      "id": "sidebarAccountBtn",
+      "cls": "sidebar-btn sidebar-account",
+      "right": 1121
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "network-tab-btn tab-btn",
+      "right": 406
+     }
+    ],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "label",
+      "impact": "critical",
+      "help": "Form elements must have labels",
+      "nodes": 1,
+      "targets": [
+       "#wifiOtgEnabled"
+      ]
+     },
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "network:wifi",
+   "screenshot": "screenshots/before/mobile/default__network-wifi.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 425
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 512
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 599
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 686
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 773
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 860
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 947
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 1034
+     },
+     {
+      "tag": "button",
+      "id": "sidebarAccountBtn",
+      "cls": "sidebar-btn sidebar-account",
+      "right": 1121
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "network-tab-btn tab-btn",
+      "right": 406
+     }
+    ],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "label",
+      "impact": "critical",
+      "help": "Form elements must have labels",
+      "nodes": 1,
+      "targets": [
+       "#wifiOtgEnabled"
+      ]
+     },
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "network:mqtt",
+   "screenshot": "screenshots/before/mobile/default__network-mqtt.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 425
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 512
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 599
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 686
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 773
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 860
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 947
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 1034
+     },
+     {
+      "tag": "button",
+      "id": "sidebarAccountBtn",
+      "cls": "sidebar-btn sidebar-account",
+      "right": 1121
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "network-tab-btn tab-btn",
+      "right": 405
+     }
+    ],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "network:zigbee",
+   "screenshot": "screenshots/before/mobile/default__network-zigbee.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 425
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 512
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 599
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 686
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 773
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 860
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 947
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 1034
+     },
+     {
+      "tag": "button",
+      "id": "sidebarAccountBtn",
+      "cls": "sidebar-btn sidebar-account",
+      "right": 1121
+     }
+    ],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "devices",
+   "screenshot": "screenshots/before/mobile/default__devices.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 459
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 546
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 633
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 720
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 807
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 894
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 981
+     },
+     {
+      "tag": "button",
+      "id": "sidebarAccountBtn",
+      "cls": "sidebar-btn sidebar-account",
+      "right": 1068
+     },
+     {
+      "tag": "button",
+      "id": "restoreDevicesBtn",
+      "cls": "btn btn-secondary",
+      "right": 403
+     },
+     {
+      "tag": "button",
+      "id": "fullRestoreDevicesBtn",
+      "cls": "btn btn-secondary",
+      "right": 535
+     }
+    ],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "empty-table-header",
+      "impact": "minor",
+      "help": "Table header text should not be empty",
+      "nodes": 1,
+      "targets": [
+       "th[aria-label=\"Online\"]"
+      ]
+     },
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "automation",
+   "screenshot": "screenshots/before/mobile/default__automation.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 459
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 546
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 633
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 720
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 807
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 894
+     },
+     {
+      "tag": "button",
+      "id": "sidebarAccountBtn",
+      "cls": "sidebar-btn sidebar-account",
+      "right": 981
+     },
+     {
+      "tag": "table",
+      "id": "",
+      "cls": "data-table selectable",
+      "right": 579
+     },
+     {
+      "tag": "thead",
+      "id": "",
+      "cls": "",
+      "right": 579
+     },
+     {
+      "tag": "tr",
+      "id": "",
+      "cls": "",
+      "right": 579
+     },
+     {
+      "tag": "th",
+      "id": "",
+      "cls": "",
+      "right": 420
+     },
+     {
+      "tag": "th",
+      "id": "",
+      "cls": "",
+      "right": 452
+     },
+     {
+      "tag": "th",
+      "id": "",
+      "cls": "",
+      "right": 484
+     },
+     {
+      "tag": "th",
+      "id": "",
+      "cls": "",
+      "right": 515
+     },
+     {
+      "tag": "th",
+      "id": "",
+      "cls": "",
+      "right": 547
+     },
+     {
+      "tag": "th",
+      "id": "",
+      "cls": "",
+      "right": 579
+     },
+     {
+      "tag": "tbody",
+      "id": "automationTableBody",
+      "cls": "",
+      "right": 579
+     },
+     {
+      "tag": "tr",
+      "id": "",
+      "cls": "",
+      "right": 579
+     },
+     {
+      "tag": "td",
+      "id": "",
+      "cls": "",
+      "right": 420
+     },
+     {
+      "tag": "td",
+      "id": "",
+      "cls": "",
+      "right": 452
+     },
+     {
+      "tag": "td",
+      "id": "",
+      "cls": "",
+      "right": 484
+     }
+    ],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "scrollable-region-focusable",
+      "impact": "serious",
+      "help": "Scrollable region must have keyboard access",
+      "nodes": 2,
+      "targets": [
+       ".automation-section-layout",
+       ".automation-table-panel"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "cameras",
+   "screenshot": "screenshots/before/mobile/default__cameras.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 459
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 546
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 633
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 720
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 807
+     },
+     {
+      "tag": "button",
+      "id": "sidebarAccountBtn",
+      "cls": "sidebar-btn sidebar-account",
+      "right": 894
+     }
+    ],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "scenes",
+   "screenshot": "screenshots/before/mobile/default__scenes.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 459
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 546
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 633
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 720
+     },
+     {
+      "tag": "button",
+      "id": "sidebarAccountBtn",
+      "cls": "sidebar-btn sidebar-account",
+      "right": 807
+     }
+    ],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "consoles",
+   "screenshot": "screenshots/before/mobile/default__consoles.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 459
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 546
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 633
+     },
+     {
+      "tag": "button",
+      "id": "sidebarAccountBtn",
+      "cls": "sidebar-btn sidebar-account",
+      "right": 720
+     }
+    ],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "security",
+   "screenshot": "screenshots/before/mobile/default__security.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 459
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 546
+     },
+     {
+      "tag": "button",
+      "id": "sidebarAccountBtn",
+      "cls": "sidebar-btn sidebar-account",
+      "right": 633
+     }
+    ],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "scrollable-region-focusable",
+      "impact": "serious",
+      "help": "Scrollable region must have keyboard access",
+      "nodes": 1,
+      "targets": [
+       "#section-security > .settings-scroll"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "interconnect",
+   "screenshot": "screenshots/before/mobile/default__interconnect.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "sidebar-btn",
+      "right": 459
+     },
+     {
+      "tag": "button",
+      "id": "sidebarAccountBtn",
+      "cls": "sidebar-btn sidebar-account",
+      "right": 546
+     }
+    ],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "empty-table-header",
+      "impact": "minor",
+      "help": "Table header text should not be empty",
+      "nodes": 1,
+      "targets": [
+       "#interconnectPeersTable > thead > tr > th:nth-child(6)"
+      ]
+     },
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "system",
+   "screenshot": "screenshots/before/mobile/default__system.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "button",
+      "id": "sidebarAccountBtn",
+      "cls": "sidebar-btn sidebar-account",
+      "right": 459
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "system-tab-btn tab-btn",
+      "right": 487
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "system-tab-btn tab-btn",
+      "right": 602
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "system-tab-btn tab-btn",
+      "right": 730
+     }
+    ],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "label",
+      "impact": "critical",
+      "help": "Form elements must have labels",
+      "nodes": 1,
+      "targets": [
+       "#memoryLogViewer"
+      ]
+     },
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "system:log",
+   "screenshot": "screenshots/before/mobile/default__system-log.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "button",
+      "id": "sidebarAccountBtn",
+      "cls": "sidebar-btn sidebar-account",
+      "right": 459
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "system-tab-btn tab-btn",
+      "right": 487
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "system-tab-btn tab-btn",
+      "right": 602
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "system-tab-btn tab-btn",
+      "right": 730
+     }
+    ],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "label",
+      "impact": "critical",
+      "help": "Form elements must have labels",
+      "nodes": 1,
+      "targets": [
+       "#memoryLogViewer"
+      ]
+     },
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "system:update",
+   "screenshot": "screenshots/before/mobile/default__system-update.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "button",
+      "id": "sidebarAccountBtn",
+      "cls": "sidebar-btn sidebar-account",
+      "right": 459
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "system-tab-btn tab-btn",
+      "right": 487
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "system-tab-btn tab-btn",
+      "right": 603
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "system-tab-btn tab-btn",
+      "right": 731
+     }
+    ],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "label",
+      "impact": "critical",
+      "help": "Form elements must have labels",
+      "nodes": 1,
+      "targets": [
+       "#updateCodeFile"
+      ]
+     },
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "system:hardware",
+   "screenshot": "screenshots/before/mobile/default__system-hardware.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "button",
+      "id": "sidebarAccountBtn",
+      "cls": "sidebar-btn sidebar-account",
+      "right": 459
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "system-tab-btn tab-btn",
+      "right": 488
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "system-tab-btn tab-btn",
+      "right": 604
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "system-tab-btn tab-btn",
+      "right": 732
+     }
+    ],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "system:date-time",
+   "screenshot": "screenshots/before/mobile/default__system-date-time.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "button",
+      "id": "sidebarAccountBtn",
+      "cls": "sidebar-btn sidebar-account",
+      "right": 459
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "system-tab-btn tab-btn",
+      "right": 470
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "system-tab-btn tab-btn",
+      "right": 598
+     }
+    ],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "system:internal-db",
+   "screenshot": "screenshots/before/mobile/default__system-internal-db.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "button",
+      "id": "sidebarAccountBtn",
+      "cls": "sidebar-btn sidebar-account",
+      "right": 459
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "system-tab-btn tab-btn",
+      "right": 409
+     }
+    ],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "system:maintenance",
+   "screenshot": "screenshots/before/mobile/default__system-maintenance.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "button",
+      "id": "sidebarAccountBtn",
+      "cls": "sidebar-btn sidebar-account",
+      "right": 459
+     }
+    ],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "account",
+   "screenshot": "screenshots/before/mobile/default__account.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  }
+ ],
+ "summary": {
+  "states": 21,
+  "consoleErrors": 0,
+  "pageErrors": 0,
+  "axeViolations": 53,
+  "horizontalOverflow": 0,
+  "unhandledMockOps": []
+ }
+}

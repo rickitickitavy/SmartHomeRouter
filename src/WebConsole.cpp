@@ -3249,8 +3249,8 @@ void WebConsole::handleInterconnectPost(AsyncWebServerRequest *request) {
     String action;
     if (extractJsonString(body.c_str(), "action", action)) {
         if (action == "startPairWait") {
-            if (store->settings().role != InterconnectRoleRepeater) {
-                request->send(400, "text/plain", "Pair wait is Repeater-only");
+            if (store->settings().role != InterconnectRoleExtender) {
+                request->send(400, "text/plain", "Pair wait is Extender-only (Repeater)");
                 return;
             }
             if (!routerInterconnect->startPairingWait()) {
@@ -3435,10 +3435,10 @@ void WebConsole::handleInterconnectPost(AsyncWebServerRequest *request) {
         return;
     }
     InterconnectRole role = InterconnectRoleMain;
-    if (roleText == "Repeater") {
-        role = InterconnectRoleRepeater;
+    if (roleText == "Extender" || roleText == "Repeater") {
+        role = InterconnectRoleExtender;
     } else if (roleText != "Main") {
-        request->send(400, "text/plain", "role must be Main or Repeater");
+        request->send(400, "text/plain", "role must be Main or Extender (Repeater)");
         return;
     }
     if (!extractJsonInt(body.c_str(), "port", port) || port <= 0 || port > 65535) {
@@ -3485,7 +3485,7 @@ void WebConsole::handleInterconnectExportGet(AsyncWebServerRequest *request) {
         request->send(503, "text/plain", "Interconnect unavailable");
         return;
     }
-    if (routerInterconnect->store()->settings().role == InterconnectRoleRepeater) {
+    if (routerInterconnect->store()->settings().role == InterconnectRoleExtender) {
         request->send(403, "text/plain", "Interconnect export is Main-only");
         return;
     }
@@ -3504,7 +3504,7 @@ void WebConsole::handleInterconnectImportPost(AsyncWebServerRequest *request) {
         request->send(503, "text/plain", "Interconnect unavailable");
         return;
     }
-    if (routerInterconnect->store()->settings().role == InterconnectRoleRepeater) {
+    if (routerInterconnect->store()->settings().role == InterconnectRoleExtender) {
         request->send(403, "text/plain", "Interconnect import is Main-only");
         return;
     }
@@ -3691,13 +3691,13 @@ void WebConsole::handleHardwarePost(AsyncWebServerRequest *request) {
         extractJsonInt(body.c_str(), "lowMemoryThresholdKb", lowMemoryThresholdKb);
     int timeZoneUtcOffsetMin = settingsManager->timeZoneUtcOffsetMin();
 #if defined(BOARD_ROLE_HOST)
-    const bool isRepeaterRole = routerInterconnect != nullptr
+    const bool isExtenderRole = routerInterconnect != nullptr
         && routerInterconnect->store() != nullptr
-        && routerInterconnect->store()->settings().role == InterconnectRoleRepeater;
+        && routerInterconnect->store()->settings().role == InterconnectRoleExtender;
 #else
-    const bool isRepeaterRole = false;
+    const bool isExtenderRole = false;
 #endif
-    const bool haveTimeZoneUtcOffsetMin = !isRepeaterRole
+    const bool haveTimeZoneUtcOffsetMin = !isExtenderRole
         && extractJsonInt(body.c_str(), "timeZoneUtcOffsetMin", timeZoneUtcOffsetMin);
     if (haveHistoryDays) {
         const int clampedDays = clampSignedToRange(
@@ -4774,7 +4774,7 @@ bool WebConsole::isMainRoleForFullBackup() const {
     if (routerInterconnect == nullptr || routerInterconnect->store() == nullptr) {
         return true;
     }
-    return routerInterconnect->store()->settings().role != InterconnectRoleRepeater;
+    return routerInterconnect->store()->settings().role != InterconnectRoleExtender;
 }
 
 PsramJsonBuffer WebConsole::buildFullBackupSettingsJson(

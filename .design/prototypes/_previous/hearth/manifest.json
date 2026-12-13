@@ -1,0 +1,7 @@
+{
+  "id": "hearth",
+  "name": "Hearth — home first",
+  "description": "Calm, light-first house control with room surfaces, a status line and direct manipulation.",
+  "screens": ["overview", "rooms", "devices", "automations", "device"],
+  "themes": ["light", "dark"]
+}

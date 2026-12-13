@@ -172,7 +172,7 @@ static bool startAp(bool useRecoveryIdentity) {
     return true;
 }
 
-static void applyStaConfig(void) {
+static bool applyStaConfig(void) {
     wifi_config_t staConfig = {};
     strncpy(reinterpret_cast<char *>(staConfig.sta.ssid), s_staSsid, sizeof(staConfig.sta.ssid) - 1);
     strncpy(
@@ -181,14 +181,32 @@ static void applyStaConfig(void) {
         sizeof(staConfig.sta.password) - 1
     );
     staConfig.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
-    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &staConfig));
+    // IDF 5.5+: esp_wifi_set_config returns ESP_ERR_WIFI_STATE while STA is
+    // connecting (breaking change). Never ESP_ERROR_CHECK-abort the host for that.
+    esp_err_t err = esp_wifi_set_config(WIFI_IF_STA, &staConfig);
+    if (err == ESP_ERR_WIFI_STATE) {
+        ESP_LOGW(kLogTag, "STA set_config while connecting; disconnect then retry");
+        esp_wifi_disconnect();
+        vTaskDelay(pdMS_TO_TICKS(100));
+        err = esp_wifi_set_config(WIFI_IF_STA, &staConfig);
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE(kLogTag, "esp_wifi_set_config STA failed: %s", esp_err_to_name(err));
+        return false;
+    }
     applyStaRadio();
+    return true;
 }
 
 static void beginStaJoin(void) {
-    applyStaConfig();
+    // Reconnect path only. Initial join is WIFI_EVENT_STA_START → connect after
+    // startSta() already applied config (calling set_config+connect here races
+    // the START handler and aborts on ESP_ERR_WIFI_STATE under IDF 5.5).
+    if (!applyStaConfig()) {
+        return;
+    }
     const esp_err_t err = esp_wifi_connect();
-    if (err != ESP_OK) {
+    if (err != ESP_OK && err != ESP_ERR_WIFI_CONN) {
         ESP_LOGW(kLogTag, "esp_wifi_connect: %s", esp_err_to_name(err));
     }
 }
@@ -197,7 +215,9 @@ static void startSta(void) {
     ESP_LOGI(kLogTag, "Starting STA to '%s'", s_staSsid);
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     vTaskDelay(pdMS_TO_TICKS(200));
-    applyStaConfig();
+    if (!applyStaConfig()) {
+        return;
+    }
     s_staEnabledAtBoot = true;
     s_apActive = false;
     const esp_err_t startErr = esp_wifi_start();
@@ -205,8 +225,7 @@ static void startSta(void) {
         ESP_LOGE(kLogTag, "esp_wifi_start STA failed: %s", esp_err_to_name(startErr));
         return;
     }
-    vTaskDelay(pdMS_TO_TICKS(200));
-    beginStaJoin();
+    // Do not beginStaJoin() here: STA_START handler calls esp_wifi_connect().
 }
 
 static void onWifiEvent(void * /*arg*/, esp_event_base_t eventBase, int32_t eventId, void *eventData) {
@@ -373,7 +392,11 @@ void hostWifiUpdateS3(void) {
     runPendingStaWebRebind(connected);
     s_staWasConnected = connected;
 
-    if (!connected && (nowMs() - s_lastStaReconnectMs) >= kStaReconnectMs) {
+    // Skip while first boot join is in progress — periodic reconnect would
+    // re-enter set_config while STA_START's connect is still running.
+    if (!connected
+        && !s_staBootJoinPending
+        && (nowMs() - s_lastStaReconnectMs) >= kStaReconnectMs) {
         s_lastStaReconnectMs = nowMs();
         beginStaJoin();
     }

@@ -1,0 +1,252 @@
+{
+  "generatedAt": "2026-12-12",
+  "references": [
+    {
+      "id": "home-assistant-dashboards",
+      "name": "Home Assistant — Dashboards",
+      "url": "https://www.home-assistant.io/dashboards/",
+      "accessDate": "2026-12-12",
+      "type": "docs",
+      "observed": true,
+      "relevance": 5,
+      "borrow": [
+        "Badge strip as a single 'is anything wrong?' layer above the device grid",
+        "Tile pattern: device name on line one, exactly one value on line two",
+        "Per-user sidebar order and admin-only dashboards"
+      ],
+      "avoid": [
+        "Card grid as the only representation of 100+ devices",
+        "Repeating the same value in badge and card without hierarchy"
+      ]
+    },
+    {
+      "id": "home-assistant-automations",
+      "name": "Home Assistant — Automations",
+      "url": "https://www.home-assistant.io/docs/automation/",
+      "accessDate": "2026-12-12",
+      "type": "docs",
+      "observed": true,
+      "relevance": 5,
+      "borrow": [
+        "Fixed trigger → condition → action grammar",
+        "Targeting by area, floor, label or device instead of entity pickers",
+        "Step-by-step trace as the debugging surface"
+      ],
+      "avoid": [
+        "Capabilities that exist only in YAML and are invisible in the UI"
+      ]
+    },
+    {
+      "id": "homey-flow",
+      "name": "Homey — Flow & Advanced Flow",
+      "url": "https://homey.app/de-de/features/flow/",
+      "accessDate": "2026-12-12",
+      "type": "marketing page",
+      "observed": true,
+      "relevance": 4,
+      "borrow": [
+        "Separate simple rule editor from advanced logic editor",
+        "Moods/scenes and Insights as top-level destinations, not settings"
+      ],
+      "avoid": [
+        "Two automation editors that do not share one data model",
+        "Consumer-magazine megamenu with lifestyle photography"
+      ]
+    },
+    {
+      "id": "hubitat-dashboard",
+      "name": "Hubitat — Dashboard",
+      "url": "https://hubitat.com/home-automation/dashboard",
+      "accessDate": "2026-12-12",
+      "type": "marketing page",
+      "observed": true,
+      "relevance": 3,
+      "borrow": [
+        "Per-user dashboard assignment and restricted access",
+        "Generate a layout from selected devices, then edit it"
+      ],
+      "avoid": [
+        "Unbounded per-tile colour, font-size and CSS overrides"
+      ]
+    },
+    {
+      "id": "loxone",
+      "name": "Loxone",
+      "url": "https://www.loxone.com/enen/",
+      "accessDate": "2026-12-12",
+      "type": "marketing page",
+      "observed": true,
+      "relevance": 2,
+      "borrow": [
+        "One claim per full-width band",
+        "Architectural photography as proof of installed context"
+      ],
+      "avoid": [
+        "Using an installer-brand site as a UI model"
+      ]
+    },
+    {
+      "id": "zigbee2mqtt-frontend",
+      "name": "Zigbee2MQTT — Frontend",
+      "url": "https://www.zigbee2mqtt.io/guide/configuration/frontend.html",
+      "accessDate": "2026-12-12",
+      "type": "docs",
+      "observed": true,
+      "relevance": 5,
+      "borrow": [
+        "Health payload vocabulary: MQTT queue, per-device leave count, messages/sec, last seen",
+        "User-hideable notification classes via filters"
+      ],
+      "avoid": [
+        "Raw MQTT topic payloads as the primary interface"
+      ]
+    },
+    {
+      "id": "grafana-dashboards",
+      "name": "Grafana — Dashboards",
+      "url": "https://grafana.com/docs/grafana/latest/visualizations/dashboards/",
+      "accessDate": "2026-12-12",
+      "type": "docs",
+      "observed": true,
+      "relevance": 4,
+      "borrow": [
+        "Rows and tabs to contain a long wall of panels",
+        "Variables as room/protocol filters",
+        "Annotations to mark what changed and when"
+      ],
+      "avoid": [
+        "Query editing in a household console"
+      ]
+    },
+    {
+      "id": "linear",
+      "name": "Linear",
+      "url": "https://linear.app/",
+      "accessDate": "2026-12-12",
+      "type": "marketing page with embedded product UI",
+      "observed": true,
+      "relevance": 4,
+      "borrow": [
+        "Breadcrumb + tabs + record layout that keeps context visible",
+        "One status pill and one priority token per row",
+        "Monochrome shell so colour is reserved for state"
+      ],
+      "avoid": [
+        "Activity feeds that outrank the entity itself",
+        "Marketing whitespace inside operational screens"
+      ]
+    },
+    {
+      "id": "raycast",
+      "name": "Raycast",
+      "url": "https://www.raycast.com/",
+      "accessDate": "2026-12-12",
+      "type": "marketing page",
+      "observed": true,
+      "relevance": 3,
+      "borrow": [
+        "Command palette as a fast path to a device by name",
+        "One-line capability statement on every card"
+      ],
+      "avoid": [
+        "Launcher-only navigation on a device without a keyboard"
+      ]
+    },
+    {
+      "id": "tailscale-machines",
+      "name": "Tailscale — Machines & export",
+      "url": "https://tailscale.com/docs/features/access-control/device-management/how-to/export-list.md",
+      "accessDate": "2026-12-12",
+      "type": "docs",
+      "observed": true,
+      "relevance": 4,
+      "borrow": [
+        "Filter, then export with an explicit scope choice (all vs filtered)",
+        "'Last seen' as a first-class table column"
+      ],
+      "avoid": [
+        "CSV as the only bulk action; pairing and firmware need in-place multi-select"
+      ]
+    },
+    {
+      "id": "vercel-deployments",
+      "name": "Vercel — Deployments",
+      "url": "https://vercel.com/docs/deployments.md",
+      "accessDate": "2026-12-12",
+      "type": "docs",
+      "observed": true,
+      "relevance": 4,
+      "borrow": [
+        "Object → detail → related-views navigation",
+        "Summary block collapsed until requested",
+        "Explicit lifecycle states rather than a generic status"
+      ],
+      "avoid": [
+        "Splitting six observability destinations out of one appliance"
+      ]
+    },
+    {
+      "id": "recent-design",
+      "name": "Recent (ex-godly.website)",
+      "url": "https://recent.design/",
+      "accessDate": "2026-12-12",
+      "type": "index",
+      "observed": true,
+      "relevance": 2,
+      "borrow": [
+        "Filter row over a masonry gallery for scenes or rooms",
+        "Slide-count badge to signal multi-view artefacts"
+      ],
+      "avoid": [
+        "Inspiration-feed aesthetics as a design method"
+      ]
+    },
+    {
+      "id": "teenage-engineering",
+      "name": "teenage engineering",
+      "url": "https://teenage.engineering/",
+      "accessDate": "2026-12-12",
+      "type": "product site",
+      "observed": true,
+      "relevance": 3,
+      "borrow": [
+        "One typeface at extreme weight contrast",
+        "Near-black, cool grey and a single red reserved for alarm",
+        "Terse lowercase labels"
+      ],
+      "avoid": [
+        "Thin display weights below ~16 px on a phone in daylight"
+      ]
+    }
+  ],
+  "unavailable": [
+    {
+      "name": "Mobbin",
+      "reason": "Account-gated gallery; not accessed per brief."
+    },
+    {
+      "name": "Refero",
+      "reason": "Account-gated gallery; not accessed per brief."
+    },
+    {
+      "name": "Pageflows",
+      "reason": "Account-gated gallery; not accessed per brief."
+    },
+    {
+      "name": "SmartThings",
+      "reason": "smartthings.com redirects cross-origin to samsung.com; no public console screens observed."
+    },
+    {
+      "name": "Ubiquiti UniFi",
+      "reason": "Product pages render client-side with no readable body text; help.ui.com returned HTTP 403."
+    },
+    {
+      "name": "godly.website",
+      "reason": "Redirects to recent.design; recorded there as reference #12."
+    },
+    {
+      "name": "Control4, Apple Home, Google Home, Shelly, ioBroker, Node-RED",
+      "reason": "Not fetched in this pass; omitted rather than described from memory."
+    }
+  ]
+}

@@ -1,0 +1,144 @@
+{
+ "generatedAt": "2026-12-12T11:57:03.583Z",
+ "references": [
+  {
+   "id": "home-assistant-demo",
+   "url": "https://demo.home-assistant.io/",
+   "wait": 9000,
+   "note": "official public demo",
+   "capturedAt": "2026-12-12T11:56:29.699Z",
+   "images": [],
+   "title": "Demo – Home Assistant",
+   "finalUrl": "https://demo.home-assistant.io/#/lovelace/home",
+   "screenshot": "references/approved/home-assistant-demo.png"
+  },
+  {
+   "id": "apple-home-appstore",
+   "url": "https://apps.apple.com/us/app/home/id1110145103",
+   "wait": 4000,
+   "note": "official App Store listing",
+   "capturedAt": "2026-12-12T11:56:39.009Z",
+   "images": [],
+   "title": "‎Home App - App Store",
+   "finalUrl": "https://apps.apple.com/us/app/home/id1110145103",
+   "screenshot": "references/approved/apple-home-appstore.png",
+   "assetUrls": [
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/72/88/47/728847ba-7805-0a0c-fc7b-e3ed2e04e096/Placeholder.mill/200x200Icon.ApSiOS01-75.webp",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/72/88/47/728847ba-7805-0a0c-fc7b-e3ed2e04e096/Placeholder.mill/400x400Icon.ApSiOS01-75.webp",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/72/88/47/728847ba-7805-0a0c-fc7b-e3ed2e04e096/Placeholder.mill/200x200Icon.ApSiOS01-75.jpg",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/72/88/47/728847ba-7805-0a0c-fc7b-e3ed2e04e096/Placeholder.mill/400x400Icon.ApSiOS01-75.jpg",
+    "https://is1-ssl.mzstatic.com/image/thumb/Features116/v4/5a/ee/73/5aee7316-0729-7b2c-5569-674751c4ba41/a60c2697-deab-4e95-a21f-4a9cf3ac1335.png/48x48bb.webp",
+    "https://is1-ssl.mzstatic.com/image/thumb/Features116/v4/5a/ee/73/5aee7316-0729-7b2c-5569-674751c4ba41/a60c2697-deab-4e95-a21f-4a9cf3ac1335.png/96x96bb.webp",
+    "https://is1-ssl.mzstatic.com/image/thumb/Features116/v4/5a/ee/73/5aee7316-0729-7b2c-5569-674751c4ba41/a60c2697-deab-4e95-a21f-4a9cf3ac1335.png/48x48bb-60.jpg",
+    "https://is1-ssl.mzstatic.com/image/thumb/Features116/v4/5a/ee/73/5aee7316-0729-7b2c-5569-674751c4ba41/a60c2697-deab-4e95-a21f-4a9cf3ac1335.png/96x96bb-60.jpg",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/98/68/c9/9868c924-dbb6-47d8-1601-6d8ec8830fba/IMG_2534.png/300x650bb.webp",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/98/68/c9/9868c924-dbb6-47d8-1601-6d8ec8830fba/IMG_2534.png/157x340bb.webp",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/98/68/c9/9868c924-dbb6-47d8-1601-6d8ec8830fba/IMG_2534.png/230x499bb.webp",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/98/68/c9/9868c924-dbb6-47d8-1601-6d8ec8830fba/IMG_2534.png/600x1300bb.webp"
+   ]
+  },
+  {
+   "id": "apple-home-marketing",
+   "url": "https://www.apple.com/home-app/",
+   "wait": 3000,
+   "note": "official product page",
+   "capturedAt": "2026-12-12T11:56:44.438Z",
+   "images": [
+    {
+     "src": "https://www.apple.com/v/home-app/n/images/overview/hero__ct1pab1rjp2e_large.jpg",
+     "w": 1025,
+     "h": 504,
+     "alt": "Home app displayed across Apple HomeView, iPad, iPhone, and Apple Watch, each showing My Home dashboard with cameras, climate, scenes, and device controls"
+    }
+   ],
+   "title": "Home app - Apple",
+   "finalUrl": "https://www.apple.com/home-app/",
+   "screenshot": "references/approved/apple-home-marketing.png",
+   "assetUrls": []
+  },
+  {
+   "id": "unifi-wifi",
+   "url": "https://ui.com/wifi",
+   "wait": 5000,
+   "note": "official product page",
+   "capturedAt": "2026-12-12T11:56:48.361Z",
+   "images": [
+    {
+     "src": "https://images.svc.ui.com/?u=https%3A%2F%2Fui.com%2F_next%2Fstatic%2Fmedia%2FDisplay.22oy-9rhf41la.png%3Fdpl%3D456cac42cf00af273ef39a3b2ae8bf611a524c21&q=75&w=1388",
+     "w": 1920,
+     "h": 1284,
+     "alt": "Display Pro"
+    }
+   ],
+   "title": "UniFi WiFi - Ubiquiti",
+   "finalUrl": "https://ui.com/wifi",
+   "screenshot": "references/approved/unifi-wifi.png"
+  },
+  {
+   "id": "linear-home",
+   "url": "https://linear.app/",
+   "wait": 4000,
+   "note": "official product page with embedded UI",
+   "capturedAt": "2026-12-12T11:56:53.860Z",
+   "images": [
+    {
+     "src": "https://linear.app/cdn-cgi/imagedelivery/fO02fVwohEs9s9UHFwon6A/674e536d-a4a2-4662-a456-ea39c96b1900/f=auto,fit=scale-down,metadata=none",
+     "w": 2400,
+     "h": 1914,
+     "alt": ""
+    },
+    {
+     "src": "https://linear.app/cdn-cgi/imagedelivery/fO02fVwohEs9s9UHFwon6A/674e536d-a4a2-4662-a456-ea39c96b1900/f=auto,fit=scale-down,metadata=none",
+     "w": 2400,
+     "h": 1914,
+     "alt": ""
+    },
+    {
+     "src": "https://linear.app/cdn-cgi/imagedelivery/fO02fVwohEs9s9UHFwon6A/3207388a-ad25-4170-db43-45aae8f59400/f=auto,fit=scale-down,metadata=none",
+     "w": 1344,
+     "h": 864,
+     "alt": ""
+    },
+    {
+     "src": "https://linear.app/cdn-cgi/imagedelivery/fO02fVwohEs9s9UHFwon6A/b453ec5b-54ad-4c0b-f2cd-a70087a74a00/f=auto,fit=scale-down,metadata=none",
+     "w": 1344,
+     "h": 1320,
+     "alt": ""
+    },
+    {
+     "src": "https://linear.app/cdn-cgi/imagedelivery/fO02fVwohEs9s9UHFwon6A/805bfd78-92ee-4ab6-556a-09e84e208c00/f=auto,fit=scale-down,metadata=none",
+     "w": 2688,
+     "h": 1920,
+     "alt": ""
+    },
+    {
+     "src": "https://linear.app/cdn-cgi/imagedelivery/fO02fVwohEs9s9UHFwon6A/d01b1e6f-84d2-450b-bcd5-445138b8bb00/f=auto,fit=scale-down,metadata=none",
+     "w": 1344,
+     "h": 1920,
+     "alt": ""
+    }
+   ],
+   "title": "Linear – Plan, build, and review software",
+   "finalUrl": "https://linear.app/",
+   "screenshot": "references/approved/linear-home.png"
+  },
+  {
+   "id": "raycast-home",
+   "url": "https://www.raycast.com/",
+   "wait": 4000,
+   "note": "official product page",
+   "capturedAt": "2026-12-12T11:56:58.676Z",
+   "images": [
+    {
+     "src": "https://www.raycast.com/_next/image?url=%2F_next%2Fstatic%2Fimmutable%2Fmedia%2FfeatureBackground.3bxd817ow3sdx.png&w=1920&q=100",
+     "w": 1225,
+     "h": 690,
+     "alt": "Frame Background Image"
+    }
+   ],
+   "title": "Raycast - Your shortcut to everything",
+   "finalUrl": "https://www.raycast.com/",
+   "screenshot": "references/approved/raycast-home.png"
+  }
+ ]
+}

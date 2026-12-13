@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "project": "SmartHomeRouter",
+  "phase": 10,
+  "gate": "ux-program-approval",
+  "approvedDirection": "atlas",
+  "completed": [
+    "phase-0",
+    "phase-7",
+    "phase-1",
+    "phase-2",
+    "phase-3",
+    "phase-4",
+    "phase-5",
+    "phase-6",
+    "phase-8",
+    "phase-9"
+  ],
+  "updatedAt": "2026-12-12T19:20:00+03:00",
+  "conceptRound": 3,
+  "conceptGatePackage": "reports/round3-gate-package.md",
+  "implementationReport": "reports/production-migration.md",
+  "hostVersion": "5.0.138",
+  "uxProgramReport": "reports/ux-program-completion.md",
+  "uxProgram": {
+    "report": "reports/ux-program-completion.md",
+    "validation": "reports/ux-program-validation.md",
+    "axeChecks": 33,
+    "axeViolations": 0,
+    "regressionChecks": 23,
+    "regressionFailures": 0,
+    "mockScenarios": 33,
+    "captures": 42,
+    "viewports": [
+      "1920",
+      "1440",
+      "1280",
+      "834",
+      "390"
+    ],
+    "languages": [
+      "en",
+      "ru"
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "scenarioSweepFailures": 0,
+    "finalQA": "reports/final-qa.md",
+    "modalAuditDesktop": 8,
+    "modalAuditMobile": 6
+  }
+}

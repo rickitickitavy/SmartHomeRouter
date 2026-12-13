@@ -1,0 +1,175 @@
+{
+ "generatedAt": "2026-12-12T13:02:03.014Z",
+ "results": [
+  {
+   "label": "hearth/overview",
+   "width": 1440,
+   "violations": []
+  },
+  {
+   "label": "hearth/overview",
+   "width": 390,
+   "violations": []
+  },
+  {
+   "label": "hearth/rooms",
+   "width": 1440,
+   "violations": []
+  },
+  {
+   "label": "hearth/rooms",
+   "width": 390,
+   "violations": []
+  },
+  {
+   "label": "hearth/devices",
+   "width": 1440,
+   "violations": []
+  },
+  {
+   "label": "hearth/devices",
+   "width": 390,
+   "violations": []
+  },
+  {
+   "label": "hearth/automations",
+   "width": 1440,
+   "violations": []
+  },
+  {
+   "label": "hearth/automations",
+   "width": 390,
+   "violations": []
+  },
+  {
+   "label": "hearth/device",
+   "width": 1440,
+   "violations": []
+  },
+  {
+   "label": "hearth/device",
+   "width": 390,
+   "violations": []
+  },
+  {
+   "label": "atlas/overview",
+   "width": 1440,
+   "violations": []
+  },
+  {
+   "label": "atlas/overview",
+   "width": 390,
+   "violations": []
+  },
+  {
+   "label": "atlas/rooms",
+   "width": 1440,
+   "violations": []
+  },
+  {
+   "label": "atlas/rooms",
+   "width": 390,
+   "violations": []
+  },
+  {
+   "label": "atlas/devices",
+   "width": 1440,
+   "violations": []
+  },
+  {
+   "label": "atlas/devices",
+   "width": 390,
+   "violations": []
+  },
+  {
+   "label": "atlas/automations",
+   "width": 1440,
+   "violations": []
+  },
+  {
+   "label": "atlas/automations",
+   "width": 390,
+   "violations": []
+  },
+  {
+   "label": "atlas/device",
+   "width": 1440,
+   "violations": []
+  },
+  {
+   "label": "atlas/device",
+   "width": 390,
+   "violations": []
+  },
+  {
+   "label": "daylight/overview",
+   "width": 1440,
+   "violations": []
+  },
+  {
+   "label": "daylight/overview",
+   "width": 390,
+   "violations": []
+  },
+  {
+   "label": "daylight/rooms",
+   "width": 1440,
+   "violations": []
+  },
+  {
+   "label": "daylight/rooms",
+   "width": 390,
+   "violations": []
+  },
+  {
+   "label": "daylight/devices",
+   "width": 1440,
+   "violations": []
+  },
+  {
+   "label": "daylight/devices",
+   "width": 390,
+   "violations": []
+  },
+  {
+   "label": "daylight/automations",
+   "width": 1440,
+   "violations": []
+  },
+  {
+   "label": "daylight/automations",
+   "width": 390,
+   "violations": []
+  },
+  {
+   "label": "daylight/device",
+   "width": 1440,
+   "violations": []
+  },
+  {
+   "label": "daylight/device",
+   "width": 390,
+   "violations": []
+  },
+  {
+   "label": "hearth/components",
+   "width": 1440,
+   "violations": []
+  },
+  {
+   "label": "atlas/components",
+   "width": 1440,
+   "violations": []
+  },
+  {
+   "label": "daylight/components",
+   "width": 1440,
+   "violations": []
+  },
+  {
+   "label": "shared/icon-gallery",
+   "width": 1440,
+   "violations": []
+  }
+ ]
+}

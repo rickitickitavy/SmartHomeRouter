@@ -1,4 +1,6 @@
 
+~/.local/bin/dsh --profile dsh-tui
+
 # history-restore-stream (host 5.0.136 / slave 5.0.40): stream restore+Full backup history;
 # quiesce ingest during backup encode; Status read dropped debug-only. Lab: 5.2/5.3 still open.
 
@@ -25,4 +27,10 @@ scripts/.venv-mqtt-load/bin/python scripts/mqtt_load_clients.py --host 192.168.4
 
 
 E (96832) ZB_ESP_MAC: No buffer, handle it in the next iteration
+
+
+
+echo 'export DEEPSEEK_API_KEY="410e7c64-0ed4-42a6-9be3-3c489f34db9c"' >> ~/.bashrc
+source ~/.bashrc
+
 

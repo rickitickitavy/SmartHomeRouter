@@ -1,0 +1,8 @@
+# Copy to fragile-zones.allow only when a human approved a freeze lift.
+# One zone id or relative path per line.
+#
+# slave-spi-ota
+# firmware-update-process
+# smtp-send
+# src/FirmwareOta.cpp
+# src/EmailSender.cpp

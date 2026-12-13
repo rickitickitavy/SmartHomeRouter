@@ -1,0 +1,165 @@
+{
+ "generatedAt": "2026-12-12T11:14:21.814Z",
+ "results": [
+  {
+   "scenario": "role-member",
+   "sections": {
+    "place": "ok",
+    "status": "ok",
+    "network": "hidden",
+    "devices": "ok",
+    "automation": "ok",
+    "cameras": "ok",
+    "scenes": "ok",
+    "consoles": "ok",
+    "security": "ok",
+    "interconnect": "hidden",
+    "system": "ok",
+    "account": "ok"
+   },
+   "errors": {
+    "console": [
+     "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+     "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+     "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "pageErrors": [],
+    "api": [
+     "403 interconnect",
+     "403 consoles",
+     "403 users"
+    ],
+    "failed": []
+   },
+   "shots": [
+    "screenshots/before/scenarios/role-member__place.png",
+    "screenshots/before/scenarios/role-member__status.png",
+    "screenshots/before/scenarios/role-member__devices.png"
+   ],
+   "loginScreen": false,
+   "url": "http://127.0.0.1:8787/?__scenario=role-member&__panel=0",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   }
+  },
+  {
+   "scenario": "role-blocked",
+   "sections": {
+    "place": "hidden",
+    "status": "hidden",
+    "network": "hidden",
+    "devices": "hidden",
+    "automation": "hidden",
+    "cameras": "hidden",
+    "scenes": "hidden",
+    "consoles": "hidden",
+    "security": "hidden",
+    "interconnect": "hidden",
+    "system": "hidden",
+    "account": "hidden"
+   },
+   "errors": {
+    "console": [
+     "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    ],
+    "pageErrors": [],
+    "api": [
+     "401 auth/me"
+    ],
+    "failed": []
+   },
+   "shots": [],
+   "loginScreen": true,
+   "url": "http://127.0.0.1:8787/?__scenario=role-blocked&__panel=0",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   }
+  },
+  {
+   "scenario": "login",
+   "sections": {
+    "place": "hidden",
+    "status": "hidden",
+    "network": "hidden",
+    "devices": "hidden",
+    "automation": "hidden",
+    "cameras": "hidden",
+    "scenes": "hidden",
+    "consoles": "hidden",
+    "security": "hidden",
+    "interconnect": "hidden",
+    "system": "hidden",
+    "account": "hidden"
+   },
+   "errors": {
+    "console": [
+     "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    ],
+    "pageErrors": [],
+    "api": [
+     "401 auth/me"
+    ],
+    "failed": []
+   },
+   "shots": [],
+   "loginScreen": true,
+   "url": "http://127.0.0.1:8787/?__scenario=login&__panel=0",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   }
+  },
+  {
+   "scenario": "message-error",
+   "sections": {
+    "place": "hidden",
+    "status": "hidden",
+    "network": "hidden",
+    "devices": "hidden",
+    "automation": "hidden",
+    "cameras": "hidden",
+    "scenes": "hidden",
+    "consoles": "hidden",
+    "security": "hidden",
+    "interconnect": "hidden",
+    "system": "hidden",
+    "account": "hidden"
+   },
+   "errors": {
+    "console": [
+     "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    ],
+    "pageErrors": [],
+    "api": [
+     "401 auth/me"
+    ],
+    "failed": []
+   },
+   "shots": [],
+   "loginScreen": true,
+   "url": "http://127.0.0.1:8787/?__scenario=message-error&__panel=0",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   }
+  }
+ ]
+}

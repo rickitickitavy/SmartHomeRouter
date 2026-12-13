@@ -1,0 +1,200 @@
+[
+ {
+  "id": "hearth",
+  "screen": "overview",
+  "width": 1440,
+  "violations": []
+ },
+ {
+  "id": "hearth",
+  "screen": "rooms",
+  "width": 1440,
+  "violations": []
+ },
+ {
+  "id": "hearth",
+  "screen": "devices",
+  "width": 1440,
+  "violations": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "nodes": 8,
+    "first": [
+     "div[data-device=\"18:69:d8:00:00:0e\"] > .low.signal"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "hearth",
+  "screen": "automations",
+  "width": 1440,
+  "violations": []
+ },
+ {
+  "id": "hearth",
+  "screen": "device",
+  "width": 1440,
+  "violations": []
+ },
+ {
+  "id": "hearth",
+  "screen": "overview",
+  "width": 390,
+  "violations": []
+ },
+ {
+  "id": "hearth",
+  "screen": "rooms",
+  "width": 390,
+  "violations": []
+ },
+ {
+  "id": "hearth",
+  "screen": "devices",
+  "width": 390,
+  "violations": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "nodes": 2,
+    "first": [
+     "div[data-device=\"00:0d:6f:00:00:1c\"] > .warn.state"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "hearth",
+  "screen": "automations",
+  "width": 390,
+  "violations": []
+ },
+ {
+  "id": "hearth",
+  "screen": "device",
+  "width": 390,
+  "violations": []
+ },
+ {
+  "id": "atlas",
+  "screen": "overview",
+  "width": 1440,
+  "violations": []
+ },
+ {
+  "id": "atlas",
+  "screen": "rooms",
+  "width": 1440,
+  "violations": []
+ },
+ {
+  "id": "atlas",
+  "screen": "devices",
+  "width": 1440,
+  "violations": []
+ },
+ {
+  "id": "atlas",
+  "screen": "automations",
+  "width": 1440,
+  "violations": []
+ },
+ {
+  "id": "atlas",
+  "screen": "device",
+  "width": 1440,
+  "violations": []
+ },
+ {
+  "id": "atlas",
+  "screen": "overview",
+  "width": 390,
+  "violations": []
+ },
+ {
+  "id": "atlas",
+  "screen": "rooms",
+  "width": 390,
+  "violations": []
+ },
+ {
+  "id": "atlas",
+  "screen": "devices",
+  "width": 390,
+  "violations": []
+ },
+ {
+  "id": "atlas",
+  "screen": "automations",
+  "width": 390,
+  "violations": []
+ },
+ {
+  "id": "atlas",
+  "screen": "device",
+  "width": 390,
+  "violations": []
+ },
+ {
+  "id": "daylight",
+  "screen": "overview",
+  "width": 1440,
+  "violations": []
+ },
+ {
+  "id": "daylight",
+  "screen": "rooms",
+  "width": 1440,
+  "violations": []
+ },
+ {
+  "id": "daylight",
+  "screen": "devices",
+  "width": 1440,
+  "violations": []
+ },
+ {
+  "id": "daylight",
+  "screen": "automations",
+  "width": 1440,
+  "violations": []
+ },
+ {
+  "id": "daylight",
+  "screen": "device",
+  "width": 1440,
+  "violations": []
+ },
+ {
+  "id": "daylight",
+  "screen": "overview",
+  "width": 390,
+  "violations": []
+ },
+ {
+  "id": "daylight",
+  "screen": "rooms",
+  "width": 390,
+  "violations": []
+ },
+ {
+  "id": "daylight",
+  "screen": "devices",
+  "width": 390,
+  "violations": []
+ },
+ {
+  "id": "daylight",
+  "screen": "automations",
+  "width": 390,
+  "violations": []
+ },
+ {
+  "id": "daylight",
+  "screen": "device",
+  "width": 390,
+  "violations": []
+ }
+]

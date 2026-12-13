@@ -1,0 +1,7 @@
+{
+  "id": "atlas",
+  "name": "Atlas — professional console",
+  "description": "Dark-first professional workspace with left rail, health overview, device table and inspector.",
+  "screens": ["overview", "rooms", "devices", "automations", "device"],
+  "themes": ["dark", "light"]
+}

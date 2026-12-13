@@ -1,0 +1,7 @@
+{
+  "id": "daylight",
+  "name": "Daylight — daily brief",
+  "description": "Editorial, command-first daily brief with a room index, timeline and context panel.",
+  "screens": ["overview", "rooms", "devices", "automations", "device"],
+  "themes": ["light", "dark"]
+}

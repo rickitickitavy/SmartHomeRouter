@@ -1,0 +1,15 @@
+Functional smoke — second concept round (2026-12-12)
+
+Hearth:
+  toggle living room ceiling 71% -> Off; state mutated via /api/devices/command
+  device row -> detail: "Living room ceiling"
+  History tab -> /api/history rendered SVG: 1
+Atlas:
+  device table row 2 -> inspector "Bathroom fan"
+  Open details -> detail page "Bathroom fan"
+Daylight:
+  rule toggle aria-checked true -> false via /api/automations/active
+  theme toggle light -> dark
+  ⌘K palette opens (14 items); query "kitchen" filters to 2
+  Devices row select updates context (Bathroom fan) without leaving the list
+All: 0 page errors in the smoke run.

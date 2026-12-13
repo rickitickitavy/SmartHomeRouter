@@ -351,7 +351,7 @@ When the SD history persist path is active and a history snapshot file exists on
 - **THEN** the cached on-SD history size reflects that file’s real size for later Status polls
 
 ### Requirement: S3 persist historical on internal flash
-On the ESP32-S3 host, Internal DB settings SHALL include **persist historical on internal flash** (boolean; factory default **true** when no SD card is present). Persist MAY be ON only when **Maximum history size** is ≤ **4096 KiB** and no usable SD card is present. When size is set above 4096 KiB, or when a usable SD card is present, the host SHALL automatically set persist to **false** and save that with history/hardware settings. The control SHALL be available for Main and Repeater roles when shown (not role-hidden solely for Repeater).
+On the ESP32-S3 host, Internal DB settings SHALL include **persist historical on internal flash** (boolean; factory default **true** when no SD card is present). Persist MAY be ON only when **Maximum history size** is ≤ **4096 KiB** and no usable SD card is present. When size is set above 4096 KiB, or when a usable SD card is present, the host SHALL automatically set persist to **false** and save that with history/hardware settings. The control SHALL be available for Main and Extender roles when shown (not role-hidden solely for Extender).
 
 #### Scenario: Default persist on S3
 - **WHEN** an S3 host loads settings with no prior persist flag stored, Maximum history size is ≤ 4096 KiB, and no SD card is present

@@ -1,0 +1,60 @@
+{
+ "generatedAt": "2026-12-12T11:18:32.998Z",
+ "scenario": "default",
+ "pageKind": "console",
+ "viewport": {
+  "width": 1440,
+  "height": 900
+ },
+ "offlineIcons": true,
+ "tag": "offline",
+ "base": "http://127.0.0.1:8787",
+ "results": [
+  {
+   "state": "place",
+   "screenshot": "screenshots/before/offline/default__place.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "skipped": true
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  },
+  {
+   "state": "devices",
+   "screenshot": "screenshots/before/offline/default__devices.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "skipped": true
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  }
+ ],
+ "summary": {
+  "states": 2,
+  "consoleErrors": 0,
+  "pageErrors": 0,
+  "axeViolations": 0,
+  "horizontalOverflow": 0,
+  "unhandledMockOps": []
+ }
+}

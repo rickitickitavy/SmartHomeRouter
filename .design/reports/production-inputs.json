@@ -1,0 +1,67 @@
+{
+ "generatedAt": "2026-12-12",
+ "toolchain": {
+  "platformio": false,
+  "idf": false
+ },
+ "checks": [
+  {
+   "name": "python syntax scripts/embed_web_assets_idf.py",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "unchanged vs HEAD: data/index.html",
+   "ok": true,
+   "detail": "fc1462a1e6f4"
+  },
+  {
+   "name": "unchanged vs HEAD: data/user.html",
+   "ok": true,
+   "detail": "2581449359ff"
+  },
+  {
+   "name": "unchanged vs HEAD: data/css/all.css",
+   "ok": true,
+   "detail": "405fccb23a3d"
+  },
+  {
+   "name": "unchanged vs HEAD: data/js/scene.js",
+   "ok": true,
+   "detail": "7a2dc9bf3410"
+  },
+  {
+   "name": "unchanged vs HEAD: src/WebConsole.cpp",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "unchanged vs HEAD: src/main.cpp",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "unchanged vs HEAD: include/UserStore.h",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "unchanged vs HEAD: platformio.ini",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "HTML parses without unclosed structural tags: data/index.html",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "HTML parses without unclosed structural tags: data/user.html",
+   "ok": true,
+   "detail": "[]"
+  }
+ ],
+ "superseded": true,
+ "supersededBy": "reports/production-migration.md",
+ "note": "Historical concept-gate evidence. Production UI was intentionally migrated after Atlas approval; see production-migration.md."
+}

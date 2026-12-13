@@ -97,7 +97,7 @@ public:
         );
     void setStatusValueChangedHandler(StatusValueChangedFn handler);
 #if defined(BOARD_ROLE_HOST)
-    /** Route SPI device commands to a paired Repeater when device routerId != 0. */
+    /** Route SPI device commands to a paired Extender when device routerId != 0. */
     using RemoteSpiCommandFn =
         bool (*)(uint32_t routerId, uint8_t spiCmd, const uint8_t *payload, uint16_t payloadLen);
     using RemoteRebindFn =

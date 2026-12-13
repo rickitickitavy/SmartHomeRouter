@@ -15,6 +15,8 @@ void hostServicesUpdate(void);
 void *hostPsramAlloc(size_t bytes);
 void hostPsramFree(void *pointer);
 bool hostPsramAllocFailedRecently(void);
+// Log free internal heap, free SPIRAM, and largest SPIRAM block for JSON OOM paths.
+void hostLogJsonAllocOom(const char *where);
 
 // 3.4 low-memory fail-safe
 void hostFailsafeSetThresholdKb(uint16_t thresholdKb);

@@ -1,0 +1,60 @@
+{
+ "generatedAt": "2026-12-12T11:10:13.194Z",
+ "scenario": "default",
+ "pageKind": "user",
+ "viewport": {
+  "width": 1440,
+  "height": 900
+ },
+ "offlineIcons": false,
+ "tag": "baseline-user",
+ "base": "http://127.0.0.1:8787",
+ "results": [
+  {
+   "state": "user",
+   "screenshot": "screenshots/before/user/default__user.png",
+   "problems": {
+    "title": "Mini-HA router",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "axe": {
+    "violations": [
+     {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+       "html"
+      ]
+     },
+     {
+      "id": "scrollable-region-focusable",
+      "impact": "serious",
+      "help": "Scrollable region must have keyboard access",
+      "nodes": 1,
+      "targets": [
+       "#section-status > .settings-scroll"
+      ]
+     }
+    ]
+   },
+   "console": [],
+   "pageErrors": [],
+   "failedRequests": [],
+   "badResponses": []
+  }
+ ],
+ "summary": {
+  "states": 1,
+  "consoleErrors": 0,
+  "pageErrors": 0,
+  "axeViolations": 2,
+  "horizontalOverflow": 0,
+  "unhandledMockOps": []
+ }
+}

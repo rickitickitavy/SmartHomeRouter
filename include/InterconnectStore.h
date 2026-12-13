@@ -9,7 +9,7 @@
 
 enum InterconnectRole : uint8_t {
     InterconnectRoleMain = 0,
-    InterconnectRoleRepeater = 1
+    InterconnectRoleExtender = 1
 };
 
 struct InterconnectPeer {
@@ -36,7 +36,7 @@ struct InterconnectSettings {
     InterconnectRole role;
     uint16_t port;
     uint16_t checkAliveSec;
-    // Main peer when role is Repeater
+    // Main peer when role is Extender
     char mainName[INTERCONNECT_NAME_MAX + 1];
     uint8_t mainMac[6];
     char mainIp[16];
@@ -105,7 +105,7 @@ public:
     uint32_t allocateRouterId() const;
     uint8_t allocateZigbeeChannel(uint8_t mainChannel) const;
 
-    /** Recount bound Zigbee devices per paired Repeater router id. */
+    /** Recount bound Zigbee devices per paired Extender router id. */
     void refreshDeviceCounts(DeviceTopicMap *topicMap);
 
     /** Operator/status JSON without secrets. */

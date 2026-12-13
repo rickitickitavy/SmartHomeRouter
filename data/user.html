@@ -1,11 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light" data-ui="atlas">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Control consoles</title>
     <link rel="stylesheet" type="text/css" href="css/all.css"/>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css"/>
     <script src="/js/scene.js"></script>
     <script>
 
@@ -1102,7 +1101,7 @@
                 return true;
             }
             return !!(user.editDevices || user.addDevices || user.removeDevices || user.editUsers
-                || user.editConsoles || user.editScenes || user.monitor);
+                || user.editConsoles || user.editScenes);
         }
 
         function showLoginForm() {
@@ -1304,6 +1303,22 @@
             renderConsoleTabs();
         }
 
+        var lastGoodGatewayStatus = null;
+
+        function setStatusFetchError(message) {
+            var banner = document.getElementById("statusFetchError");
+            if (!banner) {
+                return;
+            }
+            if (message) {
+                banner.hidden = false;
+                banner.textContent = message;
+            } else {
+                banner.hidden = true;
+                banner.textContent = "";
+            }
+        }
+
         function stopStatusPolling() {
             if (statusPollTimer != null) {
                 window.clearInterval(statusPollTimer);
@@ -1417,12 +1432,12 @@
                 payload && payload.mqttPacketsRx != null ? String(payload.mqttPacketsRx) : "—"
             );
             setStatusText(
-                "statusRepeaterPacketsTx",
-                payload && payload.repeaterPacketsTx != null ? String(payload.repeaterPacketsTx) : "—"
+                "statusExtenderPacketsTx",
+                payload && payload.extenderPacketsTx != null ? String(payload.extenderPacketsTx) : "—"
             );
             setStatusText(
-                "statusRepeaterPacketsRx",
-                payload && payload.repeaterPacketsRx != null ? String(payload.repeaterPacketsRx) : "—"
+                "statusExtenderPacketsRx",
+                payload && payload.extenderPacketsRx != null ? String(payload.extenderPacketsRx) : "—"
             );
             setStatusText(
                 "statusWebActiveConnections",
@@ -1664,22 +1679,22 @@
                 payload && payload.emailQueue != null ? String(payload.emailQueue) : "—"
             );
             applyInterconnectStatusWidget(payload && payload.interconnect);
-            var isRepeaterRole = !!(
+            var isExtenderRole = !!(
                 payload
                 && payload.interconnect
-                && payload.interconnect.role === "Repeater"
+                && payload.interconnect.role === "Extender"
             );
             var emailGroup = document.getElementById("statusEmailGroup");
             if (emailGroup) {
-                emailGroup.hidden = isRepeaterRole;
+                emailGroup.hidden = isExtenderRole;
             }
             var mqttGroup = document.getElementById("statusMqttGroup");
             if (mqttGroup) {
-                mqttGroup.hidden = isRepeaterRole;
+                mqttGroup.hidden = isExtenderRole;
             }
             var historyGroup = document.getElementById("statusHistoryGroup");
             if (historyGroup) {
-                historyGroup.hidden = isRepeaterRole;
+                historyGroup.hidden = isExtenderRole;
             }
         }
 
@@ -1736,12 +1751,12 @@
                 null
             );
             var role = interconnect.role || "Main";
-            if (role === "Repeater") {
-                var localName = interconnect.routerName || "Repeater";
+            if (role === "Extender") {
+                var localName = interconnect.routerName || "Extender";
                 appendInterconnectStatusRow(
                     host,
                     "This router",
-                    localName + " (Repeater)",
+                    localName + " (Extender)",
                     null
                 );
                 var main = interconnect.main;
@@ -1775,10 +1790,33 @@
         // Same Status poll algorithm as operator index.html Status section.
         function refreshGatewayStatus() {
             fetch("/api/status", { cache: "no-store" }).then(function (response) {
+                if (!response.ok) {
+                    var statusCode = response.status;
+                    return response.text().then(function (text) {
+                        var detail = (text || "").trim();
+                        var message = "Status unavailable (HTTP " + statusCode + ")";
+                        if (statusCode === 507 || /out of memory/i.test(detail)) {
+                            message = "Status unavailable: out of memory";
+                        } else if (detail) {
+                            message = "Status unavailable: " + detail.slice(0, 80);
+                        }
+                        throw new Error(message);
+                    });
+                }
                 return response.json();
             }).then(function (payload) {
+                lastGoodGatewayStatus = payload;
+                setStatusFetchError(null);
                 applyGatewayStatus(payload);
-            }).catch(function () {
+            }).catch(function (error) {
+                if (lastGoodGatewayStatus) {
+                    applyGatewayStatus(lastGoodGatewayStatus);
+                }
+                setStatusFetchError(
+                    error && error.message
+                        ? String(error.message)
+                        : "Status unavailable"
+                );
             });
         }
 
@@ -1836,6 +1874,11 @@
             var stack = document.createElement("div");
             stack.className = "status-stack status-stack-single";
             stack.style.marginTop = "1.25rem";
+            var fetchError = document.createElement("div");
+            fetchError.id = "statusFetchError";
+            fetchError.className = "save-error";
+            fetchError.hidden = true;
+            stack.appendChild(fetchError);
             appendStatusGroup(stack, "General", [
                 ["Online time", "statusOnlineTime"],
                 ["Router date / time", "statusRouterDateTime"],
@@ -1906,8 +1949,8 @@
                 ["MQTT packets sent", "statusMqttPacketsTx"],
                 ["Zigbee packets received", "statusZigbeePacketsRx"],
                 ["MQTT packets received", "statusMqttPacketsRx"],
-                ["Repeater packets sent", "statusRepeaterPacketsTx"],
-                ["Repeater packets received", "statusRepeaterPacketsRx"]
+                ["Extender packets sent", "statusExtenderPacketsTx"],
+                ["Extender packets received", "statusExtenderPacketsRx"]
             ]);
             appendStatusGroup(stack, "Connections", [
                 ["Web active connections", "statusWebActiveConnections"],
@@ -1949,6 +1992,28 @@
             err.id = "userThemeSaveError";
             err.hidden = true;
             panel.appendChild(err);
+            var langField = document.createElement("div");
+            langField.className = "field";
+            var langLabel = document.createElement("label");
+            langLabel.setAttribute("for", "userLangToggle");
+            langLabel.textContent = "Language";
+            langField.appendChild(langLabel);
+            var langRow = document.createElement("div");
+            langRow.className = "theme-control-row";
+            var langBtn = document.createElement("button");
+            langBtn.type = "button";
+            langBtn.id = "userLangToggle";
+            langBtn.className = "lang-toggle";
+            langBtn.setAttribute("aria-label", "Switch language");
+            langBtn.textContent = (window.atlasI18n && window.atlasI18n.getLang && window.atlasI18n.getLang() === "ru") ? "EN" : "RU";
+            langBtn.onclick = function () {
+                if (window.atlasI18n && window.atlasI18n.setLang) {
+                    window.atlasI18n.setLang(window.atlasI18n.getLang() === "ru" ? "en" : "ru");
+                }
+            };
+            langRow.appendChild(langBtn);
+            langField.appendChild(langRow);
+            panel.appendChild(langField);
             var field = document.createElement("div");
             field.className = "field";
             var label = document.createElement("label");
@@ -2002,7 +2067,7 @@
             signOutWrap.style.marginTop = "1rem";
             var signOutBtn = document.createElement("button");
             signOutBtn.type = "button";
-            signOutBtn.className = "btn btn-secondary";
+            signOutBtn.className = "btn btn-secondary btn-inline";
             signOutBtn.textContent = "Sign out";
             signOutBtn.onclick = openSignOutConfirm;
             signOutWrap.appendChild(signOutBtn);
@@ -3067,14 +3132,12 @@
             if (channel !== undefined && channel !== null) {
                 body.channel = channel;
             }
-            fetch("/api/devices/command", {
+            return fetch("/api/devices/command", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(body)
             }).then(function (response) {
-                // Keep simple-user PLACE/STATUS controls aligned with operator behavior:
-                // if direct command is forbidden for this user, run the same device action via
-                // console action runner so assigned console controls still work.
+                // If direct command is forbidden, try the assigned console action path.
                 if (response && response.status === 403) {
                     return fetch("/api/consoles/run-action", {
                         method: "POST",
@@ -3085,10 +3148,11 @@
                             channel: channel,
                             payload: payload
                         })
-                    });
+                    }).then(function (fallback) { return !!(fallback && fallback.ok); });
                 }
-                return null;
+                return !!(response && response.ok);
             }).catch(function () {
+                return false;
             });
         }
 
@@ -3224,6 +3288,7 @@
                 var groupLabel = document.createElement("span");
                 groupLabel.className = "console-widget-group-label";
                 groupLabel.textContent = "All";
+                    groupLabel.setAttribute("aria-label", "All lights");
                 var groupSwitch = document.createElement("button");
                 groupSwitch.type = "button";
                 groupSwitch.className = "console-switch" + (widgetGroupOnOffState(widget) ? " is-on" : "");
@@ -5449,7 +5514,9 @@
 </head>
 <body>
 <div id="loginOverlay" class="login-overlay">
+    <button type="button" id="loginLangToggle" class="lang-toggle login-lang" aria-label="Switch language">RU</button>
     <form id="loginForm" class="login-panel" autocomplete="on">
+        <div class="login-brand"><i class="mdi mdi-view-dashboard-outline" aria-hidden="true"></i><span>Mini-HA <small>Atlas console</small></span></div>
         <h1 class="section-title">Sign in</h1>
         <p id="loginError" class="save-error" hidden></p>
         <div class="field">
@@ -5474,13 +5541,13 @@
         <p id="connectionOverlayText" class="connection-overlay-text"></p>
     </div>
 </div>
-<div id="userShell" class="user-console-shell" hidden>
+<div id="userShell" class="user-console-shell" role="main" aria-label="Control consoles" hidden>
     <div class="user-console-toolbar">
         <div id="consoleTabChrome" class="user-console-tab-chrome" hidden>
             <button type="button" id="accountFullscreenBtn"
                     class="btn btn-secondary btn-icon user-console-fullscreen-btn"
                     title="Full screen" aria-label="Full screen" aria-pressed="false"
-                    onclick="toggleAccountFullscreen()">⛶</button>
+                    onclick="toggleAccountFullscreen()"><i class="mdi mdi-arrow-expand" aria-hidden="true"></i></button>
             <div id="consoleTabs" class="tabs user-console-tabs"></div>
         </div>
     </div>
@@ -5543,5 +5610,857 @@
             </div>
         </div>
     </div>
+<script>
+/* MINI-HA I18N */
+(function () {
+    "use strict";
+    if (window.__minihaI18nInstalled) { return; }
+    window.__minihaI18nInstalled = true;
+
+    var DICT_RU = {
+        "Overview": "Обзор",
+        "Rooms": "Комнаты",
+        "Scenes": "Сцены",
+        "Cameras": "Камеры",
+        "Devices": "Устройства",
+        "Automations": "Правила",
+        "Automation": "Автоматизация",
+        "Consoles": "Консоли",
+        "Users": "Пользователи",
+        "Interconnect": "Связь",
+        "Interconnection": "Связь",
+        "Status": "Статус",
+        "Network": "Сеть",
+        "System": "Система",
+        "Account": "Аккаунт",
+        "Monitor": "Мониторинг",
+        "Control": "Управление",
+        "Manage": "Настройка",
+        "Gateway": "Шлюз",
+        "Estate": "Дом",
+        "Control consoles": "Панели управления",
+        "More": "Ещё",
+        "All lights": "Все светильники",
+        "Path": "Путь",
+        "Online": "В сети",
+        "Offline": "Не в сети",
+        "Disabled": "Отключено",
+        "Ready": "Готова",
+        "Not baked": "Не готова",
+        "Active": "Активна",
+        "Paused": "Пауза",
+        "Nothing here yet. Use the action above to add one.": "Здесь пока пусто. Добавьте элемент действием выше.",
+        "The gateway is unavailable. Check the connection and try again.": "Шлюз недоступен. Проверьте соединение и повторите попытку.",
+        "Diagnostics": "Диагностика",
+        "CPU, storage, packets, connections, e-mail and Wi-Fi": "CPU, накопитель, пакеты, подключения, e-mail и Wi-Fi",
+        "Gateway summary": "Сводка шлюза",
+        "Devices online": "Устройства в сети",
+        "Free RAM": "Свободная память",
+        "Advanced technical settings": "Расширенные технические настройки",
+        "Protocol identifiers, reported data, MQTT and maintenance flags.": "Идентификаторы протокола, передаваемые данные, MQTT и служебные флаги.",
+        "Configured · ": "Настроено · ",
+        "Default": "По умолчанию",
+        "Rule": "Правило",
+        "When": "Когда",
+        "If": "Если",
+        "Then": "Тогда",
+        "When a device changes": "Когда устройство меняется",
+        "Read the rule as When something happens, if the conditions hold, then run the actions.": "Читайте правило так: когда что-то происходит, если условия выполнены, тогда выполняются действия.",
+        "Edit automation rule": "Изменить правило автоматизации",
+        "Automation": "Автоматизация",
+        "Group": "Группа",
+        "Last run": "Последний запуск",
+        "Runs": "Запусков",
+        "No automations in this group.": "В этой группе нет автоматизаций.",
+        "Armed": "Включена",
+        "Paused": "Пауза",
+        "Never": "Не запускалась",
+        "All lights": "Все светильники",
+        "Open cover": "Открыть",
+        "Close cover": "Закрыть",
+        "Stop": "Стоп",
+        "Position": "Позиция",
+        "Brightness": "Яркость",
+        "More actions": "Ещё действия",
+        "Device status filter": "Фильтр состояния устройств",
+        "Search devices": "Поиск устройств",
+        "No devices match this view.": "Нет устройств по этому фильтру.",
+        "Path": "Путь",
+        "Direct": "Напрямую",
+        "Via ": "Через ",
+        "Mains": "Питание",
+        "Last seen ": "Последняя связь ",
+        "Command failed": "Команда не выполнена",
+        "Sent": "Отправлено",
+        "Sending…": "Отправка…",
+        "Action target": "Цель действия",
+        "Action device": "Устройство действия",
+        "Device channel": "Канал устройства",
+        "Automation option": "Параметр автоматизации",
+        "Trigger device": "Устройство-триггер",
+        "Condition device": "Условие устройства",
+        "Edit automation rule": "Изменить правило автоматизации",
+        "Full access": "Полный доступ",
+        "Unrestricted access, including gateway settings.": "Неограниченный доступ, включая настройки шлюза.",
+        "What this person can change in the device register.": "Что этот человек может менять в реестре устройств.",
+        "Edit device settings": "Изменение настроек устройств",
+        "Control devices": "Управление устройствами",
+        "View status and history": "Просмотр статуса и истории",
+        "Content": "Контент",
+        "Build panels and scenes for the household.": "Создание панелей и сцен для дома.",
+        "Edit consoles": "Изменение консолей",
+        "Edit scenes": "Изменение сцен",
+        "Accounts": "Аккаунты",
+        "Invite and manage other people.": "Приглашение и управление пользователями.",
+        "Manage users": "Управление пользователями",
+        "Router": "Роутер",
+        "End device": "Конечное устройство",
+        "Direct": "Напрямую",
+        "Via": "Через",
+        "Mains": "Питание",
+        "Last seen ": "Последняя связь ",
+        "No devices match this view.": "Нет устройств по этому фильтру.",
+        "Low battery": "Низкий заряд",
+        "More actions": "Ещё действия",
+        "Open cover": "Открыть",
+        "Close cover": "Закрыть",
+        "Brightness": "Яркость",
+        "Position": "Позиция",
+        "Close": "Закрыть",
+        "Stop": "Стоп",
+        "Sending…": "Отправка…",
+        "Sent": "Отправлено",
+        "Command failed": "Команда не выполнена",
+        "Action target": "Цель действия",
+        "Action device": "Устройство действия",
+        "Device channel": "Канал устройства",
+        "Automation option": "Параметр автоматизации",
+        "Trigger device": "Устройство-триггер",
+        "Condition device": "Условие устройства",
+        "On": "Включено",
+        "Off": "Выключено",
+        "Open": "Открыто",
+        "Closed": "Закрыто",
+        "Locked": "Заблокировано",
+        "Unlocked": "Открыто",
+        "Unavailable": "Недоступно",
+        "All lights": "Все светильники",
+        "Open cover": "Открыть",
+        "Close cover": "Закрыть",
+        "Show all sections": "Все разделы",
+        "Home": "Главная",
+        "Estate /": "Дом /",
+        "Place": "Комнаты",
+        "Evening": "Вечер",
+        "Energy": "Энергия",
+        "Date and Time": "Дата и время",
+        "DATE AND TIME": "ДАТА И ВРЕМЯ",
+        "Viewer shows the last 64 KB. Download returns the entire host ring (up to 512 KB when PSRAM is available).": "Показаны последние 64 КБ. Скачивание загружает весь журнал хоста (до 512 КБ при наличии PSRAM).",
+        "Refresh": "Обновить",
+        "Download full log": "Скачать полный журнал",
+        "PASSWORD": "ПАРОЛЬ",
+        "DEVICE_NAME": "ИМЯ УСТРОЙСТВА",
+        "AP IP": "IP ТОЧКИ ДОСТУПА",
+        "MODE": "РЕЖИМ",
+        "OTG_ENABLED": "OTG ВКЛЮЧЁН",
+        "USERNAME": "ИМЯ ПОЛЬЗОВАТЕЛЯ",
+        "AUTHENTICATION": "АУТЕНТИФИКАЦИЯ",
+        "BASE TOPIC": "БАЗОВЫЙ ТОПИК",
+        "ADDED": "ДОБАВЛЕН",
+        "ROLES": "РОЛИ",
+        "BLOCKED": "ЗАБЛОКИРОВАН",
+        "THEME": "ТЕМА",
+        "GROUPS": "ГРУППЫ",
+        "USE TIMER": "ТАЙМЕР",
+        "TIMER DEFAULT": "ТАЙМЕР ПО УМОЛЧАНИЮ",
+        "COUNTING": "ОТСЧЁТ",
+        "TIME LEFT": "ОСТАЛОСЬ",
+        "LAST PERFORMED": "ПОСЛЕДНИЙ ЗАПУСК",
+        "CONSOLE NAME": "НАЗВАНИЕ КОНСОЛИ",
+        "USERS": "ПОЛЬЗОВАТЕЛИ",
+        "MAC": "MAC",
+        "PORT": "ПОРТ",
+        "VERSION": "ВЕРСИЯ",
+        "STATUS": "СТАТУС",
+        "Groups": "Группы",
+        "Device register": "Реестр устройств",
+        "Device on off": "Включение устройства",
+        "All devices on off": "Все устройства включить или выключить",
+        "Automation on off": "Включение автоматизации",
+        "OTG enabled": "OTG включён",
+        "System log viewer": "Просмотр системного журнала",
+        "Save history": "Сохранять историю",
+        "Minimum change": "Минимальное изменение",
+        "Zigbee cluster": "Кластер Zigbee",
+        "Zigbee attribute": "Атрибут Zigbee",
+        "Reportable value type": "Тип передаваемого значения",
+        "Run click action": "Выполнить действие",
+        "Online": "В сети",
+        "Edit device": "Изменить устройство",
+        "DEVICE SOURCE": "ИСТОЧНИК УСТРОЙСТВА",
+        "Zigbee protocol": "Протокол Zigbee",
+        "MANUFACTURER": "ПРОИЗВОДИТЕЛЬ",
+        "CHANNELS": "КАНАЛЫ",
+        "Multichannel with parsing": "Мультиканал с разбором",
+        "User data fields": "Поля данных пользователя",
+        "Nullable": "Может быть пустым",
+        "Add field": "Добавить поле",
+        "Reported data": "Передаваемые данные",
+        "Custom commands": "Пользовательские команды",
+        "Has param": "Есть параметр",
+        "Param type": "Тип параметра",
+        "Const value": "Постоянное значение",
+        "Publish to MQTT": "Публиковать в MQTT",
+        "STATE": "СОСТОЯНИЕ",
+        "COMMAND": "КОМАНДА",
+        "AVAILABILITY": "ДОСТУПНОСТЬ",
+        "FULL CONTROL": "ПОЛНОЕ УПРАВЛЕНИЕ",
+        "DEBUG": "ОТЛАДКА",
+        "save history": "сохранять историю",
+        "min. change": "мин. изменение",
+        "Rebind": "Переназначить",
+        "Leave empty when editing to keep the current password. The stored hash is never shown.": "Оставьте пустым при редактировании, чтобы сохранить текущий пароль. Сохранённый хеш не показывается.",
+        "Edit devices": "Изменение устройств",
+        "Add devices": "Добавление устройств",
+        "Delete devices": "Удаление устройств",
+        "Edit users": "Управление пользователями",
+        "Console editor": "Редактор консолей",
+        "Scene editor": "Редактор сцен",
+        "Other device control": "Управление устройствами",
+        "Assigned consoles": "Назначенные консоли",
+        "Full access": "Полный доступ",
+        "Administrator": "Администратор",
+        "Edit devices": "Изменение устройств",
+        "Add devices": "Добавление устройств",
+        "Delete devices": "Удаление устройств",
+        "Manage users": "Управление пользователями",
+        "Edit consoles": "Изменение консолей",
+        "Edit scenes": "Изменение сцен",
+        "Control devices": "Управление устройствами",
+        "Monitor": "Мониторинг",
+        "Simple user": "Простой пользователь",
+        "Unrestricted access, including gateway settings.": "Неограниченный доступ, включая настройки шлюза.",
+        "What this person can change in the device register.": "Что этот человек может менять в реестре устройств.",
+        "Edit device settings": "Изменение настроек устройств",
+        "Control devices": "Управление устройствами",
+        "View status and history": "Просмотр статуса и истории",
+        "Content": "Контент",
+        "Build panels and scenes for the household.": "Создание панелей и сцен для дома.",
+        "Edit consoles": "Изменение консолей",
+        "Edit scenes": "Изменение сцен",
+        "Accounts": "Аккаунты",
+        "Invite and manage other people.": "Приглашение и управление пользователями.",
+        "Manage users": "Управление пользователями",
+        "Admin": "Администратор",
+        "Administrator": "Администратор",
+        "Console name": "Название консоли",
+        "Users": "Пользователи",
+        "Date and Time": "Дата и время",
+        "Main sections": "Основные разделы",
+        "Show all sections": "Все разделы",
+        "Use timer": "Таймер",
+        "Timer default": "Таймер по умолчанию",
+        "Counting": "Отсчёт",
+        "Time left": "Осталось",
+        "Last performed": "Последний запуск",
+        "Added": "Добавлен",
+        "Show": "Показать",
+        "Hide": "Скрыть",
+        "edit devices": "изменение устройств",
+        "add devices": "добавление устройств",
+        "delete devices": "удаление устройств",
+        "edit scenes": "изменение сцен",
+        "add scenes": "добавление сцен",
+        "delete scenes": "удаление сцен",
+        "edit consoles": "изменение консолей",
+        "add consoles": "добавление консолей",
+        "delete consoles": "удаление консолей",
+        "add users": "добавление пользователей",
+        "delete users": "удаление пользователей",
+        "NAME": "НАЗВАНИЕ",
+        "TYPE": "ТИП",
+        "BATTERY": "БАТАРЕЯ",
+        "ROUTER": "РОУТЕР",
+        "no": "нет",
+        "yes": "да",
+        "online": "в сети",
+        "disabled": "отключено",
+        "enabled": "включено",
+        "console editor": "редактор консолей",
+        "other device control": "управление устройствами",
+        "monitor": "мониторинг",
+        "edit users": "управление пользователями",
+        "system": "система",
+        "devices": "устройства",
+        "Router name": "Имя роутера",
+        "Network role": "Сетевая роль",
+        "Main": "Основной",
+        "Extender": "Расширитель",
+        "Interconnect port": "Порт связи",
+        "checkAlive (sec)": "checkAlive (сек)",
+        "Changing role clears paired routers after two confirms.": "Смена роли очищает привязанные роутеры после двух подтверждений.",
+        "Main owns this interval and pushes it to extenders. Extender marks Main dead after checkAlive + 30 s without a check, then holds outbound traffic in the interconnect queue.": "Основной роутер задаёт интервал и передаёт его расширителям. Расширитель считает основной недоступным после checkAlive + 30 с без проверки и удерживает исходящий трафик в очереди связи.",
+        "Paired routers": "Привязанные роутеры",
+        "One network name for both modes: STA joins this name, AP advertises this name.": "Одно имя сети для обоих режимов: STA подключается к нему, AP раздаёт его.",
+        "Wi-Fi hostname only. Not used as the AP or STA network name.": "Только hostname Wi-Fi. Не используется как имя сети AP или STA.",
+        "SoftAP address. Used only when the radio is in AP mode. Default 192.168.0.1.": "Адрес SoftAP. Используется только в режиме AP. По умолчанию 192.168.0.1.",
+        "Network groups": "Группы сети",
+        "System groups": "Группы системы",
+        "Search devices": "Поиск устройств",
+        "Configure device": "Настроить устройство",
+        "Device parameters": "Параметры устройства",
+        "Device edit groups": "Группы настроек устройства",
+        "NWK": "NWK",
+        "Unsaved changes": "Несохранённые изменения",
+        "Restore skipped devices": "Восстановить пропущенные устройства",
+        "Confirm reboot": "Подтвердить перезагрузку",
+        "Confirm delete": "Подтвердить удаление",
+        "Confirm": "Подтвердить",
+        "Paired router": "Привязанный роутер",
+        "Pair router": "Привязать роутер",
+        "Leave empty to scan subnet": "Оставьте пустым для поиска в подсети",
+        "Pair to host": "Привязать к хосту",
+        "Confirm found router": "Подтвердить найденный роутер",
+        "Confirm restore settings": "Подтвердить восстановление настроек",
+        "Full backup options": "Параметры полного бэкапа",
+        "Full restore options": "Параметры полного восстановления",
+        "Wrong passphrase": "Неверная парольная фраза",
+        "Optional": "Необязательно",
+        "ON color": "Цвет ВКЛ",
+        "OFF color": "Цвет ВЫКЛ",
+        "Delete selected zone": "Удалить выбранную зону",
+        "Add pin": "Добавить точку",
+        "Remove selected pin": "Удалить выбранную точку",
+        "Add floor": "Добавить этаж",
+        "Floor height": "Высота этажа",
+        "Add wall": "Добавить стену",
+        "Add window": "Добавить окно",
+        "Add door": "Добавить дверь",
+        "Remove selected element": "Удалить выбранный элемент",
+        "View scene": "Просмотр сцены",
+        "Floor color": "Цвет пола",
+        "Wall thickness": "Толщина стены",
+        "Wall height": "Высота стены",
+        "Show title": "Показывать название",
+        "Status": "Статус",
+        "Room": "Комната",
+        "newest first": "сначала новые",
+        "Local": "Локально",
+        "local": "локально",
+        "router": "роутер",
+        "enddevice": "конечное устройство",
+        "mqtt": "MQTT",
+        "live ingest": "потоковая запись",
+        "Connected": "Подключено",
+        "Listening": "Прослушивание",
+        "connected": "подключено",
+        "listening": "прослушивание",
+        "off": "выкл",
+        "replace soon": "замените",
+        "rule armed": "правило включено",
+        "inspect": "открыть",
+        "All": "Все",
+        "All online": "Все на связи",
+        "No": "Нет",
+        "Yes": "Да",
+        "Atlas console": "Консоль Atlas",
+        "Mini-HA router": "Mini-HA роутер",
+        "Estate overview": "Обзор дома",
+        "Open devices": "Устройства",
+        "Open register": "Открыть список",
+        "Attention queue": "Требует внимания",
+        "Rooms": "Комнаты",
+        "Active": "Активно",
+        "Alerts": "Тревоги",
+        "Activity": "Активность",
+        "Automation health": "Состояние автоматизаций",
+        "Log": "Журнал",
+        "Manage": "Настройка",
+        "Inspect": "Открыть",
+        "All online": "Все на связи",
+        "Checking": "Проверка",
+        "Loading estate status…": "Загрузка состояния дома…",
+        "No open items. The estate is nominal.": "Открытых замечаний нет. Дом в норме.",
+        "No devices registered.": "Устройства не добавлены.",
+        "No activity recorded.": "Активности пока нет.",
+        "No automations configured.": "Автоматизации не настроены.",
+        "coordinator linked": "координатор связан",
+        "coordinator lost": "координатор потерян",
+        "topics": "топиков",
+        "clients": "клиентов",
+        "offline": "не в сети",
+        "open": "открыто",
+        "spaces": "помещений",
+        "armed": "включено",
+        "paused": "пауза",
+        "never ran": "не запускалась",
+        "recently": "недавно",
+        "Section": "Раздел",
+        "Device": "Устройство",
+        "Search devices, rooms, rules": "Поиск устройств, комнат и правил",
+        "Search devices, rooms and rules": "Поиск устройств, комнат и правил",
+        "Search devices, rooms and sections": "Поиск устройств, комнат и разделов",
+        "Search devices and actions": "Поиск устройств и действий",
+        "Nothing matches.": "Ничего не найдено.",
+        "Switch language": "Сменить язык",
+        "Switch theme": "Сменить тему",
+        "Switch to light theme": "Светлая тема",
+        "Switch to dark theme": "Тёмная тема",
+        "Estate health": "Состояние дома",
+        "Command palette": "Командная строка",
+        "Sort": "Сортировка",
+        "Filter": "Фильтр",
+        "All": "Все",
+        "Add": "Добавить",
+        "Add device": "Добавить устройство",
+        "Add user": "Добавить пользователя",
+        "Add scene": "Добавить сцену",
+        "Add console": "Добавить консоль",
+        "Add zone": "Добавить зону",
+        "Add floor": "Добавить этаж",
+        "Add wall": "Добавить стену",
+        "Add window": "Добавить окно",
+        "Add door": "Добавить дверь",
+        "Add pin": "Добавить точку",
+        "Add automation": "Добавить автоматизацию",
+        "Save": "Сохранить",
+        "Cancel": "Отмена",
+        "Delete": "Удалить",
+        "Edit": "Изменить",
+        "Close": "Закрыть",
+        "Apply": "Применить",
+        "Reset": "Сбросить",
+        "Restore": "Восстановить",
+        "Export": "Экспорт",
+        "Import": "Импорт",
+        "Full restore": "Полное восстановление",
+        "Full backup": "Полный бэкап",
+        "Full restore from backup": "Полное восстановление из бэкапа",
+        "Restore settings": "Восстановить настройки",
+        "Export all": "Экспорт всех",
+        "Import all": "Импорт всех",
+        "Sign in": "Войти",
+        "Sign out": "Выйти",
+        "Sign in failed": "Не удалось войти",
+        "Session expired": "Сессия истекла",
+        "Unauthorized": "Требуется вход",
+        "Invalid user name or password": "Неверное имя пользователя или пароль",
+        "Sign out of the control page?": "Выйти из панели управления?",
+        "User name": "Имя пользователя",
+        "Password": "Пароль",
+        "Remember me": "Запомнить меня",
+        "Disconnected": "Нет связи",
+        "Connection lost": "Связь потеряна",
+        "Reconnect": "Переподключиться",
+        "Connecting": "Подключение",
+        "Online": "В сети",
+        "Offline": "Не в сети",
+        "Connected": "Подключено",
+        "Listening": "Прослушивание",
+        "ON": "ВКЛ",
+        "OFF": "ВЫКЛ",
+        "OPEN": "ОТКР",
+        "CLOSED": "ЗАКР",
+        "LOCKED": "ЗАБЛОКИРОВАНО",
+        "UNLOCKED": "ОТКРЫТО",
+        "Active": "Активно",
+        "Inactive": "Неактивно",
+        "Enabled": "Включено",
+        "Disabled": "Отключено",
+        "Name": "Название",
+        "Type": "Тип",
+        "Router": "Роутер",
+        "Battery": "Батарея",
+        "RSSI": "RSSI",
+        "BSSID": "BSSID",
+        "MAC": "MAC",
+        "IP": "IP",
+        "URL": "URL",
+        "Port": "Порт",
+        "Channel": "Канал",
+        "Mode": "Режим",
+        "General": "Общее",
+        "Devices": "Устройства",
+        "Connections": "Подключения",
+        "Network": "Сеть",
+        "Free memory": "Свободная память",
+        "Free RAM": "Свободная память",
+        "Free PSRAM": "Свободная PSRAM",
+        "Action queue": "Очередь действий",
+        "CPU": "CPU",
+        "Host CPU0": "CPU хоста 0",
+        "Host CPU1": "CPU хоста 1",
+        "Internal database": "Внутренняя база",
+        "Entries": "Записей",
+        "Pages": "Страниц",
+        "PSRAM usage": "Использование PSRAM",
+        "rows stored": "строк сохранено",
+        "time before save": "время до сохранения",
+        "on-SD size": "размер на SD",
+        "On-flash history size": "История во flash",
+        "SD card": "SD-карта",
+        "Capacity Mb": "Объём, МБ",
+        "Free Mb": "Свободно, МБ",
+        "user data": "данные пользователя",
+        "File system": "Файловая система",
+        "Total capacity": "Общий объём",
+        "Free space": "Свободно",
+        "Config size": "Размер конфигурации",
+        "Scene size": "Размер сцен",
+        "Historical data size": "Размер истории",
+        "Zigbee devices": "Устройства Zigbee",
+        "Zigbee online": "Zigbee в сети",
+        "MQTT devices": "Устройства MQTT",
+        "MQTT online": "MQTT в сети",
+        "MQTT": "MQTT",
+        "Current mode": "Текущий режим",
+        "Active topics": "Активные топики",
+        "Web active connections": "Активные веб-подключения",
+        "Zigbee packets sent": "Пакетов Zigbee отправлено",
+        "MQTT packets sent": "Пакетов MQTT отправлено",
+        "Zigbee packets received": "Пакетов Zigbee получено",
+        "MQTT packets received": "Пакетов MQTT получено",
+        "Extender packets sent": "Пакетов расширителя отправлено",
+        "Extender packets received": "Пакетов расширителя получено",
+        "MQTT inbound connections": "Входящие MQTT",
+        "MQTT outbound connections": "Исходящие MQTT",
+        "Total inbound connections": "Всего входящих",
+        "Total outbound connections": "Всего исходящих",
+        "E-mail": "E-mail",
+        "E-mail status": "Статус e-mail",
+        "Last check": "Последняя проверка",
+        "Sent": "Отправлено",
+        "Queue": "Очередь",
+        "Online time": "Время работы",
+        "Router date / time": "Дата и время роутера",
+        "Master": "Хост",
+        "RF firmware": "Прошивка радио",
+        "WiFi": "Wi-Fi",
+        "Wi-Fi": "Wi-Fi",
+        "Signal": "Сигнал",
+        "Theme": "Тема",
+        "Light": "Светлая",
+        "Dark": "Тёмная",
+        "Language": "Язык",
+        "Full screen": "На весь экран",
+        "Exit full screen": "Выйти из полноэкранного режима",
+        "History": "История",
+        "Smooth": "Сглаживание",
+        "samples": "отсчётов",
+        "Range start": "Начало периода",
+        "Range end": "Конец периода",
+        "Previous period": "Предыдущий период",
+        "Next period": "Следующий период",
+        "No consoles are assigned to your account.": "Вам не назначено ни одной консоли.",
+        "No data": "Нет данных",
+        "No devices": "Нет устройств",
+        "No users": "Нет пользователей",
+        "Loading...": "Загрузка...",
+        "Loading…": "Загрузка…",
+        "Saved": "Сохранено",
+        "Save failed": "Не удалось сохранить",
+        "Delete failed": "Не удалось удалить",
+        "Command failed": "Команда не выполнена",
+        "Action target": "Цель действия",
+        "Action device": "Устройство действия",
+        "Device channel": "Канал устройства",
+        "Automation option": "Параметр автоматизации",
+        "Trigger device": "Устройство-триггер",
+        "Condition device": "Условие устройства",
+        "Unsaved changes": "Несохранённые изменения",
+        "Read-only": "Только чтение",
+        "Admin": "Администратор",
+        "Blocked": "Заблокирован",
+        "Roles": "Роли",
+        "Security": "Безопасность",
+        "Pair to host": "Привязать к хосту",
+        "Pair router": "Привязать роутер",
+        "Paired router": "Привязанный роутер",
+        "Discover": "Найти",
+        "Device parameters": "Параметры устройства",
+        "Configure device": "Настроить устройство",
+        "Device edit groups": "Группы настроек устройства",
+        "Setup": "Настройка",
+        "Settings": "Настройки",
+        "Update": "Обновление",
+        "Hardware": "Оборудование",
+        "Date and time": "Дата и время",
+        "Internal DB": "Внутренняя БД",
+        "Maintenance": "Обслуживание",
+        "Reboot": "Перезагрузка",
+        "REBOOT": "ПЕРЕЗАГРУЗКА",
+        "Confirm": "Подтвердить",
+        "Confirm reboot": "Подтвердить перезагрузку",
+        "Confirm delete": "Подтвердить удаление",
+        "Confirm reboot again": "Подтвердить перезагрузку ещё раз",
+        "Restore skipped devices": "Восстановить пропущенные устройства",
+        "Wrong passphrase": "Неверная фраза",
+        "Optional": "Необязательно",
+        "Left": "Слева",
+        "Right": "Справа",
+        "Top": "Сверху",
+        "Bottom": "Снизу",
+        "Center": "По центру",
+        "Horizontal align": "Горизонтальное выравнивание",
+        "Vertical align": "Вертикальное выравнивание",
+        "Gauge": "Индикатор",
+        "Vertical": "Вертикально",
+        "Remove": "Убрать",
+        "ON color": "Цвет ВКЛ",
+        "OFF color": "Цвет ВЫКЛ",
+        "Full backup options": "Параметры полного бэкапа",
+        "Full restore options": "Параметры полного восстановления",
+        "Snapshot URL": "URL снимка",
+        "Live URL": "URL трансляции",
+        "ONVIF": "ONVIF",
+        "Command": "Команда",
+        "IEEE": "IEEE",
+        "DEVICE CLASS": "КЛАСС УСТРОЙСТВА",
+        "Hist/delta": "История/дельта",
+        "Scroll tabs left": "Прокрутить вкладки влево",
+        "Scroll tabs right": "Прокрутить вкладки вправо",
+        "Delete selected zone": "Удалить выбранную зону",
+        "Remove selected pin": "Удалить выбранную точку",
+        "Remove selected element": "Удалить выбранный элемент",
+        "Floor height": "Высота этажа",
+        "Floor color": "Цвет пола",
+        "Wall thickness": "Толщина стены",
+        "Wall height": "Высота стены",
+        "Show title": "Показывать название",
+        "View scene": "Просмотр сцены",
+        "Camera": "Камера",
+        "User": "Пользователь",
+        "Administrator": "Администратор",
+        "Guest": "Гость",
+        "Owner": "Владелец",
+        "Family member": "Член семьи",
+        "Technician": "Техник",
+        "Blocked account": "Заблокированный аккаунт",
+        "Simple user": "Простой пользователь",
+        "Controls": "Управление",
+        "Monitor": "Мониторинг",
+        "Edit scene": "Изменить сцену",
+        "Delete scene": "Удалить сцену",
+        "Duplicate": "Дублировать",
+        "Rename": "Переименовать",
+        "Copy": "Копировать",
+        "Back": "Назад",
+        "Next": "Далее",
+        "Yes": "Да",
+        "No": "Нет",
+        "OK": "ОК",
+        "Try again": "Повторить",
+        "Retry": "Повторить",
+        "Details": "Подробности",
+        "Description": "Описание",
+        "Value": "Значение",
+        "Unit": "Единица",
+        "Default": "По умолчанию",
+        "Custom": "Другое",
+        "None": "Нет",
+        "Unknown": "Неизвестно",
+        "Error": "Ошибка",
+        "Warning": "Предупреждение",
+        "Success": "Готово"
+    };
+
+    function ruPlural(n, one, few, many) {
+        var mod10 = n % 10, mod100 = n % 100;
+        if (mod10 === 1 && mod100 !== 11) { return n + " " + one; }
+        if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) { return n + " " + few; }
+        return n + " " + many;
+    }
+    var PATTERNS = [
+        [/^(\d+)% free · (.+)$/, "$1% свободно · $2"],
+        [/^(\d+)d (\d+)h (\d+)m (\d+)s$/, "$1 д $2 ч $3 м $4 с"],
+        [/^(\d+) offline$/, "$1 не в сети"],
+        [/^(\d+) online$/, "$1 в сети"],
+        [/^(\d+) users?$/, function (m) { return m[1] + " " + ruPlural(Number(m[1]), "пользователь", "пользователя", "пользователей"); }],
+        [/^(\d+) devices?$/, function (m) { return m[1] + " устройств"; }],
+        [/^(\d+) topics$/, function (m) { return m[1] + " топиков"; }],
+        [/^(\d+) clients$/, function (m) { return m[1] + " клиентов"; }],
+        [/^last seen (.+)$/, "последняя связь $1"],
+        [/^Device · (.+)$/, "Устройство · $1"],
+        [/^Via (.+)$/, "Через $1"],
+        [/^Direct$/, "Напрямую"],
+        [/^(.+) is unreachable$/, "$1 недоступен"],
+        [/^(.+) battery (\d+)%$/, "$1: батарея $2%"],
+        [/^(.+) has never run$/, "$1 ещё не запускалась"],
+        [/^(\d+) topics · (\d+) clients$/, function (m) { return m[1] + " топиков · " + m[2] + " клиентов"; }],
+        [/^(.+) ingest · (\d+) MB heap$/, function (m) { return m[1] === "live" ? "потоковая запись" : m[1] + " ingest" + " · " + m[2] + " МБ heap"; }],
+        [/^(.*?) · (\d+) devices? needs? attention$/, function (m) { return m[1] + " · " + ruPlural(Number(m[2]), "устройство", "устройства", "устройств") + " требует внимания"; }],
+        [/^(\d+) device needs attention$/, function (m) { return ruPlural(Number(m[1]), "устройство", "устройства", "устройств") + " требует внимания"; }],
+        [/^(\d+) devices need attention$/, function (m) { return ruPlural(Number(m[1]), "устройство", "устройства", "устройств") + " требует внимания"; }],
+        [/^(\d+) spaces$/, "$1 помещений"],
+        [/^(\d+) armed$/, "$1 включено"],
+        [/^(\d+) open$/, "$1 открыто"],
+        [/^Delete user "(.+)"\?$/, "Удалить пользователя «$1»?"],
+        [/^Delete "(.+)"\?$/, "Удалить «$1»?"],
+        [/^Sign out of the control page\?$/, "Выйти из панели управления?"]
+    ];
+
+    var SKIP = "script,style,code,pre,textarea,.mdi,.mono,.log-viewer,[data-i18n-ignore],.atlas-activity-row .msg";
+    var textOriginals = new WeakMap();
+    var attrOriginals = new WeakMap();
+    var applying = false;
+    var lang = "en";
+
+    function normalize(value) {
+        return String(value == null ? "" : value).replace(/\s+/g, " ").trim();
+    }
+    function translateValue(value) {
+        if (!value) { return value; }
+        var lead = value.match(/^\s*/)[0];
+        var tail = value.match(/\s*$/)[0];
+        var core = value.trim();
+        if (!core) { return value; }
+        var translated = DICT_RU[core];
+        if (!translated && core.indexOf(", ") >= 0) {
+            var pieces = core.split(", ");
+            if (pieces.length > 1 && pieces.every(function (piece) { return Boolean(DICT_RU[piece]); })) {
+                translated = pieces.map(function (piece) { return DICT_RU[piece]; }).join(", ");
+            }
+        }
+        if (!translated) {
+            for (var i = 0; i < PATTERNS.length; i += 1) {
+                var match = core.match(PATTERNS[i][0]);
+                if (match) {
+                    translated = typeof PATTERNS[i][1] === "function" ? PATTERNS[i][1](match) : core.replace(PATTERNS[i][0], PATTERNS[i][1]);
+                    break;
+                }
+            }
+        }
+        return translated ? lead + translated + tail : value;
+    }
+    function skipped(node) {
+        var el = node.nodeType === 1 ? node : node.parentElement;
+        return !el || Boolean(el.closest(SKIP)) || Boolean(el.closest("[contenteditable='true']"));
+    }
+    function translateTextNode(node) {
+        if (skipped(node)) { return; }
+        if (!textOriginals.has(node)) { textOriginals.set(node, node.nodeValue); }
+        var source = textOriginals.get(node);
+        var next = translateValue(source);
+        if (node.nodeValue !== next) { node.nodeValue = next; }
+    }
+    function translateAttributes(el) {
+        if (!(el instanceof Element) || skipped(el)) { return; }
+        var attrs = ["placeholder", "title", "aria-label"];
+        if (!attrOriginals.has(el)) { attrOriginals.set(el, {}); }
+        var originals = attrOriginals.get(el);
+        attrs.forEach(function (attr) {
+            if (!el.hasAttribute(attr)) { return; }
+            if (!(attr in originals)) { originals[attr] = el.getAttribute(attr); }
+            var source = originals[attr];
+            var next = translateValue(source);
+            if (el.getAttribute(attr) !== next) { el.setAttribute(attr, next); }
+        });
+    }
+    function translateTree(root) {
+        if (!root) { return; }
+        if (root.nodeType === 3) { translateTextNode(root); return; }
+        if (root.nodeType !== 1 && root.nodeType !== 9) { return; }
+        if (root.nodeType === 1) { translateAttributes(root); }
+        var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+            acceptNode: function (node) {
+                if (node.nodeType === 3) { return skipped(node) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; }
+                return NodeFilter.FILTER_ACCEPT;
+            }
+        });
+        var node;
+        while ((node = walker.nextNode())) {
+            if (node.nodeType === 3) { translateTextNode(node); }
+            else { translateAttributes(node); }
+        }
+    }
+    function restoreTree(root) {
+        if (!root) { return; }
+        var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, null);
+        var node;
+        while ((node = walker.nextNode())) {
+            if (node.nodeType === 3 && textOriginals.has(node)) { node.nodeValue = textOriginals.get(node); }
+            if (node.nodeType === 1 && attrOriginals.has(node)) {
+                var originals = attrOriginals.get(node);
+                Object.keys(originals).forEach(function (attr) { if (node.hasAttribute(attr)) { node.setAttribute(attr, originals[attr]); } });
+            }
+        }
+    }
+    function updateToggles() {
+        var next = lang === "ru" ? "EN" : "RU";
+        var label = lang === "ru" ? "Switch to English" : "Переключить на русский";
+        document.querySelectorAll("#atlasLangToggle, #loginLangToggle, #userLangToggle").forEach(function (button) {
+            button.textContent = next;
+            button.setAttribute("aria-label", label);
+            button.setAttribute("title", label);
+        });
+    }
+    function readLangCookie() {
+        var match = document.cookie.match(/(?:^|;\s*)miniha\.lang=(en|ru)(?:;|$)/);
+        return match ? match[1] : null;
+    }
+    function writeLangCookie(value) {
+        document.cookie = "miniha.lang=" + value + "; path=/; max-age=31536000; SameSite=Lax";
+    }
+    function apply(nextLang) {
+        lang = nextLang === "ru" ? "ru" : "en";
+        if (lang === "ru") { document.documentElement.lang = "ru"; } else { document.documentElement.lang = "en"; }
+        writeLangCookie(lang);
+        applying = true;
+        if (lang === "ru") { translateTree(document.body); } else { restoreTree(document.body); }
+        var userPage = window.location.pathname.indexOf("/user") >= 0;
+        document.title = lang === "ru"
+            ? (userPage ? "Панели управления" : "Mini-HA — маршрутизатор")
+            : (userPage ? "Control consoles" : "Mini-HA router");
+        applying = false;
+        updateToggles();
+        document.dispatchEvent(new CustomEvent("miniha:language", { detail: { lang: lang } }));
+    }
+    function setLanguage(next) { apply(next); }
+    function init() {
+        var query = new URLSearchParams(window.location.search).get("lang");
+        var stored = readLangCookie();
+        if (!stored) {
+            try {
+                var legacy = localStorage.getItem("miniha.lang");
+                if (legacy === "ru" || legacy === "en") { stored = legacy; writeLangCookie(legacy); }
+            } catch (e) {}
+        }
+        var initial = query === "ru" || query === "en" ? query : stored || ((navigator.language || "").toLowerCase().indexOf("ru") === 0 ? "ru" : "en");
+        document.querySelectorAll("#atlasLangToggle, #loginLangToggle, #userLangToggle").forEach(function (button) {
+            button.addEventListener("click", function () { setLanguage(lang === "ru" ? "en" : "ru"); });
+        });
+        apply(initial);
+        var observer = new MutationObserver(function (mutations) {
+            if (applying || lang !== "ru") { return; }
+            applying = true;
+            mutations.forEach(function (mutation) {
+                if (mutation.type === "childList") {
+                    mutation.addedNodes.forEach(function (node) {
+                        if (node.nodeType === 3) { textOriginals.set(node, node.nodeValue); translateTextNode(node); }
+                        else { translateTree(node); }
+                    });
+                } else if (mutation.type === "characterData") {
+                    if (!skipped(mutation.target)) {
+                        var previous = textOriginals.get(mutation.target);
+                        if (previous != null && translateValue(previous) === mutation.target.nodeValue) { return; }
+                        textOriginals.set(mutation.target, mutation.target.nodeValue);
+                        translateTextNode(mutation.target);
+                    }
+                } else if (mutation.type === "attributes") {
+                    var originals = attrOriginals.get(mutation.target) || {};
+                    var attr = mutation.attributeName;
+                    if (originals[attr] != null && translateValue(originals[attr]) === mutation.target.getAttribute(attr)) { return; }
+                    translateAttributes(mutation.target);
+                }
+            });
+            applying = false;
+        });
+        observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "title", "aria-label"] });
+        window.atlasI18n = { t: translateValue, setLang: setLanguage, getLang: function () { return lang; }, apply: function () { apply(lang); } };
+    }
+    if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", init); } else { init(); }
+})();
+
+</script>
 </body>
 </html>

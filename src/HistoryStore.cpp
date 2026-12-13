@@ -19,6 +19,7 @@ constexpr size_t kReportableValueTextMaxChars = kHistoryValueTextMaxChars;
 #if defined(BOARD_HOST_P4)
 #include <SD_MMC.h>
 #endif
+#include "HostCrashForensics.h"
 #include <esp_heap_caps.h>
 #endif
 
@@ -3105,6 +3106,12 @@ bool HistoryStore::applySnapshot(const uint8_t *bytes, size_t len) {
 }
 
 bool HistoryStore::persistSnapshot() {
+#if !defined(HISTORY_STORE_UNIT_TEST)
+    HostForensicsScope forensics(
+        HOST_FORENSICS_HISTORY_PERSIST_START,
+        HOST_FORENSICS_HISTORY_PERSIST_END
+    );
+#endif
     if (!available()) {
         historyLogWarning("History persistSnapshot: store unavailable");
         return false;
@@ -3789,6 +3796,10 @@ bool HistoryStore::restoreSnapshotStreaming() {
 
 bool HistoryStore::restoreSnapshot() {
 #if !defined(HISTORY_STORE_UNIT_TEST)
+    HostForensicsScope forensics(
+        HOST_FORENSICS_HISTORY_RESTORE_START,
+        HOST_FORENSICS_HISTORY_RESTORE_END
+    );
     // Prefer streaming: live slab already occupies PSRAM; a second full-file copy often OOMs.
     if (restoreSnapshotStreaming()) {
         if (persistOnSd() || persistOnFlash()) {

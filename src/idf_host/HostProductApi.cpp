@@ -12,6 +12,7 @@
 #include "FirmwareOta.h"
 #include "HistoryStore.h"
 #include "HostAuth.h"
+#include "HostCrashForensics.h"
 #include "HostDeviceCommand.h"
 #include "HostDeviceSearch.h"
 #include "HostHttpServer.h"
@@ -1460,8 +1461,8 @@ static esp_err_t handleInterconnectPost(httpd_req_t *request) {
     String action;
     if (extractJsonString(body.c_str(), "action", action)) {
         if (action == "startPairWait") {
-            if (s_interconnect->settings().role != InterconnectRoleRepeater) {
-                return sendText(request, "400 Bad Request", "text/plain", "Pair wait is Repeater-only");
+            if (s_interconnect->settings().role != InterconnectRoleExtender) {
+                return sendText(request, "400 Bad Request", "text/plain", "Pair wait is Extender-only (Repeater)");
             }
             if (!hostInterconnectStartPairingWait()) {
                 return sendText(request, "500 Internal Server Error", "text/plain", "Failed to start pair wait");
@@ -1628,10 +1629,10 @@ static esp_err_t handleInterconnectPost(httpd_req_t *request) {
         return sendText(request, "400 Bad Request", "text/plain", "Need role");
     }
     InterconnectRole role = InterconnectRoleMain;
-    if (roleText == "Repeater") {
-        role = InterconnectRoleRepeater;
+    if (roleText == "Extender" || roleText == "Repeater") {
+        role = InterconnectRoleExtender;
     } else if (roleText != "Main") {
-        return sendText(request, "400 Bad Request", "text/plain", "role must be Main or Repeater");
+        return sendText(request, "400 Bad Request", "text/plain", "role must be Main or Extender (Repeater)");
     }
     if (!extractJsonInt(body.c_str(), "port", port) || port <= 0 || port > 65535) {
         return sendText(request, "400 Bad Request", "text/plain", "Need port");
@@ -2045,10 +2046,10 @@ static esp_err_t handleHardwarePost(httpd_req_t *request) {
     const bool haveWsBroadcastRateLimitMs =
         extractJsonInt(body.c_str(), "wsBroadcastRateLimitMs", wsBroadcastRateLimitMs);
     int timeZoneUtcOffsetMin = s_settings->timeZoneUtcOffsetMin();
-    const bool isRepeaterRole =
-        s_interconnect != nullptr && s_interconnect->settings().role == InterconnectRoleRepeater;
+    const bool isExtenderRole =
+        s_interconnect != nullptr && s_interconnect->settings().role == InterconnectRoleExtender;
     const bool haveTimeZoneUtcOffsetMin =
-        !isRepeaterRole && extractJsonInt(body.c_str(), "timeZoneUtcOffsetMin", timeZoneUtcOffsetMin);
+        !isExtenderRole && extractJsonInt(body.c_str(), "timeZoneUtcOffsetMin", timeZoneUtcOffsetMin);
     if (haveHistoryDays) {
         historyMaxStoreDays = clampSignedToRange(
             historyMaxStoreDays,
@@ -2251,10 +2252,10 @@ static esp_err_t handleDatetimePost(httpd_req_t *request) {
         return ESP_OK;
     }
     int timeZoneUtcOffsetMin = s_settings->timeZoneUtcOffsetMin();
-    const bool isRepeaterRole =
-        s_interconnect != nullptr && s_interconnect->settings().role == InterconnectRoleRepeater;
+    const bool isExtenderRole =
+        s_interconnect != nullptr && s_interconnect->settings().role == InterconnectRoleExtender;
     const bool haveTimeZone =
-        !isRepeaterRole && extractJsonInt(body.c_str(), "timeZoneUtcOffsetMin", timeZoneUtcOffsetMin);
+        !isExtenderRole && extractJsonInt(body.c_str(), "timeZoneUtcOffsetMin", timeZoneUtcOffsetMin);
     if (haveTimeZone) {
         const int16_t clampedTimeZone =
             SettingsManager::clampTimeZoneUtcOffsetMin(timeZoneUtcOffsetMin);
@@ -2449,26 +2450,36 @@ bool hostProductBegin(void) {
 
     s_settings = new SettingsManager();
     s_settings->readSettings();
-    s_settings->loadDeviceFile();
+
+    // Load interconnect early so Extender can skip devices, history, and other configs
+    // (Arduino main.cpp parity).
+    s_interconnect = new InterconnectStore();
+    s_interconnect->begin(true);
+    const bool loadOperatorFeatureStores =
+        s_interconnect->settings().role != InterconnectRoleExtender;
+    if (loadOperatorFeatureStores) {
+        s_settings->loadDeviceFile();
+    } else {
+        s_settings->deviceMap()->clearAll();
+        LOGGER.info("Device list skipped on Extender");
+    }
 
     s_users = new UserStore();
     s_users->begin(true);
 
     s_consoles = new ConsoleStore();
-    s_consoles->begin(true);
+    s_consoles->begin(loadOperatorFeatureStores);
 
     s_automations = new AutomationStore();
     s_automations->setDeviceMap(s_settings->deviceMap());
-    s_automations->begin(true);
+    s_automations->begin(loadOperatorFeatureStores);
 
     s_scenes = new SceneStore();
-    s_scenes->begin(true);
+    s_scenes->begin(loadOperatorFeatureStores);
 
     s_cameras = new CameraStore();
-    s_cameras->begin(true);
+    s_cameras->begin(loadOperatorFeatureStores);
 
-    s_interconnect = new InterconnectStore();
-    s_interconnect->begin(true);
     s_routerIc = new RouterInterconnect(s_interconnect);
     hostInterconnectMainSetRouter(s_routerIc);
     s_routerIc->setLiveChangedHandler([]() {
@@ -2493,52 +2504,72 @@ bool hostProductBegin(void) {
     }
 
     s_history = new HistoryStore();
-    if (!s_history->begin(s_settings->historyMaxSizeKiB(), s_settings->historyEntrySize())) {
-        LOGGER.warning("History store slab unavailable");
-    } else {
-        s_history->setRetention(
-            s_settings->historyMaxStoreDays(),
-            s_settings->historySweepIntervalMin()
-        );
-        s_history->setSdBackend(&s_sdCard);
-        s_history->setDeviceMap(s_settings->deviceMap());
-        s_history->setSdBackupIntervalMin(s_settings->historySdBackupIntervalMin());
-        s_history->setFlashPersist(
-            s_settings->historyPersistFlash(),
-            s_settings->historyFlashBackupIntervalMin()
-        );
-        ZIGBEE_SPI_PROXY.setHistoryStore(s_history);
-        // Arduino: persistSnapshot in setPreRestartHandler before ESP.restart.
-        // Without this, full-restore imports RAM-only then reboot wipes history.
-        s_settings->setPreRestartHandler([]() {
-            if (s_history == nullptr || !s_history->available()) {
-                return;
-            }
-            if (!s_history->persistSnapshot()) {
-                LOGGER.warning("History snapshot flush skipped or failed");
-            } else {
-                LOGGER.info(
-                    s_history->persistOnSd()
-                        ? "History snapshot saved to SD before restart"
-                        : "History snapshot saved to LittleFS before restart"
+    if (loadOperatorFeatureStores) {
+        if (!s_history->begin(s_settings->historyMaxSizeKiB(), s_settings->historyEntrySize())) {
+            LOGGER.warning("History store slab unavailable");
+        } else {
+            {
+                const size_t freeInternal =
+                    heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+                const size_t freeSpiram = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+                const size_t largestSpiram =
+                    heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM);
+                ESP_LOGI(
+                    kLogTag,
+                    "After history begin: freeInternal=%u freeSPIRAM=%u largestSPIRAM=%u historyKiB=%u",
+                    (unsigned)freeInternal,
+                    (unsigned)freeSpiram,
+                    (unsigned)largestSpiram,
+                    (unsigned)s_settings->historyMaxSizeKiB()
                 );
             }
-        });
+            s_history->setRetention(
+                s_settings->historyMaxStoreDays(),
+                s_settings->historySweepIntervalMin()
+            );
+            s_history->setSdBackend(&s_sdCard);
+            s_history->setDeviceMap(s_settings->deviceMap());
+            s_history->setSdBackupIntervalMin(s_settings->historySdBackupIntervalMin());
+            s_history->setFlashPersist(
+                s_settings->historyPersistFlash(),
+                s_settings->historyFlashBackupIntervalMin()
+            );
+            ZIGBEE_SPI_PROXY.setHistoryStore(s_history);
 #if !defined(BOARD_HOST_P4)
-        // S3: LittleFS/flash persist — restore now. P4 waits for SD probe.
-        if (s_history->snapshotFilePresent()) {
-            if (s_history->restoreSnapshot()) {
-                LOGGER.info("History snapshot restored from LittleFS");
-            } else {
-                LOGGER.warning("History snapshot restore failed; discarding");
-                s_history->discardSnapshotFile();
+            // S3: LittleFS/flash persist — restore now. P4 waits for SD probe.
+            if (s_history->snapshotFilePresent()) {
+                if (s_history->restoreSnapshot()) {
+                    LOGGER.info("History snapshot restored from LittleFS");
+                } else {
+                    LOGGER.warning("History snapshot restore failed; discarding");
+                    s_history->discardSnapshotFile();
+                }
             }
-        }
-        s_history->syncSeriesFromDevices(s_settings->deviceMap());
-        ZIGBEE_SPI_PROXY.retainRegisteredTelemetry(s_settings->deviceMap());
-        ZIGBEE_SPI_PROXY.seedLiveCacheFromHistory(s_history);
+            s_history->syncSeriesFromDevices(s_settings->deviceMap());
+            ZIGBEE_SPI_PROXY.retainRegisteredTelemetry(s_settings->deviceMap());
+            ZIGBEE_SPI_PROXY.seedLiveCacheFromHistory(s_history);
 #endif
+        }
+    } else {
+        LOGGER.info("History store skipped on Extender");
+        ZIGBEE_SPI_PROXY.retainRegisteredTelemetry(s_settings->deviceMap());
     }
+    // Arduino: persistSnapshot in setPreRestartHandler before ESP.restart.
+    // Without this, full-restore imports RAM-only then reboot wipes history.
+    s_settings->setPreRestartHandler([]() {
+        if (s_history == nullptr || !s_history->available()) {
+            return;
+        }
+        if (!s_history->persistSnapshot()) {
+            LOGGER.warning("History snapshot flush skipped or failed");
+        } else {
+            LOGGER.info(
+                s_history->persistOnSd()
+                    ? "History snapshot saved to SD before restart"
+                    : "History snapshot saved to LittleFS before restart"
+            );
+        }
+    });
 
     s_emailSender = new EmailSender(s_settings);
     s_automationEngine = new AutomationEngine();
@@ -2817,6 +2848,83 @@ static size_t littleFsConfigSizeBytes() {
         + littleFsFileSizeBytes(SCENES_STORE_PATH);
 }
 
+static void appendHostDiagnosticsJson(PsramJsonBuffer *out) {
+    HostForensicsSnapshot snapshot = {};
+    hostForensicsSnapshot(&snapshot);
+    char digits[32];
+    *out += "{\"resetReason\":\"";
+    appendJsonEscaped(*out, hostForensicsResetReasonLabel(), 64);
+    *out += "\",\"resetReasonCode\":";
+    snprintf(digits, sizeof(digits), "%d", snapshot.resetReason);
+    *out += digits;
+    *out += ",\"resetReasonRaw\":{\"core0\":";
+    snprintf(digits, sizeof(digits), "%lu", (unsigned long)snapshot.resetRawCore0);
+    *out += digits;
+    *out += ",\"core1\":";
+    snprintf(digits, sizeof(digits), "%lu", (unsigned long)snapshot.resetRawCore1);
+    *out += digits;
+    *out += "},\"recordValid\":";
+    *out += snapshot.recordValid ? "true" : "false";
+    *out += ",\"bootCount\":";
+    snprintf(digits, sizeof(digits), "%lu", (unsigned long)snapshot.bootCount);
+    *out += digits;
+    *out += ",\"lastUptimeMs\":";
+    if (snapshot.recordValid) {
+        snprintf(digits, sizeof(digits), "%lu", (unsigned long)snapshot.lastUptimeMs);
+        *out += digits;
+    } else {
+        *out += "null";
+    }
+    *out += ",\"stallCount\":";
+    snprintf(digits, sizeof(digits), "%u", (unsigned)snapshot.stallCount);
+    *out += digits;
+    *out += ",\"worstGapMs\":";
+    snprintf(digits, sizeof(digits), "%u", (unsigned)snapshot.worstGapMs);
+    *out += digits;
+    *out += ",\"episodes\":[";
+    for (size_t index = 0; index < snapshot.episodeCount; index++) {
+        const HostForensicsEpisodeView &episode = snapshot.episodes[index];
+        if (index > 0) {
+            *out += ",";
+        }
+        *out += "{\"startMs\":";
+        snprintf(digits, sizeof(digits), "%lu", (unsigned long)episode.startMs);
+        *out += digits;
+        *out += ",\"endMs\":";
+        snprintf(digits, sizeof(digits), "%lu", (unsigned long)episode.endMs);
+        *out += digits;
+        *out += ",\"gapMs\":";
+        snprintf(digits, sizeof(digits), "%u", (unsigned)episode.gapMs);
+        *out += digits;
+        *out += ",\"count\":";
+        snprintf(digits, sizeof(digits), "%u", (unsigned)episode.count);
+        *out += digits;
+        *out += ",\"complete\":";
+        *out += episode.complete ? "true" : "false";
+        *out += ",\"lastCode\":\"";
+        appendJsonEscaped(*out, hostForensicsCodeName(episode.lastCode), 48);
+        *out += "\"}";
+    }
+    *out += "],\"onset\":[";
+    for (size_t index = 0; index < snapshot.onsetCount; index++) {
+        if (index > 0) {
+            *out += ",";
+        }
+        *out += "\"";
+        appendJsonEscaped(*out, hostForensicsCodeName(snapshot.onsetCodes[index]), 48);
+        *out += "\"";
+    }
+    *out += "]";
+    uint32_t coredumpSize = 0;
+    const bool coredumpPresent = hostForensicsCoredumpInfo(&coredumpSize);
+    *out += ",\"coredump\":{\"present\":";
+    *out += coredumpPresent ? "true" : "false";
+    *out += ",\"size\":";
+    snprintf(digits, sizeof(digits), "%lu", (unsigned long)coredumpSize);
+    *out += digits;
+    *out += "}}";
+}
+
 bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
     if (out == nullptr) {
         return false;
@@ -2824,6 +2932,7 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
     out->clear();
     out->requireExternalMemory();
     if (!out->reserve(2048)) {
+        hostLogJsonAllocOom("gateway_status.reserve");
         return false;
     }
 
@@ -2971,23 +3080,23 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
     snprintf(digits, sizeof(digits), "%lu", (unsigned long)hostMqttProductClientPacketsTx());
     *out += digits;
     {
-        uint32_t repeaterPacketsTx = 0;
-        uint32_t repeaterPacketsRx = 0;
+        uint32_t extenderPacketsTx = 0;
+        uint32_t extenderPacketsRx = 0;
         if (s_interconnect != nullptr && s_interconnect->settings().role == InterconnectRoleMain) {
             for (int peerIndex = 0; peerIndex < INTERCONNECT_MAX_REPEATERS; peerIndex++) {
                 const InterconnectPeer *peer = s_interconnect->peerAt(peerIndex);
                 if (peer == nullptr || !peer->used) {
                     continue;
                 }
-                repeaterPacketsTx += peer->packetsOut;
-                repeaterPacketsRx += peer->packetsIn;
+                extenderPacketsTx += peer->packetsOut;
+                extenderPacketsRx += peer->packetsIn;
             }
         }
-        *out += ",\"repeaterPacketsTx\":";
-        snprintf(digits, sizeof(digits), "%lu", (unsigned long)repeaterPacketsTx);
+        *out += ",\"extenderPacketsTx\":";
+        snprintf(digits, sizeof(digits), "%lu", (unsigned long)extenderPacketsTx);
         *out += digits;
-        *out += ",\"repeaterPacketsRx\":";
-        snprintf(digits, sizeof(digits), "%lu", (unsigned long)repeaterPacketsRx);
+        *out += ",\"extenderPacketsRx\":";
+        snprintf(digits, sizeof(digits), "%lu", (unsigned long)extenderPacketsRx);
         *out += digits;
     }
     *out += ",\"version\":\"";
@@ -3250,11 +3359,15 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
     } else {
         *out += "null";
     }
+    *out += ",\"diagnostics\":";
+    appendHostDiagnosticsJson(out);
     *out += "}";
     return out->ok();
 }
 
 void hostProductTick(void) {
+    const bool hostIsExtender =
+        s_interconnect != nullptr && s_interconnect->settings().role == InterconnectRoleExtender;
     STATUS_RGB.service();
     s_cpuUsage.sample();
     ZIGBEE_SPI_PROXY.pumpOnlineWindows();
@@ -3268,16 +3381,16 @@ void hostProductTick(void) {
         }
     }
     STATUS_RGB.setUpdateHeld(FIRMWARE_OTA.busy());
-    if (s_automationEngine != nullptr) {
+    if (s_automationEngine != nullptr && !hostIsExtender) {
         s_automationEngine->tick();
     }
-    if (s_emailSender != nullptr) {
+    if (s_emailSender != nullptr && !hostIsExtender) {
         s_emailSender->tick();
     }
-    if (s_history != nullptr) {
+    if (s_history != nullptr && !hostIsExtender) {
         s_history->loop();
     }
-    if (s_cameras != nullptr) {
+    if (s_cameras != nullptr && !hostIsExtender) {
         s_cameras->tickDiscovery();
     }
     if (s_consoles != nullptr) {
@@ -3309,9 +3422,7 @@ void hostProductTick(void) {
     }
     if (!s_hostPreparationLatched && wifiUsable && INTER_CHIP_HOST.isNormal()) {
         s_hostPreparationLatched = true;
-        const bool isRepeater =
-            s_interconnect != nullptr && s_interconnect->settings().role == InterconnectRoleRepeater;
-        if (s_emailSender != nullptr && !isRepeater) {
+        if (s_emailSender != nullptr && !hostIsExtender) {
             s_emailSender->requestAccountCheck();
         }
     }

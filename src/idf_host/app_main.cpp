@@ -2,6 +2,7 @@
 #include "FirmwareOta.h"
 #include "HostDeviceCommand.h"
 #include "HostDeviceSearch.h"
+#include "HostCrashForensics.h"
 #include "HostFs.h"
 #include "HostHttpServer.h"
 #include "HostInterconnectMain.h"
@@ -203,6 +204,10 @@ static void hostServiceTask(void * /*argument*/) {
 }
 
 extern "C" void app_main(void) {
+    // Must run before slave reset and filesystem bring-up so slow/failing init
+    // cannot destroy the retained record.
+    hostForensicsEarlyInit();
+
     ESP_LOGI(kLogTag, "ESP-IDF host bring-up %s", FIRMWARE_VERSION);
 
     hostResetSlaveSynchronous();
@@ -217,6 +222,10 @@ extern "C" void app_main(void) {
     if (!hostProductBegin()) {
         ESP_LOGE(kLogTag, "Product stores failed to start");
     }
+
+    // Logging/product init is ready: report the previous boot, reset cause, and
+    // the one-shot interrupt inventory.
+    hostForensicsReportBoot();
 
     beginWifiFromSettings();
     hostProductProbeSdAfterWifi();
@@ -279,6 +288,8 @@ extern "C" void app_main(void) {
     }
 
     hostServicesBegin();
+    // CPU1 heartbeat + CPU0 stall monitor; recording needs no heap after this.
+    hostForensicsStartMonitors();
     // Pair-wait is operator-started only (Interconnection → startPairWait).
     // Do not arm the countdown/LED6 blink on every boot.
     STATUS_RGB.setInterconnectPairingBlink(false);

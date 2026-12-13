@@ -1,0 +1,109 @@
+{
+  "generatedAt": "2026-12-12T16:21:08.183Z",
+  "results": [
+    {
+      "name": "navigation has no inset accent bar",
+      "ok": true,
+      "detail": "none"
+    },
+    {
+      "name": "navigation exposes aria-current",
+      "ok": true,
+      "detail": "page"
+    },
+    {
+      "name": "rooms use domain controls",
+      "ok": true
+    },
+    {
+      "name": "rooms have no rendered arc gauges",
+      "ok": true
+    },
+    {
+      "name": "status has summary-first hierarchy",
+      "ok": true
+    },
+    {
+      "name": "device register has search and filters",
+      "ok": true
+    },
+    {
+      "name": "offline filter narrows the register",
+      "ok": true
+    },
+    {
+      "name": "destructive restore is hidden behind More actions",
+      "ok": true
+    },
+    {
+      "name": "automation rows expose a readable rule summary",
+      "ok": true
+    },
+    {
+      "name": "automation editor uses When/If/Then semantics",
+      "ok": true,
+      "detail": "Rule, When, When a device changes, If, Then"
+    },
+    {
+      "name": "automation text inputs are content-aware",
+      "ok": true,
+      "detail": "1030,988,918.015625,960.015625,960.015625,960.015625"
+    },
+    {
+      "name": "device editor has a collapsed advanced section",
+      "ok": true
+    },
+    {
+      "name": "device fields are not stretched across the dialog",
+      "ok": true,
+      "detail": "456,456,456,456,456"
+    },
+    {
+      "name": "operator page has no page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "simple dashboard has one clear title",
+      "ok": true
+    },
+    {
+      "name": "simple dashboard uses domain controls",
+      "ok": true
+    },
+    {
+      "name": "simple dashboard has no arc gauges",
+      "ok": true
+    },
+    {
+      "name": "simple dashboard has no page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390px overview has no horizontal overflow",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "390px devices has no horizontal overflow",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "390px place has no horizontal overflow",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "390px automation has no horizontal overflow",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "390px status has no horizontal overflow",
+      "ok": true,
+      "detail": "0"
+    }
+  ]
+}

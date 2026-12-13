@@ -1,0 +1,111 @@
+{
+ "generatedAt": "2026-12-12T13:52:12.108Z",
+ "checks": 21,
+ "results": [
+  {
+   "label": "light-ru-overview",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "light-ru-devices",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "light-ru-place",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "light-ru-automation",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "light-ru-system",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "light-ru-network",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "light-ru-security",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "light-ru-account",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "dark-en-overview",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "dark-en-devices",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "dark-en-automation",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "dark-en-system",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "ru-overview-390",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "ru-devices-390",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "ru-devices-834",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "ru-login",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "ru-device-dialog",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "ru-user-dialog",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "ru-palette",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "ru-simple-user",
+   "errors": [],
+   "violations": []
+  },
+  {
+   "label": "ru-simple-user-390",
+   "errors": [],
+   "violations": []
+  }
+ ]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "mini-ha-design-harness",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Development-only browser tooling for the Mini-HA router design harness",
+  "type": "module",
+  "scripts": {
+    "capture": "node capture.mjs",
+    "audit": "node audit.mjs",
+    "diff": "node visual-diff.mjs"
+  },
+  "dependencies": {
+    "axe-core": "4.11.0",
+    "pixelmatch": "7.1.0",
+    "pngjs": "7.0.0"
+  },
+  "devDependencies": {
+    "@phosphor-icons/core": "^2.1.1",
+    "playwright": "1.57.0"
+  }
+}

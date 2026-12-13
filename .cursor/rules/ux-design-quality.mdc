@@ -1,0 +1,70 @@
+---
+description: Mini-HA app-wide UX, domain-control and visual-quality rules
+alwaysApply: true
+---
+
+# Mini-HA UX quality rules
+
+These rules are persistent for every future UI change in this project. They do
+not override the existing behavior, permission, firmware, sync-page or
+login/flash rules.
+
+## Rejected patterns
+
+- **No colored left-edge navigation accents.** No `inset 2px 0` accent bar,
+  `border-left` accent strip, rounded active pseudo-element or gradient
+  selection indicator on sidebar/navigation/search results. Use background
+  contrast, weight and icon color. Keep visible `:focus-visible`.
+- **No speedometer/radial gauges for ordinary device state.** Curtain/blind
+  position, brightness, battery, temperature, humidity and signal must not be
+  represented by an arc/dial unless a documented task proves the advantage.
+  Use a compact numeric reading, a linear position/brightness slider, and
+  Open/Stop/Close where the command contract supports them.
+- **No unjustified full-width control.** Short numbers, selects and identifiers
+  must not stretch across a dialog or viewport. Tables and text areas may span.
+- **No admin-only navigation accent/pill.** Group navigation by user intent;
+  do not add a colored decorative marker to every selected row.
+- **No generic card-inside-card composition** unless it expresses a real object
+  boundary. Prefer spacing, type and dividers.
+
+## Domain controls
+
+- Derive controls from actual device capabilities and API contracts. Do not
+  invent mode/position/color commands.
+- Cover position uses `moveto=<0..100>` only because the Zigbee command parser
+  supports it; brightness uses the existing level path; lock status is read-only
+  because no lock command contract was found.
+- New device controls must be implemented for **both** `data/index.html` Place
+  and `data/user.html`, with shared appearance in `data/css/all.css`.
+- Show confirmed vs pending/failed command feedback. Never claim success before
+  a successful response or live state update.
+- Respect `controlDevices`/admin permissions and keep monitor users read-only.
+
+## Screen quality
+
+- Every screen must have one clear primary task and a visible hierarchy between
+  Level 1 state/action, Level 2 context and Level 3 technical configuration.
+- Complex technical settings go behind a labelled disclosure (`details`), with
+  an indicator when non-default values exist.
+- Tables: keep a search/filter path for >20 rows; mark offline/unknown status
+  explicitly and never show a stale operational state as current when offline.
+- Room/dashboard composition must fill its reading width with content-aware
+  grids; do not leave accidental dead columns or stretch every card.
+- Status scopes must be explicit: availability, operational state, configuration
+  state and infrastructure health are different claims.
+
+## Validation workflow
+
+1. Review all supported roles: owner, manager, member, viewer, simple user.
+2. Use the mock scenarios (`default`, `dense`, `content-stress`, `empty`,
+   `domain-cover-mid`, `domain-command-failed`, permission roles).
+3. Capture desktop, tablet and mobile before calling a screen complete.
+4. Run axe and keyboard checks; no `button-name`, `label`, `select-name`,
+   landmark or focus-regression.
+5. Verify command payloads and config round-trips; never mutate production.
+6. Check both RU and EN, including long labels.
+7. Do not claim independent visual approval unless an independent vision review
+   actually ran; native rendering review must be stated honestly.
+8. Update `.design/reports/screens/*` and `.design/reports/progress.md`.
+
+Rejected-pattern regression: run `node tools/design-harness/ux-regression.mjs`.

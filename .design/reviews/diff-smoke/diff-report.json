@@ -1,0 +1,161 @@
+{
+ "generatedAt": "2026-12-12T11:36:59.410Z",
+ "before": "/Users/dmitrijizgagin/Documents/deepseek-harness/default-workspace/SmartHomeRouter/.design/screenshots/before/desktop",
+ "after": "/tmp/dh/diffbase",
+ "threshold": 0.12,
+ "compared": 21,
+ "changed": 0,
+ "identical": 21,
+ "missing": 0,
+ "sizeChanged": 0,
+ "new": 0,
+ "rows": [
+  {
+   "name": "default__account.png",
+   "status": "identical",
+   "changedPixels": 0,
+   "totalPixels": 1296000,
+   "changedPercent": 0
+  },
+  {
+   "name": "default__automation.png",
+   "status": "identical",
+   "changedPixels": 0,
+   "totalPixels": 1296000,
+   "changedPercent": 0
+  },
+  {
+   "name": "default__cameras.png",
+   "status": "identical",
+   "changedPixels": 0,
+   "totalPixels": 1296000,
+   "changedPercent": 0
+  },
+  {
+   "name": "default__consoles.png",
+   "status": "identical",
+   "changedPixels": 0,
+   "totalPixels": 1296000,
+   "changedPercent": 0
+  },
+  {
+   "name": "default__devices.png",
+   "status": "identical",
+   "changedPixels": 0,
+   "totalPixels": 1296000,
+   "changedPercent": 0
+  },
+  {
+   "name": "default__interconnect.png",
+   "status": "identical",
+   "changedPixels": 0,
+   "totalPixels": 1296000,
+   "changedPercent": 0
+  },
+  {
+   "name": "default__network-mqtt.png",
+   "status": "identical",
+   "changedPixels": 0,
+   "totalPixels": 1296000,
+   "changedPercent": 0
+  },
+  {
+   "name": "default__network-wifi.png",
+   "status": "identical",
+   "changedPixels": 0,
+   "totalPixels": 1296000,
+   "changedPercent": 0
+  },
+  {
+   "name": "default__network-zigbee.png",
+   "status": "identical",
+   "changedPixels": 0,
+   "totalPixels": 1296000,
+   "changedPercent": 0
+  },
+  {
+   "name": "default__network.png",
+   "status": "identical",
+   "changedPixels": 0,
+   "totalPixels": 1296000,
+   "changedPercent": 0
+  },
+  {
+   "name": "default__place.png",
+   "status": "identical",
+   "changedPixels": 0,
+   "totalPixels": 1296000,
+   "changedPercent": 0
+  },
+  {
+   "name": "default__scenes.png",
+   "status": "identical",
+   "changedPixels": 0,
+   "totalPixels": 1296000,
+   "changedPercent": 0
+  },
+  {
+   "name": "default__security.png",
+   "status": "identical",
+   "changedPixels": 0,
+   "totalPixels": 1296000,
+   "changedPercent": 0
+  },
+  {
+   "name": "default__status.png",
+   "status": "identical",
+   "changedPixels": 0,
+   "totalPixels": 1296000,
+   "changedPercent": 0
+  },
+  {
+   "name": "default__system-date-time.png",
+   "status": "identical",
+   "changedPixels": 0,
+   "totalPixels": 1296000,
+   "changedPercent": 0
+  },
+  {
+   "name": "default__system-hardware.png",
+   "status": "identical",
+   "changedPixels": 0,
+   "totalPixels": 1296000,
+   "changedPercent": 0
+  },
+  {
+   "name": "default__system-internal-db.png",
+   "status": "identical",
+   "changedPixels": 0,
+   "totalPixels": 1296000,
+   "changedPercent": 0
+  },
+  {
+   "name": "default__system-log.png",
+   "status": "identical",
+   "changedPixels": 0,
+   "totalPixels": 1296000,
+   "changedPercent": 0
+  },
+  {
+   "name": "default__system-maintenance.png",
+   "status": "identical",
+   "changedPixels": 0,
+   "totalPixels": 1296000,
+   "changedPercent": 0
+  },
+  {
+   "name": "default__system-update.png",
+   "status": "identical",
+   "changedPixels": 0,
+   "totalPixels": 1296000,
+   "changedPercent": 0
+  },
+  {
+   "name": "default__system.png",
+   "status": "identical",
+   "changedPixels": 0,
+   "totalPixels": 1296000,
+   "changedPercent": 0
+  }
+ ]
+}

@@ -1,4 +1,5 @@
 #include "CameraStore.h"
+#include "HostCrashForensics.h"
 #include "JsonField.h"
 #include "Logger.h"
 #include "OnvifClient.h"
@@ -2808,6 +2809,10 @@ PsramJsonBuffer CameraStore::testSnapshotsJson(const char *jsonBody) const {
 }
 
 uint8_t *CameraStore::fetchSnapshotJpeg(const char *cameraId, uint8_t channel, size_t *outSize) {
+    HostForensicsScope forensics(
+        HOST_FORENSICS_CAMERA_FETCH_START,
+        HOST_FORENSICS_CAMERA_FETCH_END
+    );
     if (outSize != nullptr) {
         *outSize = 0;
     }

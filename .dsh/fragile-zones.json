@@ -1,0 +1,50 @@
+{
+  "zones": [
+    {
+      "id": "slave-spi-ota",
+      "title": "SPI programming of the slave firmware image",
+      "hardPaths": [
+        "src/FirmwareOta.cpp",
+        "include/FirmwareOta.h"
+      ],
+      "influencePaths": [
+        "include/SpiProtocol.h",
+        "src/idf_slave/InterChipHostStub.cpp",
+        "include/InterChipHost.h",
+        "src/InterChipSlave.cpp",
+        "include/InterChipSlave.h",
+        "include/idf_compat/Update.h"
+      ]
+    },
+    {
+      "id": "firmware-update-process",
+      "title": "Full joined firmware update pipeline",
+      "includesZones": ["slave-spi-ota"],
+      "hardPaths": [
+        "src/FirmwareOta.cpp",
+        "include/FirmwareOta.h",
+        "src/JoinedFirmwareZip.cpp",
+        "include/JoinedFirmwareZip.h",
+        "scripts/firmware_join.py",
+        "scripts/firmware_split.py"
+      ],
+      "influencePaths": [
+        "docs/adr/0008-ota-slave-before-host.md",
+        "docs/adr/0003-two-chips-two-images-joined-zip.md"
+      ]
+    },
+    {
+      "id": "smtp-send",
+      "title": "Host outbound SMTP send algorithm",
+      "hardPaths": [
+        "src/idf_host/HostSmtp.cpp",
+        "include/HostSmtp.h",
+        "src/idf_host/HostServices.cpp"
+      ],
+      "influencePaths": [
+        "platformio.ini",
+        "include/HostServices.h"
+      ]
+    }
+  ]
+}

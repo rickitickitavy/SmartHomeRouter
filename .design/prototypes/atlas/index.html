@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini-HA — Atlas</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="app">
+  <aside class="rail">
+    <a class="brand" href="?screen=overview" data-nav="overview"><span class="mark" data-icon="nav.home" data-size="18"></span><span><b>Mini-HA</b><small>Atlas console</small></span></a>
+    <nav class="rail-nav" aria-label="Primary">
+      <div class="rail-label">Monitor</div>
+      <button class="rail-link" type="button" data-nav="overview"><span data-icon="system.grid" data-size="18"></span>Overview</button>
+      <div class="rail-label">Manage</div>
+      <button class="rail-link" type="button" data-nav="rooms"><span data-icon="nav.rooms" data-size="18"></span>Rooms</button>
+      <button class="rail-link" type="button" data-nav="devices"><span data-icon="nav.devices" data-size="18"></span>Devices<span class="badge" data-device-badge></span></button>
+      <button class="rail-link" type="button" data-nav="automations"><span data-icon="nav.automations" data-size="18"></span>Automations</button>
+      <div class="rail-label">Gateway</div>
+      <button class="rail-link" type="button" data-nav="system"><span data-icon="nav.system" data-size="18"></span>System</button>
+    </nav>
+    <div class="rail-foot"><div class="gateway-line" data-gateway-line><span data-icon="state.ok" data-size="14"></span><span>Gateway online</span></div><div class="user-line"><span class="avatar">D</span><span data-user-line>dmitry · admin</span></div></div>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <a class="mobile-brand" href="?screen=overview" data-nav="overview" aria-label="Mini-HA home"><span data-icon="nav.home" data-size="15"></span><span class="mobile-word">Atlas</span></a>
+      <div class="crumbs">Estate / <b data-crumb>Overview</b></div>
+      <div class="top-tools">
+        <label class="search"><span data-icon="action.search" data-size="16"></span><input type="search" placeholder="Search devices, rooms, rules" aria-label="Search" data-global-search></label>
+        <span class="health" data-health><span data-icon="state.ok" data-size="14"></span><span data-health-text>Checking</span></span>
+        <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch to dark theme"><span data-icon="system.moon" data-size="17"></span></button>
+        <span class="avatar" aria-hidden="true">D</span>
+      </div>
+    </header>
+    <main class="content" id="main"></main>
+  </div>
+</div>
+<script type="module">
+import { load, api, params, screen, go, rooms, deviceValue, isOn, deviceKind, command, ruleSentence, ago, exceptions, escapeHtml } from '../_shared/data.js';
+import { ensureSprite, icon } from '/__design/shared/icons.js';
+import { deviceIconKey, roomIconKey, stateKey, stateLabel, batteryKey, signalKey, signalLabel } from '/__design/shared/device-icons.js';
+import { openRuleDialog, showToast } from '/__design/shared/primitives.js';
+
+const state = {
+  data: null, screen: screen(), theme: params.get('theme') || localStorage.getItem('atlas3-theme') || 'light',
+  room: params.get('room') || null, device: params.get('device') || null,
+  filter: params.get('filter') || 'all', roomFilter: params.get('roomFilter') || 'all',
+  query: params.get('q') || '', tab: 'overview', log: [],
+};
+function applyTheme() {
+  document.documentElement.dataset.theme = state.theme;
+  localStorage.setItem('atlas3-theme', state.theme);
+  const toggle = document.querySelector('[data-theme-toggle]');
+  if (toggle) toggle.innerHTML = icon(state.theme === 'dark' ? 'system.sun' : 'system.moon', 17);
+}
+function hydrate(root = document) {
+  root.querySelectorAll('[data-icon]').forEach((node) => { node.innerHTML = icon(node.dataset.icon, Number(node.dataset.size || 18)); });
+}
+function canControl() { const me = state.data && state.data.me; return Boolean(me && (me.isAdmin || me.controlDevices)); }
+function name(device) { return device.name || device.friendlyName || device.ieee; }
+function allRooms() { return rooms(state.data.devices); }
+function room() { return allRooms().find((item) => item.id === state.room) || allRooms()[0] || null; }
+function device() { return state.data.devices.find((item) => item.ieee === state.device) || state.data.devices[0] || null; }
+function statusClass(device) { const key = stateKey(device); return key === 'state.offline' ? 'bad' : key === 'state.warning' || key === 'state.error' ? 'warn' : ''; }
+function signalCell(device) {
+  if (device.transport === 'mqtt') return '<span class="signal-cell">' + icon('network.mqtt', 14) + 'Bus</span>';
+  if (typeof device.rssi !== 'number') return '<span class="signal-cell">' + icon('signal.none', 14) + 'No radio</span>';
+  return '<span class="signal-cell ' + (device.rssi < -80 ? 'low' : '') + '">' + icon(signalKey(device.rssi), 14) + device.rssi + ' dBm</span>';
+}
+function batteryCell(device) {
+  if (typeof device.battery !== 'number') return '<span class="battery-cell">Mains</span>';
+  return '<span class="battery-cell ' + (device.battery <= 20 ? 'low' : '') + '">' + icon(batteryKey(device.battery), 14) + device.battery + '%</span>';
+}
+
+/* ------------------------------------------------------------------ overview */
+function ledger() {
+  const status = state.data.status || {};
+  const devices = state.data.devices;
+  const offline = devices.filter((d) => d.online === false).length;
+  const low = devices.filter((d) => typeof d.battery === 'number' && d.battery <= 20).length;
+  return '<section class="ledger" aria-label="Estate status">' +
+    '<div class="ledger-cell"><div class="k">' + icon('device.gateway', 13) + 'Gateway</div><div class="v">' + escapeHtml(status.version || '—') + '</div><div class="s">' + (status.uptimeText || '—') + '</div></div>' +
+    '<div class="ledger-cell"><div class="k">' + icon('network.zigbee', 13) + 'Zigbee</div><div class="v">' + (status.zigbeeOnline || 0) + '<small> / ' + (status.zigbeeDevices || 0) + '</small></div><div class="s">' + (status.slaveConnected ? 'coordinator linked' : 'coordinator lost') + '</div></div>' +
+    '<div class="ledger-cell"><div class="k">' + icon('network.mqtt', 13) + 'MQTT</div><div class="v">' + (status.mqttConnected ? 'Local' : 'Offline') + '</div><div class="s">' + (status.mqttTopicCount || 0) + ' topics · ' + (status.mqttConnectionCount || 0) + ' clients</div></div>' +
+    '<div class="ledger-cell"><div class="k">' + icon('nav.devices', 13) + 'Devices</div><div class="v">' + (devices.length - offline) + '<small> / ' + devices.length + '</small></div><div class="s ' + (offline ? 'bad' : '') + '">' + offline + ' offline · ' + low + ' low battery</div></div>' +
+    '<div class="ledger-cell"><div class="k">' + icon('system.table', 13) + 'History</div><div class="v">' + (status.historyEntries || 0) + '</div><div class="s">' + escapeHtml(status.historyIngestMode || '—') + ' ingest · ' + Math.round((status.heapFreeKb || 0) / 1024) + ' MB heap</div></div>' +
+    '</section>';
+}
+function attentionSurface() {
+  const rows = exceptions(state.data);
+  return '<section class="surface"><header class="surface-head"><h2>Attention queue</h2><span class="meta">' + rows.length + ' open</span><div class="right"><button class="btn small" type="button" data-nav="devices">Open register</button></div></header><div class="surface-body">' +
+    (rows.length ? rows.slice(0, 6).map((row) => '<div class="attention-row ' + (row.tone === 'bad' ? 'bad' : '') + '">' + icon(row.tone === 'bad' ? 'state.error' : 'state.warning', 17) + '<div><div class="t">' + escapeHtml(row.text) + '</div><div class="m">' + escapeHtml(row.meta) + '</div></div><button class="btn small" type="button" data-nav="devices">Inspect</button></div>').join('') : '<div class="empty-line">No open items. The estate is nominal.</div>') +
+    '</div></section>';
+}
+function roomRegister() {
+  return '<section class="surface"><header class="surface-head"><h2>Rooms</h2><span class="meta">' + allRooms().length + ' spaces</span><div class="right"><button class="btn small" type="button" data-nav="rooms">Manage</button></div></header><div class="surface-body"><table class="room-register"><thead><tr><th>Room</th><th>Active</th><th>Alerts</th><th>Activity</th></tr></thead><tbody>' +
+    allRooms().map((item) => {
+      const on = item.devices.filter(isOn).length;
+      const alerts = item.devices.filter((d) => d.online === false || (typeof d.battery === 'number' && d.battery <= 20)).length;
+      return '<tr data-room-row="' + item.id + '"><td><span class="rname">' + icon(roomIconKey(item.id, item.name), 16) + escapeHtml(item.name) + '</span></td><td class="n">' + on + ' / ' + item.devices.length + '</td><td><span class="status ' + (alerts ? 'warn' : '') + '">' + icon(alerts ? 'state.warning' : 'state.ok', 14) + (alerts || 'None') + '</span></td><td><span class="bar"><i style="width:' + (item.devices.length ? Math.round(on / item.devices.length * 100) : 0) + '%"></i></span></td></tr>';
+    }).join('') + '</tbody></table></div></section>';
+}
+function activitySurface() {
+  const rows = state.log.slice(0, 8);
+  return '<section class="surface"><header class="surface-head"><h2>Activity</h2><span class="meta">newest first</span><div class="right"><button class="btn small" type="button" data-nav="system">Log</button></div></header><div class="surface-body">' +
+    (rows.length ? rows.filter((line) => !/mock backend/i.test(line)).map((line) => { const m = line.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) \[(\w+)\] (.*)$/); return m ? '<div class="activity-row"><time>' + m[2].slice(0, 5) + '</time><div><span class="src">' + m[3] + '</span> <span class="msg">' + escapeHtml(m[4]) + '</span></div></div>' : ''; }).join('') : '<div class="empty-line">No activity recorded.</div>') + '</div></section>';
+}
+function ruleHealth() {
+  return '<section class="surface"><header class="surface-head"><h2>Automation health</h2><span class="meta">' + state.data.automations.filter((r) => r.active).length + ' armed</span><div class="right"><button class="btn small" type="button" data-nav="automations">Manage</button></div></header><div class="surface-body"><div class="rule-health">' +
+    state.data.automations.slice(0, 6).map((rule) => '<div class="rule-health-row">' + icon(rule.active ? 'state.ok' : 'state.disabled', 14) + '<span class="name">' + escapeHtml(rule.name) + '</span><span class="last">' + (rule.lastRun ? ago(rule.lastRun, state.data.now) : 'never ran') + '</span></div>').join('') + '</div></div></section>';
+}
+function overview() {
+  if (!state.data.devices.length) return emptyState();
+  return '<div class="page-head"><div><h1>Estate overview</h1><p class="sub">Saturday, 12 December · 19:42 · Sokolniki townhouse</p></div><div class="right"><button class="btn" type="button" data-nav="devices">Open devices</button></div></div>' +
+    ledger() + '<div class="dashboard"><div style="display:grid;gap:16px">' + attentionSurface() + roomRegister() + '</div><div style="display:grid;gap:16px">' + activitySurface() + ruleHealth() + '</div></div>';
+}
+
+/* -------------------------------------------------------------------- rooms */
+function roomsScreen() {
+  if (!state.data.devices.length) return emptyState();
+  const selected = room();
+  return '<div class="page-head"><div><h1>Rooms</h1><p class="sub">Space-level control and alerts. Select a room to manage its devices.</p></div><div class="right"><button class="btn" type="button" data-nav="devices">Device register</button></div></div>' +
+    '<div class="rooms-work"><section class="surface"><header class="surface-head"><h2>Spaces</h2><span class="meta">' + allRooms().length + '</span></header><div class="surface-body"><table class="room-register"><thead><tr><th>Room</th><th>Devices</th><th>Active</th><th>Alerts</th></tr></thead><tbody>' +
+    allRooms().map((item) => { const on = item.devices.filter(isOn).length; const alerts = item.devices.filter((d) => d.online === false).length; return '<tr data-room-row="' + item.id + '" class="' + (selected && selected.id === item.id ? 'selected' : '') + '"><td><span class="rname">' + icon(roomIconKey(item.id, item.name), 16) + escapeHtml(item.name) + '</span></td><td class="n">' + item.devices.length + '</td><td class="n">' + on + '</td><td><span class="status ' + (alerts ? 'warn' : '') + '">' + icon(alerts ? 'state.warning' : 'state.ok', 14) + (alerts || 'None') + '</span></td></tr>'; }).join('') + '</tbody></table></div></section>' +
+    '<aside class="surface"><header class="room-detail-head"><h2>' + escapeHtml(selected.name) + '</h2><p>' + selected.devices.length + ' devices · ' + selected.devices.filter(isOn).length + ' active</p></header><div class="surface-body"><div class="inspector-actions"><button class="btn small" type="button" data-alloff="' + selected.id + '">All off</button><button class="btn small" type="button" data-nav="devices">Open devices</button></div>' +
+    selected.devices.map((d) => { const value = deviceValue(d); return '<div class="room-device">' + icon(deviceIconKey(d), 18) + '<div><div class="name">' + escapeHtml(name(d)) + '</div><div class="sub">' + escapeHtml(d.model || '') + '</div></div><span class="val">' + (d.online === false ? 'Offline' : escapeHtml(value.label) + (value.unit ? ' ' + escapeHtml(value.unit) : '')) + '</span>' + (canControl() && (deviceKind(d) === 'light' || deviceKind(d) === 'plug') && d.online !== false ? '<button class="switch" type="button" role="switch" aria-checked="' + String(isOn(d)) + '" aria-label="Toggle ' + escapeHtml(name(d)) + '" data-toggle="' + d.ieee + '"><i></i></button>' : icon('action.chevron-right', 16)) + '</div>'; }).join('') + '</div></aside></div>';
+}
+
+/* ------------------------------------------------------------------ devices */
+function deviceList() {
+  let list = state.data.devices.slice();
+  if (state.query) { const q = state.query.toLowerCase(); list = list.filter((d) => (name(d) + ' ' + (d.room || '') + ' ' + (d.model || '')).toLowerCase().includes(q)); }
+  if (state.filter === 'offline') list = list.filter((d) => d.online === false);
+  else if (state.filter === 'online') list = list.filter((d) => d.online !== false);
+  else if (state.filter === 'low') list = list.filter((d) => typeof d.battery === 'number' && d.battery <= 20);
+  if (state.roomFilter !== 'all') list = list.filter((d) => d.roomId === state.roomFilter);
+  return list;
+}
+function devicesScreen() {
+  if (!state.data.devices.length) return emptyState();
+  const list = deviceList();
+  const selected = list.find((d) => d.ieee === state.device) || list[0] || null;
+  return '<div class="page-head"><div><h1>Devices</h1><p class="sub">' + state.data.devices.length + ' registered · ' + state.data.devices.filter((d) => d.online === false).length + ' unreachable</p></div><div class="right"><button class="btn btn-primary" type="button" data-pair>Pair device</button></div></div>' +
+    '<div class="toolbar"><div class="seg" role="group" aria-label="Status filter">' + [['all','All'],['online','Online'],['offline','Offline'],['low','Low battery']].map(([id,label]) => '<button type="button" data-filter="' + id + '" aria-pressed="' + String(state.filter === id) + '">' + label + '</button>').join('') + '</div>' +
+    '<select class="select" data-room-filter aria-label="Filter by room"><option value="all">All rooms</option>' + allRooms().map((r) => '<option value="' + r.id + '" ' + (state.roomFilter === r.id ? 'selected' : '') + '>' + escapeHtml(r.name) + '</option>').join('') + '</select>' +
+    '<label class="table-search">' + icon('action.search', 15) + '<input type="search" value="' + escapeHtml(state.query) + '" placeholder="Filter devices" data-search aria-label="Filter devices"></label><span class="count">' + list.length + ' shown</span></div>' +
+    '<div class="work"><div class="table-shell"><table class="register"><thead><tr><th>Device</th><th>Room</th><th>Status</th><th>Signal</th><th>Battery</th><th>Last seen</th></tr></thead><tbody>' +
+    (list.length ? list.map((d) => { const value = deviceValue(d); return '<tr data-select-device="' + d.ieee + '" class="' + (selected && selected.ieee === d.ieee ? 'selected' : '') + '"><td data-label="Device"><div class="device-cell">' + icon(deviceIconKey(d), 18) + '<button class="row-open" type="button" data-open-device="' + d.ieee + '"><span class="name">' + escapeHtml(name(d)) + '<span class="sub">' + escapeHtml(d.model || '') + '</span></span></button></div></td><td data-label="Room">' + escapeHtml(d.room || '—') + '</td><td data-label="Status"><span class="status ' + (d.online === false ? 'bad' : value.tone === 'muted' ? 'muted' : '') + '">' + icon(d.online === false ? 'state.offline' : value.tone === 'muted' ? 'action.power' : 'state.ok', 14) + (d.online === false ? 'Offline' : escapeHtml(value.label) + (value.unit ? ' ' + escapeHtml(value.unit) : '')) + '</span></td><td data-label="Signal">' + signalCell(d) + '</td><td data-label="Battery">' + batteryCell(d) + '</td><td data-label="Last seen"><span class="num" style="color:var(--dim);font-size:11px">' + (d.lastSeen ? ago(d.lastSeen, state.data.now) : '—') + '</span></td></tr>'; }).join('') : '<tr><td colspan="6"><div class="empty-line">No devices match these filters.</div></td></tr>') + '</tbody></table></div>' +
+    '<aside class="inspector">' + (selected ? inspector(selected) : '<div class="inspector-body"><div class="empty-line">Select a device.</div></div>') + '</aside></div>';
+}
+function inspector(d) {
+  const value = deviceValue(d);
+  const kind = deviceKind(d);
+  const control = canControl() && d.online !== false;
+  return '<div class="inspector-head">' + icon(deviceIconKey(d), 20) + '<div><h2>' + escapeHtml(name(d)) + '</h2><div class="sub">' + escapeHtml(d.room || '') + ' · ' + escapeHtml(d.manufacturer || '') + '</div></div></div>' +
+    '<div class="inspector-body"><div class="big-state"><b>' + escapeHtml(value.label) + (value.unit ? ' ' + escapeHtml(value.unit) : '') + '</b><span>' + (d.online === false ? 'Unreachable' : 'Reachable') + '</span></div>' +
+    (control && (kind === 'light' || kind === 'plug') ? '<div class="control"><span class="label">Power</span><button class="switch" type="button" role="switch" aria-checked="' + String(isOn(d)) + '" aria-label="Toggle ' + escapeHtml(name(d)) + '" data-toggle="' + d.ieee + '"><i></i></button></div>' : '') +
+    (control && typeof (d.state || {}).brightness === 'number' ? '<div class="control" style="display:block"><div style="display:flex;justify-content:space-between"><span class="label">Brightness</span><span class="num" style="font-size:11px">' + Math.round((d.state.brightness || 0) / 254 * 100) + '%</span></div><input class="slider" type="range" min="0" max="254" value="' + (d.state.brightness || 0) + '" style="--pct:' + Math.round((d.state.brightness || 0) / 254 * 100) + '%" data-brightness="' + d.ieee + '" aria-label="Brightness"></div>' : '') +
+    '<div class="facts"><span class="k">Status</span><span class="v">' + escapeHtml(stateLabel(d)) + '</span><span class="k">Transport</span><span class="v">' + escapeHtml(d.transport || '—') + '</span><span class="k">Signal</span><span class="v">' + (d.transport === 'mqtt' ? 'Bus' : (d.rssi || '—') + ' dBm') + '</span><span class="k">Battery</span><span class="v">' + (typeof d.battery === 'number' ? d.battery + '%' : 'Mains') + '</span><span class="k">Last seen</span><span class="v">' + (d.lastSeen ? ago(d.lastSeen, state.data.now) : '—') + '</span></div>' +
+    '<div class="inspector-actions"><button class="btn small" type="button" data-open-device="' + d.ieee + '">Open details</button></div></div>';
+}
+
+/* ------------------------------------------------------------- automations */
+function automationsScreen() {
+  if (!state.data.automations.length) return '<div class="page-head"><div><h1>Automations</h1><p class="sub">No rules yet.</p></div><div class="right"><button class="btn btn-primary" type="button" data-new-rule>New rule</button></div></div>' + '<div class="surface"><div class="surface-body"><div class="empty-line">Rules are explicit. Create the first trigger and action.</div></div></div>';
+  const first = state.data.automations[0];
+  const selected = state.data.automations.find((r) => r.name === state.query) || first;
+  return '<div class="page-head"><div><h1>Automations</h1><p class="sub">' + state.data.automations.filter((r) => r.active).length + ' armed · ' + state.data.automations.length + ' total</p></div><div class="right"><button class="btn btn-primary" type="button" data-new-rule>New rule</button></div></div>' +
+    '<div class="work"><div class="table-shell"><table class="register rule-register"><thead><tr><th>Rule</th><th>Group</th><th>State</th><th>Last run</th></tr></thead><tbody>' +
+    state.data.automations.map((r) => { const s = ruleSentence(r, state.data.devices); return '<tr data-select-rule="' + escapeHtml(r.name) + '" class="' + (selected && selected.name === r.name ? 'selected' : '') + '"><td data-label="Rule"><span class="rname">' + escapeHtml(r.name) + '</span><div class="sentence">When <b>' + escapeHtml(s.when) + '</b> → <b>' + escapeHtml(s.then) + '</b></div></td><td data-label="Group">' + escapeHtml(r.group) + '</td><td data-label="State"><span class="status ' + (r.active ? '' : 'warn') + '">' + icon(r.active ? 'state.ok' : 'state.disabled', 14) + (r.active ? 'Armed' : 'Paused') + '</span></td><td data-label="Last run"><span class="num" style="color:var(--dim);font-size:11px">' + (r.lastRun ? ago(r.lastRun, state.data.now) : 'never') + '</span></td></tr>'; }).join('') + '</tbody></table></div>' +
+    '<aside class="inspector">' + ruleInspector(selected) + '</aside></div>';
+}
+function ruleInspector(rule) {
+  const sentence = ruleSentence(rule, state.data.devices);
+  return '<div class="inspector-head">' + icon('system.automation', 20) + '<div><h2>' + escapeHtml(rule.name) + '</h2><div class="sub">' + escapeHtml(rule.group) + ' · ' + (rule.active ? 'armed' : 'paused') + '</div></div></div><div class="inspector-body"><div class="facts"><span class="k">When</span><span class="v">' + escapeHtml(sentence.when) + '</span><span class="k">Then</span><span class="v">' + escapeHtml(sentence.then) + '</span><span class="k">Last run</span><span class="v">' + (rule.lastRun ? ago(rule.lastRun, state.data.now) : 'Never') + '</span><span class="k">Runs</span><span class="v">' + (rule.runCount || 0) + '</span></div><div class="control"><span class="label">Rule state</span><button class="switch" type="button" role="switch" aria-checked="' + String(rule.active) + '" aria-label="Toggle ' + escapeHtml(rule.name) + '" data-rule="' + escapeHtml(rule.name) + '"><i></i></button></div></div>';
+}
+
+/* ------------------------------------------------------------------- detail */
+function detailScreen() {
+  const d = device();
+  if (!d) return '<div class="error-state">' + icon('state.error', 24) + '<h1>Device not found</h1><p>Choose a device from the register.</p><button class="btn" data-nav="devices">Back to devices</button></div>';
+  const value = deviceValue(d);
+  const kind = deviceKind(d);
+  const control = canControl() && d.online !== false;
+  const tabs = [['overview','Overview'],['history','History'],['technical','Technical']];
+  let body = '';
+  if (state.tab === 'history') body = '<div id="historyChart" class="history"></div>';
+  else if (state.tab === 'technical') body = '<div class="facts"><span class="k">IEEE</span><span class="v mono">' + escapeHtml(d.ieee) + '</span><span class="k">Transport</span><span class="v">' + escapeHtml(d.transport || '—') + '</span><span class="k">Firmware</span><span class="v">' + escapeHtml(d.firmware || '—') + '</span><span class="k">State topic</span><span class="v mono">' + escapeHtml((d.topics || {}).state || '—') + '</span><span class="k">Command topic</span><span class="v mono">' + escapeHtml((d.topics || {}).set || '—') + '</span><span class="k">Clusters</span><span class="v mono">' + escapeHtml((((d.endpoints || [])[0] || {}).clusters || []).join(' ')) + '</span></div>';
+  else body = '<div class="facts"><span class="k">Room</span><span class="v">' + escapeHtml(d.room || '—') + '</span><span class="k">Manufacturer</span><span class="v">' + escapeHtml(d.manufacturer || '—') + '</span><span class="k">Model</span><span class="v">' + escapeHtml(d.model || '—') + '</span><span class="k">Signal</span><span class="v">' + (d.transport === 'mqtt' ? 'Bus' : (d.rssi || '—') + ' dBm') + '</span><span class="k">Battery</span><span class="v">' + (typeof d.battery === 'number' ? d.battery + '%' : 'Mains') + '</span><span class="k">Last seen</span><span class="v">' + (d.lastSeen ? ago(d.lastSeen, state.data.now) : '—') + '</span></div>' + related(d);
+  return '<button class="back" type="button" data-nav="devices">' + icon('action.arrow-left', 15) + 'Devices</button><div class="detail"><section class="surface"><header class="detail-head">' + icon(deviceIconKey(d), 24) + '<div><h1>' + escapeHtml(name(d)) + '</h1><p class="sub">' + escapeHtml(d.room || '') + ' · ' + escapeHtml(d.manufacturer || '') + ' ' + escapeHtml(d.model || '') + '</p></div><div class="detail-status">' + icon(d.online === false ? 'state.offline' : 'state.ok', 14) + (d.online === false ? 'Offline' : 'Reachable') + '</div></header><div class="detail-body"><div class="detail-state"><b>' + escapeHtml(value.label) + (value.unit ? ' ' + escapeHtml(value.unit) : '') + '</b><span>' + (d.online === false ? 'Commands disabled' : 'Ready') + '</span></div><div class="detail-controls">' +
+    (control && (kind === 'light' || kind === 'plug') ? '<div class="control"><span class="label">Power</span><span class="v">' + (isOn(d) ? 'On' : 'Off') + '</span><button class="switch" type="button" role="switch" aria-checked="' + String(isOn(d)) + '" aria-label="Toggle power" data-detail-toggle="' + d.ieee + '"><i></i></button></div>' : '') +
+    (control && typeof (d.state || {}).brightness === 'number' ? '<div class="control" style="display:block"><div style="display:flex;justify-content:space-between"><span class="label">Brightness</span><span class="num" style="font-size:11px">' + Math.round((d.state.brightness || 0) / 254 * 100) + '%</span></div><input class="slider" type="range" min="0" max="254" value="' + (d.state.brightness || 0) + '" style="--pct:' + Math.round((d.state.brightness || 0) / 254 * 100) + '%" data-brightness="' + d.ieee + '" aria-label="Brightness"></div>' : '') +
+    (kind === 'cover' ? '<div class="control" style="display:block"><div style="display:flex;justify-content:space-between"><span class="label">Position</span><span class="num" style="font-size:11px">' + (Number((d.state || {}).position) || 0) + '%</span></div><input class="slider" type="range" min="0" max="100" value="' + (Number((d.state || {}).position) || 0) + '" style="--pct:' + (Number((d.state || {}).position) || 0) + '%" data-position="' + d.ieee + '" aria-label="Position"></div>' : '') +
+    '<div class="tabs" role="tablist">' + tabs.map(([id,label]) => '<button type="button" role="tab" class="' + (state.tab === id ? 'active' : '') + '" data-tab="' + id + '" aria-selected="' + String(state.tab === id) + '">' + label + '</button>').join('') + '</div><div class="tab-body">' + body + '</div></div></section>' +
+    '<aside class="surface"><header class="surface-head"><h2>Maintenance</h2></header><div class="surface-body"><div class="facts"><span class="k">Status</span><span class="v">' + escapeHtml(stateLabel(d)) + '</span><span class="k">Signal</span><span class="v">' + (d.transport === 'mqtt' ? 'Bus' : signalLabel(d.rssi)) + '</span><span class="k">Battery</span><span class="v">' + (typeof d.battery === 'number' ? d.battery + '%' : 'Mains') + '</span><span class="k">Last seen</span><span class="v">' + (d.lastSeen ? ago(d.lastSeen, state.data.now) : '—') + '</span></div><div class="inspector-actions"><button class="btn small" type="button" data-nav="devices">Back to register</button></div></div></aside></div>';
+}
+function related(d) {
+  const rules = state.data.automations.filter((r) => JSON.stringify(r).includes(d.ieee)).slice(0, 4);
+  return '<div class="related"><h3>Used by</h3>' + (rules.length ? rules.map((r) => '<button type="button" data-nav="automations">' + escapeHtml(r.name) + '</button>').join('') : '<span style="color:var(--muted);font-size:11.5px">No rule references this device.</span>') + '</div>';
+}
+
+/* -------------------------------------------------------------------- system */
+function systemScreen() {
+  const s = state.data.status;
+  return '<div class="page-head"><div><h1>System</h1><p class="sub">Gateway diagnostics and history.</p></div></div><div class="ledger" style="grid-template-columns:repeat(3,1fr)">' +
+    '<div class="ledger-cell"><div class="k">Host firmware</div><div class="v">' + escapeHtml(s.version) + '</div><div class="s">ESP32 host</div></div><div class="ledger-cell"><div class="k">Radio firmware</div><div class="v">' + escapeHtml(s.slaveVersion) + '</div><div class="s">' + (s.slaveConnected ? 'Coordinator linked' : 'Coordinator lost') + '</div></div><div class="ledger-cell"><div class="k">Uptime</div><div class="v">' + escapeHtml(s.uptimeText || '—') + '</div><div class="s">' + Math.round((s.heapFreeKb || 0) / 1024) + ' MB free heap</div></div></div>' +
+    '<section class="surface"><header class="surface-head"><h2>Gateway facts</h2></header><div class="surface-body"><table class="register"><tbody><tr><td>Zigbee</td><td>' + s.zigbeeOnline + ' / ' + s.zigbeeDevices + ' online</td></tr><tr><td>MQTT</td><td>' + (s.mqttConnected ? 'Local broker connected' : 'Offline') + ' · ' + (s.mqttTopicCount || 0) + ' topics</td></tr><tr><td>History</td><td>' + (s.historyEntries || 0) + ' entries · ' + escapeHtml(s.historyIngestMode || '—') + '</td></tr><tr><td>Storage</td><td>' + Math.round((s.heapFreeKb || 0) / 1024) + ' MB heap</td></tr></tbody></table></div></section>';
+}
+
+/* -------------------------------------------------------------------- states */
+function emptyState() {
+  return '<div class="empty-state">' + icon('nav.devices', 30) + '<h1>Nothing registered yet</h1><p>Pair the first device to populate the estate. The overview, registers and diagnostics appear when data exists.</p><button class="btn btn-primary" type="button" data-pair>Pair first device</button></div>';
+}
+function errorState(message) {
+  const friendly = !message || /\/api\//.test(message) ? 'The gateway did not respond. Check the connection and try again.' : message;
+  return '<div class="error-state">' + icon('state.error', 28) + '<h1>Console unavailable</h1><p>' + escapeHtml(friendly) + '</p><button class="btn" type="button" data-retry>Try again</button></div>';
+}
+function loadingState() { return '<div class="loading-state"><div class="spinner"></div>Loading estate…</div>'; }
+
+/* ------------------------------------------------------------------- actions */
+async function refresh() { state.data = await load(); render(); }
+async function toggle(ieee) {
+  const d = state.data.devices.find((item) => item.ieee === ieee); if (!d || !canControl()) return;
+  const next = !isOn(d); await command(d.ieee, 'state=' + (next ? 'ON' : 'OFF')); showToast(name(d) + (next ? ' turned on' : ' turned off')); await refresh();
+}
+async function allOff(roomId) {
+  const target = allRooms().find((r) => r.id === roomId); if (!target) return;
+  for (const d of target.devices.filter((x) => isOn(x) && x.online !== false)) await command(d.ieee, 'state=OFF').catch(() => {});
+  showToast('All off · ' + target.name); await refresh();
+}
+async function boot() {
+  ensureSprite(); applyTheme(); document.getElementById('main').innerHTML = loadingState(); hydrate();
+  if (params.get('demo') === 'loading') return;
+  try {
+    state.data = await load();
+    try { state.log = (await (await fetch('/api/log', { cache: 'no-store' })).text()).trim().split('\n').reverse(); } catch (e) { state.log = []; }
+    if (!state.room) state.room = (allRooms()[0] || {}).id || null;
+    render(); hydrate(); window.__PROTO_READY__ = true;
+  } catch (error) { document.getElementById('main').innerHTML = errorState(error.message); hydrate(document.getElementById('main')); wire(); }
+}
+function render() {
+  applyTheme();
+  document.querySelectorAll('[data-nav]').forEach((node) => node.classList.toggle('active', node.dataset.nav === state.screen));
+  const crumb = document.querySelector('[data-crumb]');
+  if (crumb) crumb.textContent = ({ overview:'Overview', rooms:'Rooms', devices:'Devices', automations:'Automations', device:'Devices', system:'System' })[state.screen] || 'Overview';
+  const main = document.getElementById('main');
+  if (state.screen === 'rooms') main.innerHTML = roomsScreen();
+  else if (state.screen === 'devices') main.innerHTML = devicesScreen();
+  else if (state.screen === 'automations') main.innerHTML = automationsScreen();
+  else if (state.screen === 'device') main.innerHTML = detailScreen();
+  else if (state.screen === 'system') main.innerHTML = systemScreen();
+  else main.innerHTML = overview();
+  hydrate(main);
+  const badge = document.querySelector('[data-device-badge]');
+  if (badge) badge.textContent = state.data.devices.filter((d) => d.online === false).length ? state.data.devices.filter((d) => d.online === false).length + '!' : '';
+  const health = document.querySelector('[data-health]');
+  if (health) { const offline = state.data.devices.filter((d) => d.online === false).length; health.classList.toggle('warn', Boolean(offline)); health.innerHTML = icon(offline ? 'state.warning' : 'state.ok', 14) + '<span data-health-text>' + (offline ? offline + ' offline' : 'All online') + '</span>'; }
+  wire();
+  if (state.screen === 'device' && state.tab === 'history') drawHistory(device());
+}
+function wire() {
+  document.querySelectorAll('[data-nav]').forEach((node) => node.onclick = (event) => { if (node.tagName === 'A') event.preventDefault(); go(node.dataset.nav); });
+  document.querySelectorAll('[data-theme-toggle]').forEach((node) => node.onclick = () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; render(); });
+  document.querySelectorAll('[data-room-row]').forEach((row) => row.onclick = () => { state.room = row.dataset.roomRow; if (state.screen === 'rooms') render(); else go('rooms', { room: state.room }); });
+  document.querySelectorAll('[data-select-device]').forEach((row) => row.onclick = (event) => { if (event.target.closest('[data-open-device]')) return; state.device = row.dataset.selectDevice; render(); });
+  document.querySelectorAll('[data-open-device]').forEach((button) => button.onclick = (event) => { event.stopPropagation(); state.device = button.dataset.openDevice; state.screen = 'device'; state.tab = 'overview'; go('device', { device: state.device }); });
+  document.querySelectorAll('[data-toggle]').forEach((button) => button.onclick = async (event) => { event.stopPropagation(); button.disabled = true; try { await toggle(button.dataset.toggle); } catch (error) { button.disabled = false; showToast('Command failed', { tone:'error' }); } });
+  document.querySelectorAll('[data-alloff]').forEach((button) => button.onclick = () => allOff(button.dataset.alloff));
+  document.querySelectorAll('[data-filter]').forEach((button) => button.onclick = () => { state.filter = button.dataset.filter; render(); });
+  const roomFilter = document.querySelector('[data-room-filter]');
+  if (roomFilter) roomFilter.onchange = () => { state.roomFilter = roomFilter.value; render(); };
+  const search = document.querySelector('[data-search]');
+  if (search) search.oninput = () => { state.query = search.value; const pos = search.selectionStart; render(); const next = document.querySelector('[data-search]'); if (next) { next.focus(); next.setSelectionRange(pos, pos); } };
+  const globalSearch = document.querySelector('[data-global-search]');
+  if (globalSearch) globalSearch.onkeydown = (event) => { if (event.key === 'Enter' && globalSearch.value.trim()) go('devices', { q: globalSearch.value.trim() }); };
+  document.querySelectorAll('[data-select-rule]').forEach((row) => row.onclick = () => { state.query = row.dataset.selectRule; render(); });
+  document.querySelectorAll('[data-rule]').forEach((button) => button.onclick = async () => { const r = state.data.automations.find((x) => x.name === button.dataset.rule); try { await api('/api/automations/active', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name:r.name, active:!r.active }) }); await refresh(); } catch (e) { showToast('Not permitted', { tone:'error' }); } });
+  document.querySelectorAll('[data-new-rule]').forEach((button) => button.onclick = () => openRuleDialog({ devices: state.data.devices, groups: [...new Set(state.data.automations.map((r) => r.group))], onCreated: refresh }));
+  document.querySelectorAll('[data-pair]').forEach((button) => button.onclick = () => showToast('Pairing flow opens here'));
+  document.querySelectorAll('[data-tab]').forEach((button) => button.onclick = () => { state.tab = button.dataset.tab; render(); });
+  document.querySelectorAll('[data-detail-toggle]').forEach((button) => button.onclick = async () => { const d = device(); const next = !isOn(d); await command(d.ieee, 'state=' + (next ? 'ON' : 'OFF')); showToast(next ? 'Turned on' : 'Turned off'); await refresh(); });
+  document.querySelectorAll('[data-brightness]').forEach((input) => input.onchange = async () => { const d = device(); await command(d.ieee, 'brightness=' + input.value).catch(() => {}); await refresh(); });
+  document.querySelectorAll('[data-position]').forEach((input) => input.onchange = async () => { const d = device(); await command(d.ieee, 'position=' + input.value).catch(() => {}); await refresh(); });
+  document.querySelectorAll('[data-retry]').forEach((button) => button.onclick = boot);
+}
+async function drawHistory(d) {
+  const target = document.getElementById('historyChart'); if (!target || !d) return;
+  try {
+    const payload = await api('/api/history?ieee=' + encodeURIComponent(d.ieee) + '&param=state&from=' + (state.data.now - 86400) + '&to=' + state.data.now);
+    const values = (payload.points || []).slice(-96).map((point) => Number(point.v) || 0);
+    if (!values.length) { target.innerHTML = '<p style="color:var(--muted)">No history recorded.</p>'; return; }
+    const min = Math.min(...values), max = Math.max(...values), w = 620, h = 150, pad = 8;
+    const path = values.map((v, i) => { const x = pad + i / Math.max(1, values.length - 1) * (w - pad * 2); const y = h - pad - (v - min) / Math.max(0.001, max - min) * (h - pad * 2); return (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); }).join(' ');
+    target.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="170" role="img" aria-label="24 hour history"><line x1="8" y1="' + (h - 8) + '" x2="' + (w - 8) + '" y2="' + (h - 8) + '" stroke="var(--line)"/><path d="' + path + '" fill="none" stroke="var(--accent)" stroke-width="2"/><text x="8" y="14" fill="var(--muted)" font-size="10">' + max.toFixed(1) + '</text><text x="8" y="' + (h - 12) + '" fill="var(--muted)" font-size="10">' + min.toFixed(1) + '</text></svg>';
+  } catch (error) { target.innerHTML = '<p style="color:var(--muted)">History is unavailable.</p>'; }
+}
+boot();
+</script>
+</body>
+</html>

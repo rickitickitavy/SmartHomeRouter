@@ -1,0 +1,1169 @@
+{
+ "generatedAt": "2026-12-12T11:42:23.112Z",
+ "scenario": "default",
+ "results": [
+  {
+   "direction": "direction-a",
+   "name": "Direction A — Instrument",
+   "screen": "home",
+   "viewport": [
+    1440,
+    900
+   ],
+   "screenshot": "screenshots/concepts/direction-a/home__1440x900.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Instrument",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-a",
+   "name": "Direction A — Instrument",
+   "screen": "devices",
+   "viewport": [
+    1440,
+    900
+   ],
+   "screenshot": "screenshots/concepts/direction-a/devices__1440x900.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Instrument",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-a",
+   "name": "Direction A — Instrument",
+   "screen": "automate",
+   "viewport": [
+    1440,
+    900
+   ],
+   "screenshot": "screenshots/concepts/direction-a/automate__1440x900.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Instrument",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-a",
+   "name": "Direction A — Instrument",
+   "screen": "home",
+   "viewport": [
+    390,
+    844
+   ],
+   "screenshot": "screenshots/concepts/direction-a/home__390x844.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Instrument",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-a",
+   "name": "Direction A — Instrument",
+   "screen": "devices",
+   "viewport": [
+    390,
+    844
+   ],
+   "screenshot": "screenshots/concepts/direction-a/devices__390x844.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Instrument",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-a",
+   "name": "Direction A — Instrument",
+   "screen": "automate",
+   "viewport": [
+    390,
+    844
+   ],
+   "screenshot": "screenshots/concepts/direction-a/automate__390x844.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Instrument",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "b",
+      "id": "",
+      "cls": "",
+      "right": 402
+     },
+     {
+      "tag": "b",
+      "id": "",
+      "cls": "",
+      "right": 393
+     },
+     {
+      "tag": "b",
+      "id": "",
+      "cls": "",
+      "right": 393
+     },
+     {
+      "tag": "b",
+      "id": "",
+      "cls": "",
+      "right": 401
+     },
+     {
+      "tag": "b",
+      "id": "",
+      "cls": "",
+      "right": 396
+     },
+     {
+      "tag": "b",
+      "id": "",
+      "cls": "",
+      "right": 411
+     },
+     {
+      "tag": "b",
+      "id": "",
+      "cls": "",
+      "right": 482
+     },
+     {
+      "tag": "b",
+      "id": "",
+      "cls": "",
+      "right": 406
+     },
+     {
+      "tag": "b",
+      "id": "",
+      "cls": "",
+      "right": 393
+     },
+     {
+      "tag": "b",
+      "id": "",
+      "cls": "",
+      "right": 393
+     }
+    ],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-a",
+   "name": "Direction A — Instrument",
+   "screen": "home",
+   "viewport": [
+    768,
+    1024
+   ],
+   "screenshot": "screenshots/concepts/direction-a/home__768x1024.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Instrument",
+    "scrollWidth": 768,
+    "clientWidth": 768,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-a",
+   "name": "Direction A — Instrument",
+   "screen": "devices",
+   "viewport": [
+    768,
+    1024
+   ],
+   "screenshot": "screenshots/concepts/direction-a/devices__768x1024.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Instrument",
+    "scrollWidth": 768,
+    "clientWidth": 768,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-a",
+   "name": "Direction A — Instrument",
+   "screen": "automate",
+   "viewport": [
+    768,
+    1024
+   ],
+   "screenshot": "screenshots/concepts/direction-a/automate__768x1024.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Instrument",
+    "scrollWidth": 768,
+    "clientWidth": 768,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-b",
+   "name": "Direction B — Plan",
+   "screen": "home",
+   "viewport": [
+    1440,
+    900
+   ],
+   "screenshot": "screenshots/concepts/direction-b/home__1440x900.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Plan",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-b",
+   "name": "Direction B — Plan",
+   "screen": "devices",
+   "viewport": [
+    1440,
+    900
+   ],
+   "screenshot": "screenshots/concepts/direction-b/devices__1440x900.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Plan",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-b",
+   "name": "Direction B — Plan",
+   "screen": "automate",
+   "viewport": [
+    1440,
+    900
+   ],
+   "screenshot": "screenshots/concepts/direction-b/automate__1440x900.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Plan",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-b",
+   "name": "Direction B — Plan",
+   "screen": "home",
+   "viewport": [
+    390,
+    844
+   ],
+   "screenshot": "screenshots/concepts/direction-b/home__390x844.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Plan",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "",
+      "right": 396
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "",
+      "right": 472
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "",
+      "right": 542
+     },
+     {
+      "tag": "polygon",
+      "id": "",
+      "cls": "[object SVGAnimatedString]",
+      "right": 577
+     },
+     {
+      "tag": "polygon",
+      "id": "",
+      "cls": "[object SVGAnimatedString]",
+      "right": 727
+     },
+     {
+      "tag": "polygon",
+      "id": "",
+      "cls": "[object SVGAnimatedString]",
+      "right": 577
+     },
+     {
+      "tag": "polygon",
+      "id": "",
+      "cls": "[object SVGAnimatedString]",
+      "right": 577
+     },
+     {
+      "tag": "g",
+      "id": "",
+      "cls": "[object SVGAnimatedString]",
+      "right": 675
+     },
+     {
+      "tag": "rect",
+      "id": "",
+      "cls": "[object SVGAnimatedString]",
+      "right": 497
+     },
+     {
+      "tag": "rect",
+      "id": "",
+      "cls": "[object SVGAnimatedString]",
+      "right": 675
+     },
+     {
+      "tag": "circle",
+      "id": "",
+      "cls": "[object SVGAnimatedString]",
+      "right": 660
+     },
+     {
+      "tag": "rect",
+      "id": "",
+      "cls": "[object SVGAnimatedString]",
+      "right": 489
+     },
+     {
+      "tag": "rect",
+      "id": "",
+      "cls": "[object SVGAnimatedString]",
+      "right": 560
+     },
+     {
+      "tag": "path",
+      "id": "",
+      "cls": "[object SVGAnimatedString]",
+      "right": 734
+     },
+     {
+      "tag": "path",
+      "id": "",
+      "cls": "[object SVGAnimatedString]",
+      "right": 577
+     },
+     {
+      "tag": "path",
+      "id": "",
+      "cls": "[object SVGAnimatedString]",
+      "right": 604
+     },
+     {
+      "tag": "g",
+      "id": "",
+      "cls": "[object SVGAnimatedString]",
+      "right": 651
+     },
+     {
+      "tag": "text",
+      "id": "",
+      "cls": "[object SVGAnimatedString]",
+      "right": 651
+     },
+     {
+      "tag": "text",
+      "id": "",
+      "cls": "[object SVGAnimatedString]",
+      "right": 606
+     },
+     {
+      "tag": "g",
+      "id": "",
+      "cls": "[object SVGAnimatedString]",
+      "right": 393
+     },
+     {
+      "tag": "text",
+      "id": "",
+      "cls": "[object SVGAnimatedString]",
+      "right": 393
+     }
+    ],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-b",
+   "name": "Direction B — Plan",
+   "screen": "devices",
+   "viewport": [
+    390,
+    844
+   ],
+   "screenshot": "screenshots/concepts/direction-b/devices__390x844.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Plan",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-b",
+   "name": "Direction B — Plan",
+   "screen": "automate",
+   "viewport": [
+    390,
+    844
+   ],
+   "screenshot": "screenshots/concepts/direction-b/automate__390x844.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Plan",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-b",
+   "name": "Direction B — Plan",
+   "screen": "home",
+   "viewport": [
+    768,
+    1024
+   ],
+   "screenshot": "screenshots/concepts/direction-b/home__768x1024.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Plan",
+    "scrollWidth": 768,
+    "clientWidth": 768,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-b",
+   "name": "Direction B — Plan",
+   "screen": "devices",
+   "viewport": [
+    768,
+    1024
+   ],
+   "screenshot": "screenshots/concepts/direction-b/devices__768x1024.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Plan",
+    "scrollWidth": 768,
+    "clientWidth": 768,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-b",
+   "name": "Direction B — Plan",
+   "screen": "automate",
+   "viewport": [
+    768,
+    1024
+   ],
+   "screenshot": "screenshots/concepts/direction-b/automate__768x1024.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Plan",
+    "scrollWidth": 768,
+    "clientWidth": 768,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-c",
+   "name": "Direction C — Fabric",
+   "screen": "home",
+   "viewport": [
+    1440,
+    900
+   ],
+   "screenshot": "screenshots/concepts/direction-c/home__1440x900.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Fabric",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-c",
+   "name": "Direction C — Fabric",
+   "screen": "devices",
+   "viewport": [
+    1440,
+    900
+   ],
+   "screenshot": "screenshots/concepts/direction-c/devices__1440x900.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Fabric",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-c",
+   "name": "Direction C — Fabric",
+   "screen": "automate",
+   "viewport": [
+    1440,
+    900
+   ],
+   "screenshot": "screenshots/concepts/direction-c/automate__1440x900.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Fabric",
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-c",
+   "name": "Direction C — Fabric",
+   "screen": "home",
+   "viewport": [
+    390,
+    844
+   ],
+   "screenshot": "screenshots/concepts/direction-c/home__390x844.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Fabric",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-c",
+   "name": "Direction C — Fabric",
+   "screen": "devices",
+   "viewport": [
+    390,
+    844
+   ],
+   "screenshot": "screenshots/concepts/direction-c/devices__390x844.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Fabric",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-c",
+   "name": "Direction C — Fabric",
+   "screen": "automate",
+   "viewport": [
+    390,
+    844
+   ],
+   "screenshot": "screenshots/concepts/direction-c/automate__390x844.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Fabric",
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "horizontalOverflow": false,
+    "overflowing": [],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-c",
+   "name": "Direction C — Fabric",
+   "screen": "home",
+   "viewport": [
+    768,
+    1024
+   ],
+   "screenshot": "screenshots/concepts/direction-c/home__768x1024.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Fabric",
+    "scrollWidth": 796,
+    "clientWidth": 768,
+    "horizontalOverflow": true,
+    "overflowing": [
+     {
+      "tag": "header",
+      "id": "",
+      "cls": "top",
+      "right": 796
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "health",
+      "right": 778
+     },
+     {
+      "tag": "span",
+      "id": "",
+      "cls": "",
+      "right": 778
+     },
+     {
+      "tag": "div",
+      "id": "surface",
+      "cls": "body",
+      "right": 796
+     },
+     {
+      "tag": "aside",
+      "id": "",
+      "cls": "inspector",
+      "right": 796
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "inspector-head",
+      "right": 796
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "eyebrow",
+      "right": 780
+     },
+     {
+      "tag": "h2",
+      "id": "",
+      "cls": "",
+      "right": 780
+     },
+     {
+      "tag": "p",
+      "id": "",
+      "cls": "",
+      "right": 780
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "inspector-body",
+      "right": 796
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "state-line ",
+      "right": 796
+     },
+     {
+      "tag": "dl",
+      "id": "",
+      "cls": "kv",
+      "right": 796
+     },
+     {
+      "tag": "dd",
+      "id": "",
+      "cls": "",
+      "right": 780
+     },
+     {
+      "tag": "dd",
+      "id": "",
+      "cls": "",
+      "right": 780
+     },
+     {
+      "tag": "dd",
+      "id": "",
+      "cls": "",
+      "right": 780
+     },
+     {
+      "tag": "dd",
+      "id": "",
+      "cls": "",
+      "right": 780
+     },
+     {
+      "tag": "dd",
+      "id": "",
+      "cls": "",
+      "right": 780
+     },
+     {
+      "tag": "dd",
+      "id": "",
+      "cls": "",
+      "right": 780
+     },
+     {
+      "tag": "dd",
+      "id": "",
+      "cls": "",
+      "right": 780
+     },
+     {
+      "tag": "dd",
+      "id": "",
+      "cls": "",
+      "right": 780
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "inspector-foot",
+      "right": 796
+     }
+    ],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-c",
+   "name": "Direction C — Fabric",
+   "screen": "devices",
+   "viewport": [
+    768,
+    1024
+   ],
+   "screenshot": "screenshots/concepts/direction-c/devices__768x1024.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Fabric",
+    "scrollWidth": 796,
+    "clientWidth": 768,
+    "horizontalOverflow": true,
+    "overflowing": [
+     {
+      "tag": "header",
+      "id": "",
+      "cls": "top",
+      "right": 796
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "health",
+      "right": 778
+     },
+     {
+      "tag": "span",
+      "id": "",
+      "cls": "",
+      "right": 778
+     },
+     {
+      "tag": "div",
+      "id": "surface",
+      "cls": "body no-inspector",
+      "right": 796
+     },
+     {
+      "tag": "section",
+      "id": "",
+      "cls": "canvas",
+      "right": 796
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "page",
+      "right": 796
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "page-head",
+      "right": 770
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "right",
+      "right": 770
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "btn primary",
+      "right": 770
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "count",
+      "right": 770
+     },
+     {
+      "tag": "table",
+      "id": "",
+      "cls": "",
+      "right": 770
+     },
+     {
+      "tag": "thead",
+      "id": "",
+      "cls": "",
+      "right": 770
+     },
+     {
+      "tag": "tr",
+      "id": "",
+      "cls": "",
+      "right": 770
+     },
+     {
+      "tag": "th",
+      "id": "",
+      "cls": "",
+      "right": 770
+     },
+     {
+      "tag": "tbody",
+      "id": "",
+      "cls": "",
+      "right": 770
+     },
+     {
+      "tag": "tr",
+      "id": "",
+      "cls": "",
+      "right": 770
+     },
+     {
+      "tag": "td",
+      "id": "",
+      "cls": "num",
+      "right": 770
+     },
+     {
+      "tag": "tr",
+      "id": "",
+      "cls": "",
+      "right": 770
+     },
+     {
+      "tag": "td",
+      "id": "",
+      "cls": "num",
+      "right": 770
+     },
+     {
+      "tag": "tr",
+      "id": "",
+      "cls": "",
+      "right": 770
+     },
+     {
+      "tag": "td",
+      "id": "",
+      "cls": "num",
+      "right": 770
+     }
+    ],
+    "unhandled": []
+   },
+   "errors": []
+  },
+  {
+   "direction": "direction-c",
+   "name": "Direction C — Fabric",
+   "screen": "automate",
+   "viewport": [
+    768,
+    1024
+   ],
+   "screenshot": "screenshots/concepts/direction-c/automate__768x1024.png",
+   "axe": {
+    "violations": []
+   },
+   "problems": {
+    "title": "Mini-HA — Fabric",
+    "scrollWidth": 796,
+    "clientWidth": 768,
+    "horizontalOverflow": true,
+    "overflowing": [
+     {
+      "tag": "header",
+      "id": "",
+      "cls": "top",
+      "right": 796
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "health",
+      "right": 778
+     },
+     {
+      "tag": "span",
+      "id": "",
+      "cls": "",
+      "right": 778
+     },
+     {
+      "tag": "div",
+      "id": "surface",
+      "cls": "body no-inspector",
+      "right": 796
+     },
+     {
+      "tag": "section",
+      "id": "",
+      "cls": "canvas",
+      "right": 796
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "page",
+      "right": 796
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "page-head",
+      "right": 770
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "right",
+      "right": 770
+     },
+     {
+      "tag": "button",
+      "id": "",
+      "cls": "btn primary",
+      "right": 770
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "rules",
+      "right": 770
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "rule",
+      "right": 770
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "rule",
+      "right": 770
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "rule",
+      "right": 770
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "rule",
+      "right": 770
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "rule",
+      "right": 770
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "rule",
+      "right": 770
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "rule",
+      "right": 770
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "rule",
+      "right": 770
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "rule",
+      "right": 770
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "rule",
+      "right": 770
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "cls": "rule",
+      "right": 770
+     }
+    ],
+    "unhandled": []
+   },
+   "errors": []
+  }
+ ]
+}

@@ -6,9 +6,11 @@
 #include "DeviceTopicMap.h"
 #include "Defines.h"
 #include "GlobalSettings.h"
+#include "HostCrashForensics.h"
 #include "HostDeviceCommand.h"
 #include "HostProductApi.h"
 #include "HostWifi.h"
+#include "InterconnectStore.h"
 #include "JsonField.h"
 #include "WiFi.h"
 #include "Logger.h"
@@ -61,6 +63,10 @@ static void persistHostDeviceList() {
 }
 
 static void hostCollectZigbeeStatuses() {
+    HostForensicsScope forensics(
+        HOST_FORENSICS_ZIGBEE_STATUS_START,
+        HOST_FORENSICS_ZIGBEE_STATUS_END
+    );
     if (topicMap() == nullptr) {
         return;
     }
@@ -352,6 +358,12 @@ static void onMqttBrokerLocalMessage(const char *topic, const char *payload) {
     s_mqttClient->onMessage(const_cast<char *>(topic), (byte *)body, (unsigned int)strlen(body));
 }
 
+static bool hostIsExtenderRole() {
+    InterconnectStore *interconnect = hostProductInterconnectStore();
+    return interconnect != nullptr
+        && interconnect->settings().role == InterconnectRoleExtender;
+}
+
 static void reconcileMqttObjectsFromSettings() {
     SettingsManager *sm = settingsManager();
     DeviceTopicMap *map = topicMap();
@@ -362,10 +374,12 @@ static void reconcileMqttObjectsFromSettings() {
     if (settings == nullptr) {
         return;
     }
+    // Extender does not run MQTT client/broker (Arduino main.cpp loop parity).
+    const bool extenderRole = hostIsExtenderRole();
     const MqttServerType serverType = settings->mqtt.serverType;
-    const bool needClient =
-        serverType == MqttServerTypeRemote || serverType == MqttServerTypeLocal;
-    const bool needBroker = serverType == MqttServerTypeLocal;
+    const bool needClient = !extenderRole
+        && (serverType == MqttServerTypeRemote || serverType == MqttServerTypeLocal);
+    const bool needBroker = !extenderRole && serverType == MqttServerTypeLocal;
 
     if (!needBroker && s_mqttBroker != nullptr) {
         if (s_mqttClient != nullptr) {
@@ -670,12 +684,15 @@ void hostMqttProductTick(void) {
     const bool sta = wifiHasAddress;
 #endif
     (void)sta;
-    if (s_mqttBroker != nullptr) {
-        s_mqttBroker->dispatch(wifiHasAddress);
-    }
-    if (s_mqttClient != nullptr) {
-        s_mqttClient->dispatch(wifiHasAddress);
-        s_mqttClient->serviceBornAnnounce();
+    const bool extenderRole = hostIsExtenderRole();
+    if (!extenderRole) {
+        if (s_mqttBroker != nullptr) {
+            s_mqttBroker->dispatch(wifiHasAddress);
+        }
+        if (s_mqttClient != nullptr) {
+            s_mqttClient->dispatch(wifiHasAddress);
+            s_mqttClient->serviceBornAnnounce();
+        }
     }
     pumpWifiDeviceCommands();
     pumpHostZigbeeStatusCollect();

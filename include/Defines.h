@@ -52,10 +52,10 @@
 
 // One host version string per SoC: bump the shared MAJOR.MINOR.BUILD in both.
 // Prefix is only S3- or P4- (no separate CORE macro).
-#define FIRMWARE_VERSION_HOST "S3-5.0.136"
+#define FIRMWARE_VERSION_HOST "S3-5.0.155"
 #if defined(BOARD_HOST_P4)
 #undef FIRMWARE_VERSION_HOST
-#define FIRMWARE_VERSION_HOST "P4-5.0.136"
+#define FIRMWARE_VERSION_HOST "P4-5.0.155"
 #endif
 #define FIRMWARE_VERSION_SLAVE "5.0.40"
 
@@ -171,6 +171,8 @@
 #define INTERCONNECT_REBIND_WAIT_MS 30000UL
 #define INTERCONNECT_MAIN_DEAD_GRACE_SEC 30
 #define INTERCONNECT_PROTOCOL_VERSION 1
+// Extender: delay after Main comes back before replaying the settings hello.
+#define INTERCONNECT_MAIN_RECONNECT_PUSH_MS 3000UL
 #define AUTOMATION_STORE_MAX 32
 #define AUTOMATION_NAME_MAX 64
 #define AUTOMATION_TITLE_MAX 64

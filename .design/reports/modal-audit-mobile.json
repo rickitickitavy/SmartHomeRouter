@@ -1,0 +1,62 @@
+[
+ {
+  "label": "device-editor-390",
+  "w": 358,
+  "h": 760,
+  "docOverflow": 0,
+  "panelOverflow": 0,
+  "focus": true,
+  "violations": [],
+  "errors": []
+ },
+ {
+  "label": "automation-editor-390",
+  "w": 362,
+  "h": 776,
+  "docOverflow": 0,
+  "panelOverflow": 0,
+  "focus": true,
+  "violations": [],
+  "errors": []
+ },
+ {
+  "label": "user-add-390",
+  "w": 358,
+  "h": 743,
+  "docOverflow": 0,
+  "panelOverflow": 0,
+  "focus": true,
+  "violations": [],
+  "errors": []
+ },
+ {
+  "label": "camera-editor-390",
+  "w": 358,
+  "h": 743,
+  "docOverflow": 0,
+  "panelOverflow": 0,
+  "focus": true,
+  "violations": [],
+  "errors": []
+ },
+ {
+  "label": "scene-editor-390",
+  "w": 362,
+  "h": 776,
+  "docOverflow": 0,
+  "panelOverflow": 2,
+  "focus": true,
+  "violations": [],
+  "errors": []
+ },
+ {
+  "label": "console-editor-390",
+  "w": 362,
+  "h": 776,
+  "docOverflow": 0,
+  "panelOverflow": 0,
+  "focus": true,
+  "violations": [],
+  "errors": []
+ }
+]
