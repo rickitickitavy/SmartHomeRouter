@@ -6155,7 +6155,7 @@ html[data-ui="atlas"] .sidebar-title {
     margin: 0 6px 12px;
     padding: 0 4px;
     color: var(--text);
-    font-size: 15px;
+    font-size: 13.5px;
     line-height: 1.2;
     font-weight: 700;
     letter-spacing: -.02em;
@@ -6294,7 +6294,8 @@ html[data-ui="atlas"] .atlas-search {
     display: flex;
     align-items: center;
     gap: 7px;
-    width: 260px;
+    width: 364px;
+    max-width: 40vw;
     min-height: 34px;
     padding: 0 9px;
     border: 1px solid var(--border);
@@ -6417,16 +6418,6 @@ html[data-ui="atlas"] .settings-scroll {
     gap: 14px;
     overflow: auto;
 }
-html[data-ui="atlas"] .status-stack {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-    justify-content: stretch;
-}
-html[data-ui="atlas"] .status-column {
-    display: grid;
-    gap: 14px;
-    align-content: start;
-}
 html[data-ui="atlas"] .status-group {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -6547,40 +6538,6 @@ html[data-ui="atlas"] .field-hint {
     color: var(--muted);
     font-size: 11.5px;
     line-height: 1.45;
-}
-html[data-ui="atlas"] .data-table {
-    font-size: 12.5px;
-    border-collapse: collapse;
-}
-html[data-ui="atlas"] .data-table th {
-    background: var(--surface12);
-    color: var(--muted);
-    border-bottom: 1px solid var(--border);
-    font-size: 10px;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    font-weight: 650;
-    padding: 8px 10px;
-    white-space: nowrap;
-}
-html[data-ui="atlas"] .data-table td {
-    padding: 9px 10px;
-    border-bottom: 1px solid var(--border);
-    color: var(--text);
-    font-size: 12.5px;
-    word-break: normal;
-    overflow-wrap: anywhere;
-}
-html[data-ui="atlas"] .data-table tbody tr:hover:not(.selected) {
-    background: var(--surface12);
-}
-html[data-ui="atlas"] .data-table tbody tr.selected {
-    background: var(--accent-soft);
-    box-shadow: none;
-    font-weight: 550;
-}
-html[data-ui="atlas"] .data-table tbody tr.selected td {
-    font-weight: 550;
 }
 html[data-ui="atlas"] .tabs,
 html[data-ui="atlas"] .place-console-tab-chrome {
@@ -7066,10 +7023,7 @@ html[data-ui="atlas"] .atlas-palette-empty {
     html[data-ui="atlas"] .section-title {
         font-size: 22px;
     }
-    html[data-ui="atlas"] .status-stack {
-        grid-template-columns: 1fr;
-    }
-    html[data-ui="atlas"] .atlas-ledger {
+        html[data-ui="atlas"] .atlas-ledger {
         grid-template-columns: 1fr 1fr;
     }
     html[data-ui="atlas"] .atlas-ledger-cell {
@@ -7085,11 +7039,6 @@ html[data-ui="atlas"] .atlas-palette-empty {
     }
     html[data-ui="atlas"] .atlas-ledger-cell:nth-child(5) {
         grid-column: 1 / -1;
-    }
-    html[data-ui="atlas"] .data-table th,
-    html[data-ui="atlas"] .data-table td {
-        padding: 8px 7px;
-        font-size: 11.5px;
     }
     html[data-ui="atlas"] .page-footer {
         position: sticky;
@@ -7145,101 +7094,7 @@ html[data-ui="atlas"] .login-lang {
 html[data-ui="atlas"] .atlas-crumbs {
     min-width: 0;
 }
-html[data-ui="atlas"] .user-console-shell {
-    padding: 14px 18px 18px;
-    gap: 8px;
-    background: var(--bg);
-    color: var(--text);
-}
-html[data-ui="atlas"] .user-console-toolbar {
-    align-items: center;
-    gap: 14px;
-    padding: 0 0 10px;
-    border-bottom: 1px solid var(--border);
-}
-html[data-ui="atlas"] .user-atlas-brand {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--text);
-    font-size: 14px;
-    font-weight: 700;
-    letter-spacing: -.02em;
-}
-html[data-ui="atlas"] .user-atlas-brand .mdi {
-    width: 28px;
-    height: 28px;
-    display: grid;
-    place-items: center;
-    border-radius: 7px;
-    background: var(--text);
-    color: var(--surface);
-    font-size: 16px;
-}
-html[data-ui="atlas"] .user-atlas-brand small {
-    display: block;
-    color: var(--muted);
-    font-size: 10px;
-    font-weight: 500;
-    letter-spacing: .02em;
-}
-html[data-ui="atlas"] .user-console-tab-chrome {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-}
-html[data-ui="atlas"] .user-console-shell .console-widget {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 14px;
-}
-html[data-ui="atlas"] .user-console-shell .console-widget-title {
-    color: var(--text);
-    font-size: 13px;
-    font-weight: 650;
-}
-html[data-ui="atlas"] .user-console-panels {
-    background: transparent;
-    gap: 14px;
-}
-html[data-ui="atlas"] .user-console-empty {
-    margin: 8vh auto;
-    text-align: center;
-}
-@media (max-width: 900px) {
-    html[data-ui="atlas"] .user-console-shell { padding: 10px 10px 14px; }
-    html[data-ui="atlas"] .user-atlas-brand small { display: none; }
-    html[data-ui="atlas"] .user-console-toolbar { gap: 8px; }
-    html[data-ui="atlas"] .user-console-tabs { overflow-x: auto; }
-}
-html[data-ui="atlas"] .console-grid-view.console-grid-view--multi {
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-    justify-content: stretch;
-    gap: 14px;
-    width: 100%;
-}
-html[data-ui="atlas"] .console-grid-view > .console-widget:not(.console-widget--full-width),
-html[data-ui="atlas"] .console-grid-view.console-grid-view--multi > .console-widget:not(.console-widget--full-width) {
-    width: auto;
-    max-width: none;
-}
-html[data-ui="atlas"] .console-widget {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 14px;
-}
-html[data-ui="atlas"] .console-widget-title {
-    color: var(--text);
-    font-size: 13px;
-    font-weight: 650;
-}
-html[data-ui="atlas"] .place-console-panel .console-device-row,
-html[data-ui="atlas"] .user-console-shell .console-device-row {
-    border-bottom: 1px solid var(--border);
-}
+
 html[data-ui="atlas"] .login-brand {
     display: flex;
     align-items: center;
@@ -7307,62 +7162,6 @@ html[data-ui="atlas"] .atlas-more-btn {
     html[data-ui="atlas"] .atlas-avatar {
         cursor: pointer;
     }
-    /* Devices are a register on desktop and readable cards on phones. */
-    html[data-ui="atlas"] #section-devices .data-table,
-    html[data-ui="atlas"] #section-devices .data-table tbody,
-    html[data-ui="atlas"] #section-devices .data-table tr,
-    html[data-ui="atlas"] #section-devices .data-table td {
-        display: block;
-    }
-    html[data-ui="atlas"] #section-devices .data-table thead {
-        display: none;
-    }
-    html[data-ui="atlas"] #section-devices .data-table tr {
-        position: relative;
-        padding: 11px 12px 11px 30px;
-        border-bottom: 1px solid var(--border);
-    }
-    html[data-ui="atlas"] #section-devices .data-table td {
-        border: 0;
-        padding: 1px 0;
-        font-size: 12px;
-        overflow-wrap: anywhere;
-    }
-    html[data-ui="atlas"] #section-devices .data-table td.device-online-cell {
-        position: absolute;
-        left: 11px;
-        top: 17px;
-        width: auto;
-        padding: 0;
-    }
-    html[data-ui="atlas"] #section-devices .data-table td:nth-child(2) {
-        font-size: 13px;
-        font-weight: 600;
-        padding-right: 56px;
-    }
-    html[data-ui="atlas"] #section-devices .data-table td:nth-child(3),
-    html[data-ui="atlas"] #section-devices .data-table td:nth-child(4),
-    html[data-ui="atlas"] #section-devices .data-table td:nth-child(7) {
-        display: none;
-    }
-    html[data-ui="atlas"] #section-devices .data-table td:nth-child(5) {
-        color: var(--muted);
-        font-size: 11.5px;
-    }
-    html[data-ui="atlas"] #section-devices .data-table td:nth-child(6):not(:empty) {
-        position: absolute;
-        right: 12px;
-        top: 31px;
-        color: var(--muted);
-        font-size: 11px;
-    }
-    html[data-ui="atlas"] #section-devices .data-table td:nth-child(6):not(:empty)::before {
-        content: "\F008E";
-        font-family: "Material Design Icons";
-        font-size: 12px;
-        margin-right: 3px;
-        vertical-align: -1px;
-    }
     html[data-ui="atlas"] .atlas-ledger {
         grid-template-columns: 1fr 1fr;
     }
@@ -7401,451 +7200,9 @@ html[data-ui="atlas"] .login-panel .field {
     border-radius: 0;
 }
 /* Tablet register: keep the dense table, dropping secondary columns. */
-@media (min-width: 601px) and (max-width: 900px) {
-    html[data-ui="atlas"] #section-devices .data-table {
-        display: table;
-        table-layout: auto;
-    }
-    html[data-ui="atlas"] #section-devices .data-table thead {
-        display: table-header-group;
-    }
-    html[data-ui="atlas"] #section-devices .data-table tbody {
-        display: table-row-group;
-    }
-    html[data-ui="atlas"] #section-devices .data-table tr {
-        display: table-row;
-        position: static;
-        padding: 0;
-    }
-    html[data-ui="atlas"] #section-devices .data-table td {
-        display: table-cell;
-        position: static;
-        width: auto;
-        padding: 9px 8px;
-        border-bottom: 1px solid var(--border);
-        font-size: 12px;
-    }
-    html[data-ui="atlas"] #section-devices .data-table td.device-online-cell {
-        width: 1%;
-        padding-left: 10px;
-    }
-    html[data-ui="atlas"] #section-devices .data-table td:nth-child(2) {
-        padding-right: 8px;
-    }
-    html[data-ui="atlas"] #section-devices .data-table td:nth-child(3),
-    html[data-ui="atlas"] #section-devices .data-table td:nth-child(4),
-    html[data-ui="atlas"] #section-devices .data-table td:nth-child(7) {
-        display: none;
-    }
-    html[data-ui="atlas"] #section-devices .data-table td:nth-child(6):not(:empty)::before {
-        content: "";
-        margin: 0;
-    }
-}
-@media (min-width: 601px) and (max-width: 900px) {
-    html[data-ui="atlas"] #section-devices .data-table th:nth-child(3),
-    html[data-ui="atlas"] #section-devices .data-table th:nth-child(4),
-    html[data-ui="atlas"] #section-devices .data-table th:nth-child(7) {
-        display: none;
-    }
-}
-html[data-ui="atlas"] .console-grid-view.console-grid-view--multi {
-    max-width: 1280px;
-    margin-left: auto;
-    margin-right: auto;
-}
 
-/* ==========================================================================
-   ATLAS DOMAIN COMPONENTS — rooms, device controls, compact readings.
-   These are shared by operator Place and the simple-user dashboards.
-   ========================================================================== */
-html[data-ui="atlas"] .user-dashboard-head {
-    display: flex;
-    align-items: flex-end;
-    gap: 16px;
-    max-width: 1280px;
-    margin: 2px auto 14px;
-    padding: 0 2px;
-}
-html[data-ui="atlas"] .user-dashboard-titles {
-    min-width: 0;
-}
-html[data-ui="atlas"] .user-dashboard-title {
-    margin: 0;
-    color: var(--text);
-    font-size: 26px;
-    line-height: 1.15;
-    letter-spacing: -.035em;
-    font-weight: 650;
-}
-html[data-ui="atlas"] .user-dashboard-sub {
-    margin: 4px 0 0;
-    color: var(--muted);
-    font-size: 12.5px;
-}
-html[data-ui="atlas"] .user-dashboard-chip {
-    margin-left: auto;
-    padding: 4px 9px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    color: var(--muted);
-    font-size: 11px;
-    white-space: nowrap;
-}
-html[data-ui="atlas"] .user-dashboard-chip.is-warn {
-    color: #855200;
-    border-color: color-mix(in srgb, #855200 30%, var(--border));
-    background: color-mix(in srgb, #9b5d00 9%, transparent);
-}
-html[data-ui="atlas"] .console-grid-view.console-grid-view--multi {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)) !important;
-    justify-content: stretch;
-    align-items: start;
-    width: 100%;
-    max-width: 1280px;
-    margin: 0 auto;
-    gap: 14px;
-}
-html[data-ui="atlas"] .console-widget.console-widget--full-width,
-html[data-ui="atlas"] .console-grid-view > .console-widget--full-width {
-    grid-column: auto !important;
-    width: auto !important;
-    max-width: none;
-}
-html[data-ui="atlas"] .console-widget {
-    min-width: 0;
-    padding: 0;
-    overflow: hidden;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-}
-html[data-ui="atlas"] .console-widget-header {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 42px;
-    padding: 10px 13px;
-    border-bottom: 1px solid var(--border);
-}
-html[data-ui="atlas"] .console-widget-title {
-    margin: 0;
-    color: var(--text);
-    font-size: 14px;
-    font-weight: 650;
-    letter-spacing: -.02em;
-}
-html[data-ui="atlas"] .domain-room-meta {
-    color: var(--muted);
-    font-size: 10.5px;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-html[data-ui="atlas"] .console-widget-group {
-    margin-left: auto;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-html[data-ui="atlas"] .console-widget-group-label {
-    color: var(--muted);
-    font-size: 10.5px;
-}
-html[data-ui="atlas"] .console-device-list,
-html[data-ui="atlas"] .console-device-list--vertical {
-    padding: 2px 13px 8px;
-}
-html[data-ui="atlas"] .console-device-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 8px;
-    min-height: 42px;
-    padding: 8px 0;
-    border: 0;
-    border-top: 1px solid var(--border);
-}
-html[data-ui="atlas"] .console-device-row:first-child {
-    border-top: 0;
-}
-html[data-ui="atlas"] .atlas-domain-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-}
-html[data-ui="atlas"] .atlas-domain-row.has-brightness,
-html[data-ui="atlas"] .atlas-domain-row.domain-cover-row {
-    align-items: start;
-}
-html[data-ui="atlas"] .console-device-row-controls {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
-    min-width: 0;
-}
-html[data-ui="atlas"] .domain-control {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    justify-content: flex-end;
-    min-width: 0;
-}
-html[data-ui="atlas"] .domain-title {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--text);
-    font-size: 12.5px;
-    font-weight: 550;
-}
-html[data-ui="atlas"] .console-device-row .console-device-title,
-html[data-ui="atlas"] .console-device-row .console-binding-title {
-    color: var(--text);
-    font-size: 12.5px;
-    font-weight: 550;
-}
-html[data-ui="atlas"] .domain-power {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 30px;
-    padding: 0 8px 0 6px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--surface);
-    color: var(--muted);
-    font: inherit;
-    font-size: 11.5px;
-    cursor: pointer;
-}
-html[data-ui="atlas"] .domain-power:hover:not(:disabled) {
-    border-color: var(--accent);
-}
-html[data-ui="atlas"] .domain-power.is-on {
-    color: var(--accent);
-    border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
-    background: var(--accent-soft);
-}
-html[data-ui="atlas"] .domain-power:disabled {
-    opacity: .55;
-    cursor: default;
-}
-html[data-ui="atlas"] .domain-power-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
-}
-html[data-ui="atlas"] .domain-state,
-html[data-ui="atlas"] .domain-reading {
-    color: var(--text);
-    font-size: 12.5px;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-html[data-ui="atlas"] .domain-reading {
-    font-weight: 650;
-}
-html[data-ui="atlas"] .domain-stale {
-    display: block;
-    margin-top: 2px;
-    color: #9b5d00;
-    font-size: 10.5px;
-    font-weight: 500;
-}
-html[data-ui="atlas"] .domain-slider-row {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding-top: 2px;
-}
-html[data-ui="atlas"] .domain-slider-label {
-    color: var(--muted);
-    font-size: 10.5px;
-    white-space: nowrap;
-}
-html[data-ui="atlas"] .domain-slider {
-    flex: 1;
-    min-width: 50px;
-    height: 4px;
-    accent-color: var(--accent);
-    cursor: pointer;
-}
-html[data-ui="atlas"] .domain-slider:disabled {
-    opacity: .45;
-    cursor: default;
-}
-html[data-ui="atlas"] .domain-slider-value {
-    color: var(--muted);
-    font-size: 10.5px;
-    font-variant-numeric: tabular-nums;
-    min-width: 30px;
-    text-align: right;
-}
-html[data-ui="atlas"] .domain-cover-status {
-    display: flex;
-    align-items: baseline;
-    gap: 7px;
-    justify-content: flex-end;
-    white-space: nowrap;
-}
-html[data-ui="atlas"] .domain-cover-state {
-    color: var(--text);
-    font-size: 12.5px;
-    font-weight: 550;
-}
-html[data-ui="atlas"] .domain-cover-position {
-    color: var(--muted);
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-}
-html[data-ui="atlas"] .domain-cover-actions {
-    display: flex;
-    gap: 4px;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-}
-html[data-ui="atlas"] .domain-action {
-    min-height: 27px;
-    padding: 0 7px;
-    border: 1px solid var(--border);
-    border-radius: 5px;
-    background: var(--surface);
-    color: var(--text);
-    font: inherit;
-    font-size: 10.5px;
-    font-weight: 550;
-    cursor: pointer;
-}
-html[data-ui="atlas"] .domain-action:hover:not(:disabled) {
-    border-color: var(--accent);
-    color: var(--accent);
-}
-html[data-ui="atlas"] .domain-action:disabled {
-    opacity: .5;
-    cursor: default;
-}
-html[data-ui="atlas"] .domain-pending {
-    color: var(--muted);
-    font-size: 10px;
-    white-space: nowrap;
-}
-html[data-ui="atlas"] .atlas-domain-row.is-unavailable .domain-title,
-html[data-ui="atlas"] .atlas-domain-fallback.is-unavailable {
-    color: var(--muted);
-}
-html[data-ui="atlas"] .domain-gauge {
-    min-width: 110px;
-    display: grid;
-    gap: 4px;
-}
-html[data-ui="atlas"] .domain-gauge-head {
-    display: flex;
-    justify-content: space-between;
-    gap: 10px;
-    color: var(--muted);
-    font-size: 10.5px;
-}
-html[data-ui="atlas"] .domain-gauge-value {
-    color: var(--text);
-    font-weight: 650;
-    font-variant-numeric: tabular-nums;
-}
-html[data-ui="atlas"] .domain-gauge-track {
-    width: 100%;
-    height: 4px;
-    border-radius: 99px;
-    background: var(--chrome-idle);
-    overflow: hidden;
-}
-html[data-ui="atlas"] .domain-gauge-fill {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--accent);
-}
-html[data-ui="atlas"] .atlas-domain-fallback .console-gauge--arc,
-html[data-ui="atlas"] .atlas-domain-fallback .console-gauge--linear {
-    display: none;
-}
-@media (max-width: 900px) {
-    html[data-ui="atlas"] .user-dashboard-head {
-        align-items: flex-start;
-        gap: 8px;
-        margin-bottom: 10px;
-    }
-    html[data-ui="atlas"] .user-dashboard-title {
-        font-size: 22px;
-    }
-    html[data-ui="atlas"] .user-dashboard-chip {
-        font-size: 10px;
-        padding: 3px 7px;
-    }
-    html[data-ui="atlas"] .domain-cover-actions .domain-action {
-        min-height: 30px;
-    }
-    html[data-ui="atlas"] .domain-room-meta {
-        display: none;
-    }
-}
-html[data-ui="atlas"] .atlas-domain-row.domain-cover-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-}
-html[data-ui="atlas"] .domain-cover-actions-row {
-    grid-column: 1 / -1;
-    justify-content: flex-start;
-    padding-top: 2px;
-}
-html[data-ui="atlas"] .domain-cover-slider-row {
-    grid-column: 1 / -1;
-}
-html[data-ui="atlas"] .domain-cover-status {
-    grid-column: 2;
-    grid-row: 1;
-}
-html[data-ui="atlas"] .atlas-domain-row.domain-cover-row > .domain-control {
-    grid-column: 2;
-    grid-row: 1;
-}
-html[data-ui="atlas"] .atlas-domain-row.domain-cover-row > .domain-cover-actions-row {
-    grid-column: 1 / -1;
-}
-html[data-ui="atlas"] .user-dashboard-head {
-    width: 100%;
-}
-html[data-ui="atlas"] .domain-action {
-    min-height: 30px;
-    font-size: 11px;
-}
-html[data-ui="atlas"] .console-device-row-title {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--text);
-    font-size: 12.5px;
-    font-weight: 550;
-}
-html[data-ui="atlas"] .console-widget-title {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-html[data-ui="atlas"] .domain-room-meta {
-    margin-left: auto;
-    flex: 0 0 auto;
-    font-size: 10px;
-}
-html[data-ui="atlas"] .console-widget-group {
-    margin-left: 0;
-    flex: 0 0 auto;
-}
-html[data-ui="atlas"] .console-widget-header > .console-widget-title:only-child + .console-widget-group {
-    margin-left: auto;
-}
+
+
 /* Device register tools */
 html[data-ui="atlas"] .atlas-register-tools {
     display: flex;
@@ -8375,10 +7732,6 @@ html[data-ui="atlas"] .status-diagnostics-summary small {
     font-size: 10.5px;
     font-weight: 400;
 }
-html[data-ui="atlas"] .status-stack--diagnostics {
-    padding: 0 14px 14px;
-    margin: 0;
-}
 @media (max-width: 900px) {
     html[data-ui="atlas"] .status-summary {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -8393,12 +7746,6 @@ html[data-ui="atlas"] .status-stack--diagnostics {
     html[data-ui="atlas"] .status-diagnostics-summary {
         flex-wrap: wrap;
     }
-}
-html[data-ui="atlas"] .domain-pending.is-error {
-    color: #b5483c;
-}
-html[data-ui="atlas"] .atlas-domain-row.is-failed {
-    background: color-mix(in srgb, #b5483c 7%, transparent);
 }
 html[data-ui="atlas"] .atlas-user-name {
     padding: 0;
@@ -8466,27 +7813,6 @@ html[data-ui="atlas"] .atlas-more-actions-body .btn:hover { background: var(--su
         right: auto;
         left: 0;
     }
-}
-/* Project rule: enabled controls must not look disabled. */
-html[data-ui="atlas"] .atlas-filter-btn,
-html[data-ui="atlas"] .atlas-automation-toggle,
-html[data-ui="atlas"] .domain-power,
-html[data-ui="atlas"] .atlas-health,
-html[data-ui="atlas"] .atlas-icon-btn,
-html[data-ui="atlas"] .lang-toggle {
-    color: var(--text);
-}
-html[data-ui="atlas"] .atlas-filter-btn.is-active,
-html[data-ui="atlas"] .atlas-automation-toggle.is-on,
-html[data-ui="atlas"] .domain-power.is-on {
-    color: var(--accent);
-}
-html[data-ui="atlas"] .atlas-filter-btn:hover,
-html[data-ui="atlas"] .atlas-automation-toggle:hover:not(:disabled),
-html[data-ui="atlas"] .domain-power:hover:not(:disabled),
-html[data-ui="atlas"] .atlas-icon-btn:hover,
-html[data-ui="atlas"] .lang-toggle:hover {
-    color: var(--accent);
 }
 html[data-ui="atlas"] .atlas-secondary-tools {
     display: flex;
@@ -8569,27 +7895,12 @@ html[data-ui="atlas"] .atlas-automation-toggle.is-on .atlas-automation-toggle-do
 html[data-ui="atlas"] .atlas-automation-toggle:not(.is-on) .atlas-automation-toggle-dot {
     background: var(--muted);
 }
-html[data-ui="atlas"] #section-status > .status-stack {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-html[data-ui="atlas"] #section-status > .status-stack > .status-column {
-    display: contents;
-}
 html[data-ui="atlas"] .status-summary-label {
     font-weight: 500;
 }
 html[data-ui="atlas"] .status-summary-value {
     font-weight: 650;
     font-variant-numeric: tabular-nums;
-}
-html[data-ui="atlas"] .status-stack--diagnostics {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-html[data-ui="atlas"] .console-widget.is-whole-home {
-    grid-column: 1 / -1;
-    background: var(--surface12);
 }
 html[data-ui="atlas"] .console-switch {
     width: 36px;
@@ -8649,34 +7960,10 @@ html[data-ui="atlas"] .atlas-secondary-actions .btn-danger {
     margin-left: 0;
 }
 @media (max-width: 1180px) {
-    html[data-ui="atlas"] #section-status > .status-stack {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-}
 @media (max-width: 900px) {
-    html[data-ui="atlas"] #section-status > .status-stack {
-        grid-template-columns: 1fr;
-    }
-    html[data-ui="atlas"] .atlas-register-tools #addDeviceBtn {
+        html[data-ui="atlas"] .atlas-register-tools #addDeviceBtn {
         margin-left: 0;
-    }
-    html[data-ui="atlas"] .domain-action,
-    html[data-ui="atlas"] .domain-power {
-        min-height: 40px;
-    }
-    html[data-ui="atlas"] .domain-cover-actions {
-        gap: 5px;
-    }
-    html[data-ui="atlas"] .domain-cover-actions .domain-action {
-        flex: 1;
-        min-width: 0;
-    }
-    html[data-ui="atlas"] .domain-slider {
-        height: 24px;
-    }
-    html[data-ui="atlas"] .domain-slider::-webkit-slider-thumb {
-        width: 22px;
-        height: 22px;
     }
 }
 html[data-ui="atlas"] #fullRestoreDevicesBtn {
@@ -8685,41 +7972,12 @@ html[data-ui="atlas"] #fullRestoreDevicesBtn {
 html[data-ui="atlas"] .user-dialog-actions #userDeleteBtn {
     margin-left: auto;
 }
-html[data-ui="atlas"] #section-status .settings-scroll > .status-stack {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: start;
-}
-html[data-ui="atlas"] #section-status .settings-scroll > .status-stack > .status-column {
-    display: contents;
-}
 @media (max-width: 1180px) {
-    html[data-ui="atlas"] #section-status .settings-scroll > .status-stack {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-}
 @media (max-width: 900px) {
-    html[data-ui="atlas"] #section-status .settings-scroll > .status-stack {
-        grid-template-columns: 1fr;
     }
-}
-html[data-ui="atlas"] .console-widget.is-whole-home {
-    grid-column: 1 / -1 !important;
-    width: 100% !important;
-}
-html[data-ui="atlas"] .console-grid-view.console-grid-view--multi:has(.console-widget.is-whole-home) {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-}
-@media (max-width: 1000px) {
-    html[data-ui="atlas"] .console-grid-view.console-grid-view--multi:has(.console-widget.is-whole-home) {
-        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    }
-}
-@media (max-width: 620px) {
-    html[data-ui="atlas"] .console-grid-view.console-grid-view--multi:has(.console-widget.is-whole-home) {
-        grid-template-columns: 1fr !important;
-    }
-}
+
+
 html[data-ui="atlas"] .atlas-register-tools .atlas-more-actions {
     margin-left: 0;
 }
@@ -8758,9 +8016,6 @@ html[data-ui="atlas"] #consoleEditDialog .console-edit-grid-wrap {
     max-height: 62vh;
     padding-right: 2px;
 }
-html[data-ui="atlas"] #consoleEditDialog .console-widget {
-    background: var(--surface12);
-}
 html[data-ui="atlas"] #cameraDialog .dialog-panel {
     width: min(760px, calc(100vw - 24px));
 }
@@ -8787,11 +8042,6 @@ html[data-ui="atlas"] #sceneEditDialog .dialog-actions {
     padding: 11px 18px 18px;
     border-top: 1px solid var(--border);
     background: var(--surface);
-}
-html[data-ui="atlas"] #consoleEditDialog .dialog-actions button:nth-last-child(2),
-html[data-ui="atlas"] #sceneEditDialog .dialog-actions button:nth-last-child(2) {
-    color: #f09184;
-    margin-left: auto;
 }
 @media (max-width: 700px) {
     html[data-ui="atlas"] #cameraDialog .user-dialog-body {
@@ -8821,9 +8071,6 @@ html[data-ui="atlas"] #sceneEditDialog .scene-bind-stage:has(.scene-bind-image[h
     font-size: 12.5px;
     text-align: center;
     pointer-events: none;
-}
-html[data-ui="atlas"][data-theme="dark"] .domain-stale {
-    color: #e6ad4f;
 }
 html[data-ui="atlas"] .scene-bind-pin {
     border: 0;
@@ -8909,68 +8156,12 @@ html[data-ui="atlas"] #sceneGeometryDialog.console-edit-overlay {
     align-items: center;
     justify-content: center;
 }
-html[data-ui="atlas"] #consoleEditDialog .console-widget-show-title {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    padding: 4px 6px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: var(--surface);
-    cursor: pointer;
-}
-html[data-ui="atlas"] #consoleEditDialog .console-widget-show-title::after {
-    content: "Show title";
-    font-size: 10.5px;
-    color: var(--muted);
-}
-html[data-ui="atlas"] #consoleEditDialog .console-widget-title-input {
-    min-width: 220px;
-}
-html[data-ui="atlas"] #consoleEditDialog .console-device-row.is-edit {
-    display: grid;
-    grid-template-columns: 16px minmax(0, 1fr) auto auto;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 9px;
-    margin: 5px 0;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 7px;
-    cursor: pointer;
-}
-html[data-ui="atlas"] #consoleEditDialog .console-device-row.is-edit:hover {
-    border-color: var(--accent);
-}
-html[data-ui="atlas"] #consoleEditDialog .console-device-row.is-edit::after {
-    content: "Edit";
-    color: var(--muted);
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: .03em;
-    text-transform: uppercase;
-}
-html[data-ui="atlas"] #consoleEditDialog .console-device-row.is-edit .console-device-row-controls {
-    opacity: .55;
-}
 html[data-ui="atlas"] .console-editor-intro {
     margin: -2px 0 10px;
     color: var(--muted);
     font-size: 12px;
 }
 @media (max-width: 900px) {
-    html[data-ui="atlas"] .domain-action,
-    html[data-ui="atlas"] .domain-cover-actions .domain-action,
-    html[data-ui="atlas"] .domain-power {
-        min-height: 44px;
-    }
-    html[data-ui="atlas"] .domain-slider {
-        height: 28px;
-    }
-    html[data-ui="atlas"] .domain-slider::-webkit-slider-thumb {
-        width: 24px;
-        height: 24px;
-    }
     html[data-ui="atlas"] .console-switch {
         width: 40px;
         height: 24px;
@@ -8989,5 +8180,186 @@ html[data-ui="atlas"] .console-editor-intro {
     html[data-ui="atlas"] .atlas-automation-toggle,
     html[data-ui="atlas"] .atlas-more-actions summary {
         min-height: 36px;
+    }
+}
+
+/* ==========================================================================
+   ORIGINAL UI PARITY — restore pre-Atlas layout and readable controls.
+   ========================================================================== */
+/* Automation table: keep the Active column at its content width. */
+html[data-ui="atlas"] #section-automation .data-table th:nth-child(2),
+html[data-ui="atlas"] #section-automation .data-table td:nth-child(2) {
+    width: 1%;
+    white-space: nowrap;
+}
+/* Automation editor: original full-screen, single-column, full-width fields. */
+html[data-ui="atlas"] #automationEditDialog .console-edit-panel {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+}
+html[data-ui="atlas"] #automationEditDialog .automation-edit-body {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    overflow: auto;
+}
+html[data-ui="atlas"] #automationEditDialog .automation-edit-section {
+    width: 100%;
+}
+html[data-ui="atlas"] #automationEditDialog .automation-general-box,
+html[data-ui="atlas"] #automationEditDialog .automation-trigger-box,
+html[data-ui="atlas"] #automationEditDialog .automation-condition-box,
+html[data-ui="atlas"] #automationEditDialog .automation-actions-box,
+html[data-ui="atlas"] #automationEditDialog .atlas-editor-lead {
+    grid-column: auto;
+}
+html[data-ui="atlas"] #automationEditDialog .field > input[type="text"],
+html[data-ui="atlas"] #automationEditDialog .field > input[type="password"],
+html[data-ui="atlas"] #automationEditDialog .field > input[type="email"],
+html[data-ui="atlas"] #automationEditDialog .field > input[type="url"],
+html[data-ui="atlas"] #automationEditDialog .field > input[type="number"],
+html[data-ui="atlas"] #automationEditDialog .field > select,
+html[data-ui="atlas"] #automationEditDialog .field > textarea {
+    width: 100%;
+    max-width: none;
+}
+/* Attached parameters: keep Channel as narrow as its control. */
+html[data-ui="atlas"] #automationEditDialog .automation-email-params-table th:nth-child(2),
+html[data-ui="atlas"] #automationEditDialog .automation-email-params-table td:nth-child(2) {
+    width: 6.75rem;
+    white-space: nowrap;
+}
+/* Read-only and disabled fields stay visually distinct from editable ones. */
+html[data-ui="atlas"] .field input:read-only,
+html[data-ui="atlas"] .field input:disabled,
+html[data-ui="atlas"] .field select:disabled,
+html[data-ui="atlas"] .field textarea:read-only,
+html[data-ui="atlas"] .field textarea:disabled {
+    background: color-mix(in srgb, var(--bg) 72%, var(--muted) 28%);
+    color: var(--muted);
+}
+/* Scene editor: Cancel sits next to Save; Delete is separated at the end. */
+html[data-ui="atlas"] #sceneEditDialog .dialog-actions #sceneDeleteBtn {
+    margin-left: auto;
+}
+
+/* ==========================================================================
+   FOLLOW-UP UI FIXES — navigation rail, Status order, dialog actions.
+   ========================================================================== */
+/* Navigation rail is 25% narrower; it can collapse to icons. */
+html[data-ui="atlas"],
+html[data-ui="atlas"][data-theme="light"],
+html[data-ui="atlas"][data-theme="dark"] {
+    --sidebar-width: 174px;
+}
+html[data-ui="atlas"] .sidebar-collapse-btn {
+    align-self: flex-start;
+    margin: 0;
+    width: 26px;
+    min-width: 26px;
+    height: 26px;
+    margin: 0 0 8px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--muted);
+    font: inherit;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+}
+html[data-ui="atlas"] .sidebar-collapse-btn:hover {
+    color: var(--text);
+    border-color: var(--accent);
+}
+html[data-ui="atlas"] body.sidebar-collapsed .app-shell {
+    grid-template-columns: 4rem minmax(0, 1fr);
+}
+html[data-ui="atlas"] body.sidebar-collapsed .sidebar-nav {
+    flex: 0 0 4rem;
+    width: 4rem;
+}
+/* Buttons inside Atlas grid fields keep their content width. */
+html[data-ui="atlas"] .field > .btn {
+    justify-self: start;
+    width: auto;
+}
+html[data-ui="atlas"] body.sidebar-collapsed .sidebar-title span,
+html[data-ui="atlas"] body.sidebar-collapsed .sidebar-btn span {
+    display: none;
+}
+html[data-ui="atlas"] body.sidebar-collapsed .sidebar-title {
+    justify-content: center;
+    margin: 0 0 12px;
+    padding: 0;
+}
+html[data-ui="atlas"] body.sidebar-collapsed .sidebar-collapse-btn {
+    align-self: flex-start;
+}
+html[data-ui="atlas"] body.sidebar-collapsed .sidebar-btn .mdi {
+    font-size: 22px;
+    flex-basis: 24px;
+}
+html[data-ui="atlas"] body.sidebar-collapsed .sidebar-btn {
+    padding-left: 0;
+    padding-right: 0;
+    text-align: center;
+}
+html[data-ui="atlas"] body.sidebar-collapsed .sidebar-btn .mdi {
+    margin: 0 auto;
+}
+/* Status keeps the original two columns and group order, with no vertical gaps. */
+html[data-ui="atlas"] #section-status .status-stack,
+html[data-ui="atlas"] #section-status .status-column {
+    gap: 0.75rem;
+}
+/* Simple-user fullscreen button matches the console tab height. */
+html[data-ui="atlas"] .user-console-toolbar #accountFullscreenBtn {
+    align-self: center;
+    height: 44px;
+    min-height: 44px;
+    max-height: 44px;
+}
+/* Destructive dialog actions sit away from Cancel. */
+html[data-ui="atlas"] .dialog-actions .dialog-action-danger {
+    margin-left: auto;
+}
+@media (max-width: 600px) {
+    html[data-ui="atlas"] .sidebar-collapse-btn {
+        display: none;
+    }
+    html[data-ui="atlas"] body.sidebar-collapsed .sidebar-nav {
+        flex: 0 0 auto;
+    }
+}
+
+html[data-ui="atlas"] .atlas-palette-item.is-active {
+    background: var(--accent-soft);
+}
+html[data-ui="atlas"] .atlas-palette-item.is-active .mdi {
+    color: var(--accent);
+}
+
+/* Keep the collapse toggle directly above the user-name tab at the rail bottom. */
+html[data-ui="atlas"] .sidebar-account {
+    margin-top: 0;
+}
+
+/* Bottom group keeps the collapse toggle directly above the user-name tab. */
+html[data-ui="atlas"] .sidebar-bottom {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    width: 100%;
+}
+@media (max-width: 700px) {
+    html[data-ui="atlas"] .sidebar-bottom {
+        display: contents;
     }
 }

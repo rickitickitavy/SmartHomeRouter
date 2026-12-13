@@ -1992,6 +1992,28 @@
             err.id = "userThemeSaveError";
             err.hidden = true;
             panel.appendChild(err);
+            var langField = document.createElement("div");
+            langField.className = "field";
+            var langLabel = document.createElement("label");
+            langLabel.setAttribute("for", "userLangToggle");
+            langLabel.textContent = "Language";
+            langField.appendChild(langLabel);
+            var langRow = document.createElement("div");
+            langRow.className = "theme-control-row";
+            var langBtn = document.createElement("button");
+            langBtn.type = "button";
+            langBtn.id = "userLangToggle";
+            langBtn.className = "lang-toggle";
+            langBtn.setAttribute("aria-label", "Switch language");
+            langBtn.textContent = (window.atlasI18n && window.atlasI18n.getLang && window.atlasI18n.getLang() === "ru") ? "EN" : "RU";
+            langBtn.onclick = function () {
+                if (window.atlasI18n && window.atlasI18n.setLang) {
+                    window.atlasI18n.setLang(window.atlasI18n.getLang() === "ru" ? "en" : "ru");
+                }
+            };
+            langRow.appendChild(langBtn);
+            langField.appendChild(langRow);
+            panel.appendChild(langField);
             var field = document.createElement("div");
             field.className = "field";
             var label = document.createElement("label");
@@ -2045,7 +2067,7 @@
             signOutWrap.style.marginTop = "1rem";
             var signOutBtn = document.createElement("button");
             signOutBtn.type = "button";
-            signOutBtn.className = "btn btn-secondary";
+            signOutBtn.className = "btn btn-secondary btn-inline";
             signOutBtn.textContent = "Sign out";
             signOutBtn.onclick = openSignOutConfirm;
             signOutWrap.appendChild(signOutBtn);
@@ -5521,7 +5543,6 @@
 </div>
 <div id="userShell" class="user-console-shell" role="main" aria-label="Control consoles" hidden>
     <div class="user-console-toolbar">
-        <div class="user-atlas-brand"><i class="mdi mdi-view-dashboard-outline" aria-hidden="true"></i><span>Mini-HA <small>Control consoles</small></span></div>
         <div id="consoleTabChrome" class="user-console-tab-chrome" hidden>
             <button type="button" id="accountFullscreenBtn"
                     class="btn btn-secondary btn-icon user-console-fullscreen-btn"
@@ -5529,7 +5550,6 @@
                     onclick="toggleAccountFullscreen()"><i class="mdi mdi-arrow-expand" aria-hidden="true"></i></button>
             <div id="consoleTabs" class="tabs user-console-tabs"></div>
         </div>
-        <button type="button" id="userLangToggle" class="lang-toggle" aria-label="Switch language" style="margin-left:auto">RU</button>
     </div>
     <div id="consolePanels" class="user-console-panels" hidden></div>
     <p id="emptyState" class="field-hint user-console-empty" hidden>No consoles are assigned to your account.</p>
@@ -5590,516 +5610,6 @@
             </div>
         </div>
     </div>
-<script>
-/* MINI-HA DOMAIN CONTROLS */
-(function () {
-    "use strict";
-    if (window.__minihaDomainInstalled) { return; }
-    window.__minihaDomainInstalled = true;
-
-    var isUserPage = window.location.pathname.indexOf("/user") >= 0;
-    var canH = {
-        find: function (ieee) { return typeof findRegisteredDevice === "function" ? findRegisteredDevice(ieee) : null; },
-        param: function (device, binding) { return typeof normalizeBindingParamForDevice === "function" ? normalizeBindingParamForDevice(device, binding) : "status"; },
-        channel: function (binding) { return isUserPage ? bindingChannel(binding) : placeBindingChannel(binding); },
-        resolved: function (device, binding) { return isUserPage ? bindingResolvedState(device, binding) : placeBindingResolvedState(device, binding); },
-        decimals: function (binding, typeId) { return isUserPage ? bindingDecimals(binding, typeId) : placeBindingDecimals(binding, typeId); },
-        measure: function (device, binding) { return isUserPage ? bindingMeasureKind(device, binding) : (typeof placeBindingMeasureKind === "function" ? placeBindingMeasureKind(device, binding) : ""); },
-        format: function (typeId, stateText, unit, decimals) { return isUserPage ? formatMeasurementDisplay(typeId, stateText, unit, decimals) : placeFormatMeasurement(typeId, stateText, unit, decimals); },
-        numeric: function (typeId, stateText, unit) { return isUserPage ? measurementNumericValue(typeId, stateText, unit) : placeMeasurementNumericValue(typeId, stateText, unit); },
-        send: function (ieee, payload, channel) { return isUserPage ? sendDeviceCommand(ieee, payload, channel) : placeSendCommand(ieee, payload, channel); },
-        refresh: function () { if (isUserPage && typeof refreshConsoleControls === "function") { refreshConsoleControls(); } else if (typeof refreshPlaceConsolesIfActive === "function") { refreshPlaceConsolesIfActive(); } },
-        statusEntries: function (device) { return statusEntriesForDevice(device); },
-        statusEntry: function (device, channel) { return findStatusEntry(statusEntriesForDevice(device), channel); },
-        optimize: function (ieee, channel, on) { if (typeof setActuatorOptimistic === "function") { setActuatorOptimistic(ieee, channel, on); } }
-    };
-    var ru = function () { return window.atlasI18n && window.atlasI18n.getLang && window.atlasI18n.getLang() === "ru"; };
-    var bi = function (en, rus) { return ru() ? rus : en; };
-    function pluralRu(n, one, few, many) {
-        var mod10 = n % 10, mod100 = n % 100;
-        if (mod10 === 1 && mod100 !== 11) { return n + " " + one; }
-        if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) { return n + " " + few; }
-        return n + " " + many;
-    }
-
-    function canControl() {
-        var user = window.signedInUser;
-        if (!user) { return false; }
-        if (user.isAdmin) { return true; }
-        if (typeof user.controlDevices === "boolean") { return user.controlDevices; }
-        return true;
-    }
-    function isOnState(value) {
-        var text = String(value || "").trim().toUpperCase();
-        return text === "ON" || text === "OPEN" || text === "1" || text === "TRUE";
-    }
-    function humanState(value) {
-        var text = String(value == null ? "" : value).trim();
-        var upper = text.toUpperCase();
-        var map = {
-            "ON": bi("On", "Включено"),
-            "OFF": bi("Off", "Выключено"),
-            "OPEN": bi("Open", "Открыто"),
-            "OPENING": bi("Opening", "Открывается"),
-            "CLOSED": bi("Closed", "Закрыто"),
-            "CLOSING": bi("Closing", "Закрывается"),
-            "STOPPED": bi("Stopped", "Остановлено"),
-            "MOVING": bi("Moving", "Движется"),
-            "LOCKED": bi("Locked", "Заблокировано"),
-            "UNLOCKED": bi("Unlocked", "Открыто"),
-            "DETECTED": bi("Detected", "Обнаружено"),
-            "CLEAR": bi("Clear", "Чисто"),
-            "TRUE": bi("Detected", "Обнаружено"),
-            "FALSE": bi("Clear", "Чисто"),
-            "UNAVAILABLE": bi("Unavailable", "Недоступно"),
-            "UNKNOWN": bi("Unknown", "Неизвестно")
-        };
-        return map[upper] || text;
-    }
-    function make(tag, className, text) {
-        var el = document.createElement(tag);
-        if (className) { el.className = className; }
-        if (text !== undefined && text !== null) { el.textContent = String(text); }
-        return el;
-    }
-    function isMeasurement(device, param, typeId) {
-        if (typeof isMeasurementDeviceType === "function" && isMeasurementDeviceType(typeId)) { return true; }
-        if (String(param || "").indexOf("reportable:") === 0) { return true; }
-        return typeof canH.measure(device, { param: param }) === "string" && canH.measure(device, { param: param }) !== "";
-    }
-    function scalarValue(raw) {
-        if (raw !== null && typeof raw === "object") {
-            if (raw.value !== undefined) { return raw.value; }
-            if (raw.state !== undefined) { return raw.state; }
-            if (raw.text !== undefined) { return raw.text; }
-            return "—";
-        }
-        return raw;
-    }
-    function unitOf(binding) {
-        var unit = binding && binding.unit;
-        if (unit && typeof unit === "object") { return unit.value || unit.unit || ""; }
-        return unit || "";
-    }
-    function valueWithUnit(device, binding, param, typeId) {
-        var raw = scalarValue(canH.resolved(device, binding));
-        var measureKind = canH.measure(device, binding);
-        if (measureKind && measureKind !== "battery" && typeof measureKind === "string") {
-            return canH.format(measureKind, raw, unitOf(binding), canH.decimals(binding, measureKind));
-        }
-        if (String(param).indexOf("reportable:") === 0) {
-            var parsed = typeof parseReportableParamId === "function" ? parseReportableParamId(param) : null;
-            var kind = parsed ? (typeof reportableFormatTypeId === "function" ? reportableFormatTypeId(param) : "") : "";
-            if (kind && typeof isMeasurementDeviceType === "function" && isMeasurementDeviceType(kind)) {
-                return canH.format(kind, raw, unitOf(binding), canH.decimals(binding, kind));
-            }
-            return (raw == null || raw === "" ? "—" : raw) + (unitOf(binding) ? " " + unitOf(binding) : "");
-        }
-        if (param === "battery") { return (raw == null || raw === "" ? "—" : raw + "%"); }
-        return humanState(raw) || "—";
-    }
-    function stateLabel(value) { return humanState(value); }
-    function pending(row, label, promise) {
-        row.classList.add("is-pending");
-        row.setAttribute("aria-busy", "true");
-        var note = row.querySelector(".domain-pending");
-        if (!note) {
-            note = make("span", "domain-pending", bi("Sending…", "Отправка…"));
-            var controls = row.querySelector(".domain-control");
-            if (controls) { controls.appendChild(note); }
-        }
-        var settle = function (ok) {
-            row.classList.remove("is-pending");
-            row.removeAttribute("aria-busy");
-            row.classList.toggle("is-failed", !ok);
-            if (note) {
-                note.textContent = ok ? bi("Sent", "Отправлено") : bi("Command failed", "Команда не выполнена");
-                note.classList.toggle("is-error", !ok);
-            }
-            window.setTimeout(function () {
-                row.classList.remove("is-failed");
-                if (note && note.parentNode) { note.parentNode.removeChild(note); }
-            }, 2200);
-        };
-        if (promise && typeof promise.then === "function") {
-            promise.then(settle).catch(function () { settle(false); });
-        } else {
-            window.setTimeout(function () { settle(true); }, 700);
-        }
-    }
-    function titleFor(binding, options) {
-        if (typeof applyBindingTitleLayout === "function") { applyBindingTitleLayout(rowForTitle, binding, options || null); }
-    }
-    var rowForTitle = null;
-    function buildRowShell(binding, options) {
-        var row = make("div", "console-device-row atlas-domain-row");
-        if (typeof applyBindingTitleLayout === "function") { applyBindingTitleLayout(row, binding, options || null); }
-        if (typeof appendBindingTitleElement === "function") {
-            try { appendBindingTitleElement(row, binding, "Device"); } catch (e) {
-                row.appendChild(make("span", "domain-title", binding.title || binding.ieee || "Device"));
-            }
-        } else {
-            row.appendChild(make("span", "domain-title", binding.title || binding.ieee || "Device"));
-        }
-        var control = make("div", "domain-control");
-        row.appendChild(control);
-        return { row: row, control: control };
-    }
-    function readOnlyValue(device, binding, param, typeId) {
-        var shell = buildRowShell(binding, null);
-        var reading = make("span", "domain-reading", valueWithUnit(device, binding, param, typeId));
-        if (device.online === false) {
-            reading.classList.add("is-stale");
-            reading.appendChild(make("span", "domain-stale", bi("Offline", "Не в сети")));
-        }
-        shell.control.appendChild(reading);
-        if (typeof wireBindingHistoryTargets === "function") {
-            try { wireBindingHistoryTargets(shell.row, shell.control, shell.row.firstChild, device, binding); } catch (e) {}
-        }
-        return shell.row;
-    }
-    function buildLight(device, binding, param, typeId) {
-        var shell = buildRowShell(binding, null);
-        var state = device.state || {};
-        var isOn = String(state.state || "").toUpperCase() === "ON" || Number(state.brightness) > 0;
-        var power = make("button", "domain-power" + (isOn ? " is-on" : ""), "");
-        power.type = "button";
-        power.setAttribute("aria-pressed", isOn ? "true" : "false");
-        power.setAttribute("aria-label", (binding.title || device.name || "Light") + " " + bi("power", "питание"));
-        power.appendChild(make("span", "domain-power-dot", ""));
-        power.appendChild(make("span", "domain-power-label", isOn ? bi("On", "Включено") : bi("Off", "Выключено")));
-        var can = canControl() && device.online !== false;
-        power.disabled = !can;
-        var channel = canH.channel(binding);
-        power.addEventListener("click", function () {
-            if (!can || power.getAttribute("aria-busy") === "true") { return; }
-            var next = !(String((device.state || {}).state || "").toUpperCase() === "ON");
-            power.setAttribute("aria-busy", "true");
-            var sent = canH.send(device.ieee, next ? "ON" : "OFF", channel);
-            pending(shell.row, "", sent);
-        });
-        shell.control.appendChild(power);
-        var brightness = Number(state.brightness);
-        var supportsBrightness = state.brightness !== undefined && state.brightness !== null
-            || (Array.isArray(device.endpoints) && device.endpoints.some(function (ep) {
-                return Array.isArray(ep.clusters) && ep.clusters.indexOf("0x0008") >= 0;
-            }));
-        if (supportsBrightness && !isNaN(brightness) && isOn) {
-            shell.row.classList.add("has-brightness");
-            var range = make("input", "domain-slider domain-brightness");
-            range.type = "range";
-            range.min = "1";
-            range.max = "100";
-            range.step = "1";
-            var pct = Math.max(1, Math.min(100, Math.round(brightness / 254 * 100)));
-            range.value = String(pct);
-            range.disabled = !can || !isOn;
-            range.setAttribute("aria-label", (binding.title || device.name || "Light") + " " + bi("brightness", "яркость"));
-            var out = make("output", "domain-slider-value", pct + "%");
-            range.addEventListener("input", function () { out.textContent = range.value + "%"; });
-            range.addEventListener("change", function () {
-                if (!can) { return; }
-                var sent = canH.send(device.ieee, "level=" + Math.round(Number(range.value) * 254 / 100), channel);
-                pending(shell.row, "", sent);
-            });
-            var wrapper = make("div", "domain-slider-row");
-            wrapper.appendChild(make("span", "domain-slider-label", bi("Brightness", "Яркость")));
-            wrapper.appendChild(range);
-            wrapper.appendChild(out);
-            shell.row.appendChild(wrapper);
-        }
-        if (device.online === false) {
-            power.disabled = true;
-            shell.row.classList.add("is-unavailable");
-            shell.control.appendChild(make("span", "domain-stale", bi("Offline", "Не в сети")));
-        }
-        return shell.row;
-    }
-    function buildCover(device, binding, param) {
-        var shell = buildRowShell(binding, null);
-        var channel = canH.channel(binding);
-        var entry = canH.statusEntry(device, channel);
-        var state = (device.state || {}).state;
-        var position = entry && entry.position != null ? Number(entry.position) : Number((device.state || {}).position);
-        if (isNaN(position)) { position = null; }
-        var can = canControl() && device.online !== false;
-        shell.row.classList.add("domain-cover-row");
-        var status = make("div", "domain-cover-status");
-        status.appendChild(make("span", "domain-cover-state", humanState(state || (position === 0 ? "CLOSED" : "OPEN"))));
-        status.appendChild(make("span", "domain-cover-position", position != null ? position + "%" : bi("position unknown", "позиция неизвестна")));
-        shell.control.appendChild(status);
-
-        var actions = make("div", "domain-cover-actions domain-cover-actions-row");
-        [["OPEN", bi("Open cover", "Открыть")], ["STOP", bi("Stop", "Стоп")], ["CLOSE", bi("Close cover", "Закрыть")]].forEach(function (item) {
-            var button = make("button", "domain-action", item[1]);
-            button.type = "button";
-            button.disabled = !can;
-            button.addEventListener("click", function () {
-                if (!can) { return; }
-                var sent = canH.send(device.ieee, item[0], channel);
-                pending(shell.row, "", sent);
-            });
-            actions.appendChild(button);
-        });
-        shell.row.appendChild(actions);
-
-        if (position != null) {
-            var range = make("input", "domain-slider domain-cover-slider");
-            range.type = "range";
-            range.min = "0";
-            range.max = "100";
-            range.step = "1";
-            range.value = String(position);
-            range.disabled = !can;
-            range.setAttribute("aria-label", (binding.title || device.name || "Cover") + " " + bi("position", "позиция"));
-            var out = make("output", "domain-slider-value", position + "%");
-            range.addEventListener("input", function () {
-                out.textContent = range.value + "%";
-                status.querySelector(".domain-cover-position").textContent = range.value + "%";
-            });
-            range.addEventListener("change", function () {
-                if (!can) { return; }
-                var sent = canH.send(device.ieee, "moveto=" + range.value, channel);
-                pending(shell.row, "", sent);
-            });
-            var wrapper = make("div", "domain-slider-row domain-cover-slider-row");
-            wrapper.appendChild(make("span", "domain-slider-label", bi("Position", "Позиция")));
-            wrapper.appendChild(range);
-            wrapper.appendChild(out);
-            shell.row.appendChild(wrapper);
-        }
-        if (device.online === false) {
-            shell.row.classList.add("is-unavailable");
-            shell.control.appendChild(make("span", "domain-stale", bi("Offline", "Не в сети")));
-        }
-        return shell.row;
-    }
-    function buildUnavailable(binding) {
-        var shell = buildRowShell(binding, null);
-        shell.row.classList.add("is-unavailable");
-        shell.control.appendChild(make("span", "domain-stale", bi("Unavailable", "Недоступно")));
-        return shell.row;
-    }
-    function buildDomainBindingRow(binding, options) {
-        if (!binding || binding.spacer || binding.automation || binding.spacer === true) { return null; }
-        if (typeof bindingHasAnyClickAction === "function" && bindingHasAnyClickAction(binding)) { return null; }
-        var device = canH.find(binding.ieee);
-        if (!device) { return buildUnavailable(binding); }
-        var param = canH.param(device, binding);
-        var typeId = device.type || "";
-        var value = String((device.state || {}).state || "").toUpperCase();
-        var isCover = param === "position"
-            || typeId === "windowCovering"
-            || ((device.state || {}).position !== undefined && (binding.viewStyle === "gauge" || param === "status" || param === ""));
-        if (isCover) { return buildCover(device, binding, param); }
-        var isBinary = value === "ON" || value === "OFF" || value === "OPEN" || value === "CLOSED";
-        var isLock = value === "LOCKED" || value === "UNLOCKED";
-        var lightType = typeId === "onOff" || (device.state && (device.state.brightness !== undefined || device.state.color_temp !== undefined)) || (Array.isArray(device.endpoints) && device.endpoints.some(function (ep) { return Array.isArray(ep.clusters) && ep.clusters.indexOf("0x0006") >= 0; }));
-        if (isBinary && lightType && !isLock && (param === "state" || param === "status" || param === "")) {
-            return buildLight(device, binding, param, typeId);
-        }
-        if (isLock || isMeasurement(device, param, typeId) || param === "battery" || String(param).indexOf("reportable:") === 0 || binding.viewStyle === "gauge") {
-            return readOnlyValue(device, binding, param, typeId);
-        }
-        return null;
-    }
-
-    /* Compact linear meter replaces the legacy arc/speedometer gauge. */
-    if (typeof window.buildConsoleGaugeElement === "function") {
-        window.buildConsoleGaugeElement = function (binding, numericValue, displayText) {
-            var gauge = binding && binding.gauge ? binding.gauge : {};
-            var min = gauge.min != null ? Number(gauge.min) : 0;
-            var max = gauge.max != null ? Number(gauge.max) : 100;
-            if (!(max > min)) { max = min + 1; }
-            var ratio = isNaN(numericValue) ? 0 : Math.max(0, Math.min(1, (Number(numericValue) - min) / (max - min)));
-            var wrap = make("div", "domain-gauge");
-            var head = make("div", "domain-gauge-head");
-            head.appendChild(make("span", "domain-gauge-label", humanState(binding && binding.title || "")));
-            head.appendChild(make("span", "domain-gauge-value", displayText || "—"));
-            var track = make("div", "domain-gauge-track");
-            var fill = make("span", "domain-gauge-fill");
-            fill.style.width = (ratio * 100).toFixed(1) + "%";
-            track.appendChild(fill);
-            wrap.appendChild(head);
-            wrap.appendChild(track);
-            return wrap;
-        };
-    }
-
-    function roomMeta(widget) {
-        var bindings = widget && widget.devices ? widget.devices : [];
-        var active = 0, total = 0, offline = 0;
-        bindings.forEach(function (binding) {
-            var device = canH.find(binding && binding.ieee);
-            if (!device) { return; }
-            total += 1;
-            if (device.online === false) { offline += 1; }
-            else {
-                var resolved = scalarValue(canH.resolved(device, binding));
-                var positionValue = Number((device.state || {}).position);
-                if (isOnState(resolved) || (!isNaN(positionValue) && positionValue > 0)) { active += 1; }
-            }
-        });
-        return { active: active, total: total, offline: offline };
-    }
-    function addRoomMeta(card, widget) {
-        if (!card || !widget || widget.spacer) { return; }
-        var header = card.querySelector(".console-widget-header");
-        if (!header || header.querySelector(".domain-room-meta")) { return; }
-        var rows = card.querySelectorAll(".console-device-row:not(.console-device-row--empty)");
-        var active = 0, offline = 0;
-        rows.forEach(function (row) {
-            if (row.querySelector(".domain-power.is-on")) { active += 1; }
-            if (row.querySelector(".domain-cover-slider") && Number(row.querySelector(".domain-cover-slider").value) > 0) { active += 1; }
-            var readings = row.querySelectorAll(".domain-reading, .console-sensor-value");
-            readings.forEach(function (reading) {
-                var text = reading.textContent.trim().toLowerCase();
-                if (text === "on" || text === "включено" || text === "open" || text === "открыто") { active += 1; }
-                if (text.indexOf("offline") >= 0 || text.indexOf("не в сети") >= 0) { offline += 1; }
-            });
-            var legacyPosition = row.querySelector(".console-cover-position");
-            if (legacyPosition && Number(String(legacyPosition.textContent).replace(/[^0-9]/g, "")) > 0) { active += 1; }
-            if (row.classList.contains("is-unavailable")) { offline += 1; }
-        });
-        if (widget.fullWidth || String(widget.title || "").toLowerCase() === "house") {
-            card.classList.add("is-whole-home");
-        }
-        var powerRows = card.querySelectorAll(".domain-power");
-        var powerOn = 0;
-        powerRows.forEach(function (power) { if (power.classList.contains("is-on")) { powerOn += 1; } });
-        var groupSwitch = header.querySelector(".console-switch");
-        if (groupSwitch) {
-            groupSwitch.setAttribute("role", "switch");
-            groupSwitch.setAttribute("aria-checked", powerRows.length && powerOn === powerRows.length ? "true" : (powerOn > 0 ? "mixed" : "false"));
-            groupSwitch.setAttribute("aria-label", "All devices in this room");
-        }
-        if (groupSwitch && powerRows.length > 1 && powerOn > 0 && powerOn < powerRows.length) {
-            groupSwitch.classList.add("is-mixed");
-        }
-        var meta = make("span", "domain-room-meta", active + " / " + rows.length + " " + bi("active", "активно") + (offline ? " · " + offline + " " + bi("offline", "не в сети") : ""));
-        var title = header.querySelector(".console-widget-title");
-        if (title && title.nextSibling) { header.insertBefore(meta, title.nextSibling); }
-        else { header.appendChild(meta); }
-    }
-    function enhanceRoomCards(host) {
-        var cards = host ? host.querySelectorAll(".console-widget") : [];
-        cards.forEach(function (card) { addRoomMeta(card, card.__domainWidget); });
-    }
-
-    function wrapRenderer(originalName, newName) {
-        var original = window[originalName];
-        if (typeof original !== "function" || original.__domainWrapped) { return; }
-        var wrapped = function () {
-            var result = original.apply(this, arguments);
-            try {
-                var host = arguments[0];
-                var layout = arguments[1];
-                if (host) {
-                    var cards = host.querySelectorAll(".console-widget");
-                    var widgetIndex = 0;
-                    cards.forEach(function (card) {
-                        var widget = layout && layout.widgets ? layout.widgets[widgetIndex] : null;
-                        while (widget && widget.spacer) { widgetIndex += 1; widget = layout.widgets[widgetIndex]; }
-                        card.__domainWidget = widget;
-                        addRoomMeta(card, widget);
-                        widgetIndex += 1;
-                    });
-                    if (isUserPage && layout) { addDashboardHead(host, layout); }
-                }
-            } catch (e) {}
-            return result;
-        };
-        wrapped.__domainWrapped = true;
-        window[newName || originalName] = wrapped;
-    }
-    function addDashboardHead(host, layout) {
-        if (!host || host.querySelector(".user-dashboard-head")) { return; }
-        var widgets = layout.widgets || [];
-        var active = 0, total = 0, offline = 0;
-        host.querySelectorAll(".console-widget .domain-room-meta").forEach(function (meta) {
-            var match = String(meta.textContent || "").match(/^(\d+)\s*\/\s*(\d+)/);
-            if (match) { active += Number(match[1]); total += Number(match[2]); }
-            var off = String(meta.textContent || "").match(/(\d+)\s+(?:не в сети|offline)/i);
-            if (off) { offline += Number(off[1]); }
-        });
-        var head = make("div", "user-dashboard-head");
-        var titles = make("div", "user-dashboard-titles");
-        titles.appendChild(make("h1", "user-dashboard-title", layout.name || "Home"));
-        var roomsText = ru() ? pluralRu(widgets.length, "зона", "зоны", "зон") : widgets.length + (widgets.length === 1 ? " area" : " areas");
-        titles.appendChild(make("p", "user-dashboard-sub", roomsText + " · " + active + " / " + total + " " + bi("active", "активно") + (offline ? " · " + offline + " " + bi("offline", "не в сети") : "")));
-        head.appendChild(titles);
-        var chip = make("span", "user-dashboard-chip" + (offline ? " is-warn" : ""), offline ? offline + " " + bi("offline", "не в сети") : bi("All online", "Все на связи"));
-        head.appendChild(chip);
-        host.insertBefore(head, host.firstChild);
-    }
-
-    /* Wrap the binding builders used by the operator Place and the simple dashboard. */
-    var legacyUserRow = window.buildBindingRow;
-    if (typeof legacyUserRow === "function" && !isUserPage) { /* no-op; operator uses place builder */ }
-    if (typeof legacyUserRow === "function") {
-        window.buildBindingRow = function (binding, layoutOptions) {
-            var custom = null;
-            try { custom = buildDomainBindingRow(binding, layoutOptions); } catch (e) { custom = null; }
-            if (custom) { return custom; }
-            var row = legacyUserRow.apply(this, arguments);
-            if (row) {
-                row.classList.add("atlas-domain-fallback");
-                var misses = row.querySelectorAll(".console-sensor-value, .console-cover-position");
-                misses.forEach(function (node) { if (node.childNodes.length === 1 && node.firstChild.nodeType === 3) { node.textContent = humanState(node.textContent); } });
-            }
-            return row;
-        };
-    }
-    if (typeof window.placeBuildDeviceRow === "function") {
-        var legacyPlaceRow = window.placeBuildDeviceRow;
-        window.placeBuildDeviceRow = function (binding, layoutOptions) {
-            var custom = null;
-            try { custom = buildDomainBindingRow(binding, layoutOptions); } catch (e) { custom = null; }
-            if (custom) { return custom; }
-            var row = legacyPlaceRow.apply(this, arguments);
-            if (row) {
-                row.classList.add("atlas-domain-fallback");
-                row.querySelectorAll(".console-sensor-value, .console-cover-position").forEach(function (node) {
-                    if (node.childNodes.length === 1 && node.firstChild.nodeType === 3) { node.textContent = humanState(node.textContent); }
-                });
-            }
-            return row;
-        };
-    }
-    wrapRenderer("renderConsoleGrid", "renderConsoleGrid");
-    wrapRenderer("placeRenderGrid", "placeRenderGrid");
-
-    /* Humanise raw state strings in the operator device register. */
-    if (typeof window.fillDeviceStatusCell === "function") {
-        var legacyFill = window.fillDeviceStatusCell;
-        window.fillDeviceStatusCell = function (cell, device) {
-            legacyFill(cell, device);
-            if (!cell) { return; }
-            if (device && device.online === false) {
-                cell.innerHTML = "";
-                cell.classList.add("is-unavailable");
-                cell.appendChild(make("span", "device-status-unavailable", bi("Offline", "Не в сети")));
-                if (device.lastSeenText) {
-                    cell.appendChild(make("span", "device-status-lastseen", bi("Last seen ", "Последняя связь ") + device.lastSeenText));
-                }
-                return;
-            }
-            cell.classList.remove("is-unavailable");
-            if (cell.childNodes.length === 1 && cell.firstChild.nodeType === 3) {
-                cell.textContent = humanState(cell.textContent);
-            }
-            cell.querySelectorAll("[title]").forEach(function (node) {
-                var title = node.getAttribute("title");
-                if (title) { node.setAttribute("title", humanState(title)); }
-            });
-        };
-    }
-    document.addEventListener("miniha:language", function () {
-        if (typeof canH.refresh === "function") { window.setTimeout(function () { canH.refresh(); }, 0); }
-    });
-})();
-
-</script>
 <script>
 /* MINI-HA I18N */
 (function () {
@@ -6884,10 +6394,17 @@
             button.setAttribute("title", label);
         });
     }
+    function readLangCookie() {
+        var match = document.cookie.match(/(?:^|;\s*)miniha\.lang=(en|ru)(?:;|$)/);
+        return match ? match[1] : null;
+    }
+    function writeLangCookie(value) {
+        document.cookie = "miniha.lang=" + value + "; path=/; max-age=31536000; SameSite=Lax";
+    }
     function apply(nextLang) {
         lang = nextLang === "ru" ? "ru" : "en";
         if (lang === "ru") { document.documentElement.lang = "ru"; } else { document.documentElement.lang = "en"; }
-        try { localStorage.setItem("miniha.lang", lang); } catch (e) {}
+        writeLangCookie(lang);
         applying = true;
         if (lang === "ru") { translateTree(document.body); } else { restoreTree(document.body); }
         var userPage = window.location.pathname.indexOf("/user") >= 0;
@@ -6901,8 +6418,13 @@
     function setLanguage(next) { apply(next); }
     function init() {
         var query = new URLSearchParams(window.location.search).get("lang");
-        var stored = null;
-        try { stored = localStorage.getItem("miniha.lang"); } catch (e) {}
+        var stored = readLangCookie();
+        if (!stored) {
+            try {
+                var legacy = localStorage.getItem("miniha.lang");
+                if (legacy === "ru" || legacy === "en") { stored = legacy; writeLangCookie(legacy); }
+            } catch (e) {}
+        }
         var initial = query === "ru" || query === "en" ? query : stored || ((navigator.language || "").toLowerCase().indexOf("ru") === 0 ? "ru" : "en");
         document.querySelectorAll("#atlasLangToggle, #loginLangToggle, #userLangToggle").forEach(function (button) {
             button.addEventListener("click", function () { setLanguage(lang === "ru" ? "en" : "ru"); });

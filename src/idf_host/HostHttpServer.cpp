@@ -5,6 +5,7 @@
 #include "Defines.h"
 #include "DeviceTopicMap.h"
 #include "HostAuth.h"
+#include "HostCrashForensics.h"
 #include "HostDeviceCommand.h"
 #include "HostProductApi.h"
 #include "HostServices.h"
@@ -679,6 +680,72 @@ static esp_err_t handleGatewayStatusGet(httpd_req_t *request) {
     return httpd_resp_send(request, json.c_str(), json.length());
 }
 
+static esp_err_t handleDiagnosticsCoredumpGet(httpd_req_t *request) {
+    size_t cookieLen = httpd_req_get_hdr_value_len(request, "Cookie") + 1;
+    char *cookieHeader = nullptr;
+    if (cookieLen > 1) {
+        cookieHeader = static_cast<char *>(malloc(cookieLen));
+        if (cookieHeader != nullptr
+            && httpd_req_get_hdr_value_str(request, "Cookie", cookieHeader, cookieLen) != ESP_OK) {
+            free(cookieHeader);
+            cookieHeader = nullptr;
+        }
+    }
+    char userName[USER_NAME_MAX] = {};
+    bool isAdmin = false;
+    const bool authorized =
+        hostAuthSessionUser(cookieHeader, userName, sizeof(userName), &isAdmin, false);
+    free(cookieHeader);
+    if (!authorized) {
+        httpd_resp_set_status(request, "403 Forbidden");
+        return httpd_resp_send(request, "Forbidden", HTTPD_RESP_USE_STRLEN);
+    }
+
+    uint32_t dumpSize = 0;
+    if (!hostForensicsCoredumpInfo(&dumpSize) || dumpSize == 0) {
+        httpd_resp_set_status(request, "404 Not Found");
+        return httpd_resp_send(request, "No coredump", HTTPD_RESP_USE_STRLEN);
+    }
+
+    char disposition[96];
+    snprintf(
+        disposition,
+        sizeof(disposition),
+        "attachment; filename=\"coredump-%s.bin\"",
+        FIRMWARE_VERSION
+    );
+    httpd_resp_set_type(request, "application/octet-stream");
+    httpd_resp_set_hdr(request, "Content-Disposition", disposition);
+    httpd_resp_set_hdr(request, "Cache-Control", "no-store");
+
+    // Bounded chunks: the dump is up to the 64 KiB partition and must not need
+    // a whole-image buffer. Read-only; nothing here erases the partition.
+    uint8_t chunk[4096];
+    uint32_t offset = 0;
+    while (offset < dumpSize) {
+        size_t wanted = dumpSize - offset;
+        if (wanted > sizeof(chunk)) {
+            wanted = sizeof(chunk);
+        }
+        if (!hostForensicsCoredumpRead(offset, chunk, wanted)) {
+            httpd_resp_send_chunk(request, nullptr, 0);
+            return ESP_FAIL;
+        }
+        const esp_err_t err = httpd_resp_send_chunk(
+            request,
+            reinterpret_cast<const char *>(chunk),
+            wanted
+        );
+        if (err != ESP_OK) {
+            httpd_resp_send_chunk(request, nullptr, 0);
+            return err;
+        }
+        offset += static_cast<uint32_t>(wanted);
+        vTaskDelay(1);
+    }
+    return httpd_resp_send_chunk(request, nullptr, 0);
+}
+
 static esp_err_t ledWrappedUriHandler(httpd_req_t *request) {
     auto *inner = reinterpret_cast<esp_err_t (*)(httpd_req_t *)>(request->user_ctx);
     STATUS_RGB.beginWebRequest();
@@ -835,6 +902,12 @@ static bool startServerOnce(void) {
     registerUri(s_server, "/api/auth/touch", HTTP_POST, handleAuthTouchPost);
     registerUri(s_server, "/api/status", HTTP_GET, handleGatewayStatusGet);
     registerUri(s_server, "/api/gateway/status", HTTP_GET, handleGatewayStatusGet);
+    registerUri(
+        s_server,
+        "/api/diagnostics/coredump",
+        HTTP_GET,
+        handleDiagnosticsCoredumpGet
+    );
     hostProductRegisterRoutes(s_server);
 #if CONFIG_HTTPD_WS_SUPPORT
     registerWebSocket(s_server, "/ws/devices", LiveWsDevices);
