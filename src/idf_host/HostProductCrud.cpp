@@ -1875,7 +1875,7 @@ static esp_err_t handleFullBackupPost(httpd_req_t *request) {
     }
     RouterInterconnect *router = hostInterconnectMainRouter();
     if (router != nullptr && router->store() != nullptr
-        && router->store()->settings().role == InterconnectRoleRepeater) {
+        && router->store()->settings().role == InterconnectRoleExtender) {
         return sendText(request, "403 Forbidden", "text/plain", "Full backup is Main-only");
     }
 

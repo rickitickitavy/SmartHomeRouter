@@ -358,10 +358,10 @@ static void onMqttBrokerLocalMessage(const char *topic, const char *payload) {
     s_mqttClient->onMessage(const_cast<char *>(topic), (byte *)body, (unsigned int)strlen(body));
 }
 
-static bool hostIsRepeaterRole() {
+static bool hostIsExtenderRole() {
     InterconnectStore *interconnect = hostProductInterconnectStore();
     return interconnect != nullptr
-        && interconnect->settings().role == InterconnectRoleRepeater;
+        && interconnect->settings().role == InterconnectRoleExtender;
 }
 
 static void reconcileMqttObjectsFromSettings() {
@@ -374,12 +374,12 @@ static void reconcileMqttObjectsFromSettings() {
     if (settings == nullptr) {
         return;
     }
-    // Repeater does not run MQTT client/broker (Arduino main.cpp loop parity).
-    const bool repeaterRole = hostIsRepeaterRole();
+    // Extender does not run MQTT client/broker (Arduino main.cpp loop parity).
+    const bool extenderRole = hostIsExtenderRole();
     const MqttServerType serverType = settings->mqtt.serverType;
-    const bool needClient = !repeaterRole
+    const bool needClient = !extenderRole
         && (serverType == MqttServerTypeRemote || serverType == MqttServerTypeLocal);
-    const bool needBroker = !repeaterRole && serverType == MqttServerTypeLocal;
+    const bool needBroker = !extenderRole && serverType == MqttServerTypeLocal;
 
     if (!needBroker && s_mqttBroker != nullptr) {
         if (s_mqttClient != nullptr) {
@@ -684,8 +684,8 @@ void hostMqttProductTick(void) {
     const bool sta = wifiHasAddress;
 #endif
     (void)sta;
-    const bool repeaterRole = hostIsRepeaterRole();
-    if (!repeaterRole) {
+    const bool extenderRole = hostIsExtenderRole();
+    if (!extenderRole) {
         if (s_mqttBroker != nullptr) {
             s_mqttBroker->dispatch(wifiHasAddress);
         }

@@ -4,8 +4,11 @@
 
 #include "Defines.h"
 #include "FoundDeviceList.h"
+#include "HostInterconnectMain.h"
 #include "HostProductApi.h"
+#include "InterconnectStore.h"
 #include "InterChipHost.h"
+#include "RouterInterconnect.h"
 #include "Logger.h"
 #include "SettingsManager.h"
 #include "SpiProtocol.h"
@@ -69,6 +72,17 @@ bool hostDeviceSearchStart(void) {
     if (settings == nullptr) {
         return false;
     }
+    // Interconnect `search_start` fan-out is best effort; it must not depend on the
+    // local radio being ready (old Extender peers are driven by the same exchange).
+    RouterInterconnect *router = hostInterconnectMainRouter();
+    if (router != nullptr && router->store() != nullptr
+        && router->store()->settings().role == InterconnectRoleMain) {
+        uint8_t peerSeconds = settings->getSettings()->zigbee.permitJoinOnBootSec;
+        if (peerSeconds == 0) {
+            peerSeconds = DEFAULT_PERMIT_JOIN_SEC;
+        }
+        router->broadcastSearch(peerSeconds, true);
+    }
     if (!INTER_CHIP_HOST.isNormal()) {
         LOGGER.warning("Search skipped: slave SPI not ready");
         return false;
@@ -97,6 +111,11 @@ bool hostDeviceSearchStart(void) {
 }
 
 void hostDeviceSearchStop(void) {
+    RouterInterconnect *router = hostInterconnectMainRouter();
+    if (router != nullptr && router->store() != nullptr
+        && router->store()->settings().role == InterconnectRoleMain) {
+        router->broadcastSearch(0, false);
+    }
     if (s_foundDevices != nullptr) {
         s_foundDevices->setAcceptingJoins(false);
         s_foundDevices->clear();

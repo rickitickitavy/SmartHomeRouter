@@ -1461,8 +1461,8 @@ static esp_err_t handleInterconnectPost(httpd_req_t *request) {
     String action;
     if (extractJsonString(body.c_str(), "action", action)) {
         if (action == "startPairWait") {
-            if (s_interconnect->settings().role != InterconnectRoleRepeater) {
-                return sendText(request, "400 Bad Request", "text/plain", "Pair wait is Repeater-only");
+            if (s_interconnect->settings().role != InterconnectRoleExtender) {
+                return sendText(request, "400 Bad Request", "text/plain", "Pair wait is Extender-only (Repeater)");
             }
             if (!hostInterconnectStartPairingWait()) {
                 return sendText(request, "500 Internal Server Error", "text/plain", "Failed to start pair wait");
@@ -1629,10 +1629,10 @@ static esp_err_t handleInterconnectPost(httpd_req_t *request) {
         return sendText(request, "400 Bad Request", "text/plain", "Need role");
     }
     InterconnectRole role = InterconnectRoleMain;
-    if (roleText == "Repeater") {
-        role = InterconnectRoleRepeater;
+    if (roleText == "Extender" || roleText == "Repeater") {
+        role = InterconnectRoleExtender;
     } else if (roleText != "Main") {
-        return sendText(request, "400 Bad Request", "text/plain", "role must be Main or Repeater");
+        return sendText(request, "400 Bad Request", "text/plain", "role must be Main or Extender (Repeater)");
     }
     if (!extractJsonInt(body.c_str(), "port", port) || port <= 0 || port > 65535) {
         return sendText(request, "400 Bad Request", "text/plain", "Need port");
@@ -2046,10 +2046,10 @@ static esp_err_t handleHardwarePost(httpd_req_t *request) {
     const bool haveWsBroadcastRateLimitMs =
         extractJsonInt(body.c_str(), "wsBroadcastRateLimitMs", wsBroadcastRateLimitMs);
     int timeZoneUtcOffsetMin = s_settings->timeZoneUtcOffsetMin();
-    const bool isRepeaterRole =
-        s_interconnect != nullptr && s_interconnect->settings().role == InterconnectRoleRepeater;
+    const bool isExtenderRole =
+        s_interconnect != nullptr && s_interconnect->settings().role == InterconnectRoleExtender;
     const bool haveTimeZoneUtcOffsetMin =
-        !isRepeaterRole && extractJsonInt(body.c_str(), "timeZoneUtcOffsetMin", timeZoneUtcOffsetMin);
+        !isExtenderRole && extractJsonInt(body.c_str(), "timeZoneUtcOffsetMin", timeZoneUtcOffsetMin);
     if (haveHistoryDays) {
         historyMaxStoreDays = clampSignedToRange(
             historyMaxStoreDays,
@@ -2252,10 +2252,10 @@ static esp_err_t handleDatetimePost(httpd_req_t *request) {
         return ESP_OK;
     }
     int timeZoneUtcOffsetMin = s_settings->timeZoneUtcOffsetMin();
-    const bool isRepeaterRole =
-        s_interconnect != nullptr && s_interconnect->settings().role == InterconnectRoleRepeater;
+    const bool isExtenderRole =
+        s_interconnect != nullptr && s_interconnect->settings().role == InterconnectRoleExtender;
     const bool haveTimeZone =
-        !isRepeaterRole && extractJsonInt(body.c_str(), "timeZoneUtcOffsetMin", timeZoneUtcOffsetMin);
+        !isExtenderRole && extractJsonInt(body.c_str(), "timeZoneUtcOffsetMin", timeZoneUtcOffsetMin);
     if (haveTimeZone) {
         const int16_t clampedTimeZone =
             SettingsManager::clampTimeZoneUtcOffsetMin(timeZoneUtcOffsetMin);
@@ -2451,17 +2451,17 @@ bool hostProductBegin(void) {
     s_settings = new SettingsManager();
     s_settings->readSettings();
 
-    // Load interconnect early so Repeater can skip devices, history, and other configs
+    // Load interconnect early so Extender can skip devices, history, and other configs
     // (Arduino main.cpp parity).
     s_interconnect = new InterconnectStore();
     s_interconnect->begin(true);
     const bool loadOperatorFeatureStores =
-        s_interconnect->settings().role != InterconnectRoleRepeater;
+        s_interconnect->settings().role != InterconnectRoleExtender;
     if (loadOperatorFeatureStores) {
         s_settings->loadDeviceFile();
     } else {
         s_settings->deviceMap()->clearAll();
-        LOGGER.info("Device list skipped on Repeater");
+        LOGGER.info("Device list skipped on Extender");
     }
 
     s_users = new UserStore();
@@ -2551,7 +2551,7 @@ bool hostProductBegin(void) {
 #endif
         }
     } else {
-        LOGGER.info("History store skipped on Repeater");
+        LOGGER.info("History store skipped on Extender");
         ZIGBEE_SPI_PROXY.retainRegisteredTelemetry(s_settings->deviceMap());
     }
     // Arduino: persistSnapshot in setPreRestartHandler before ESP.restart.
@@ -3080,23 +3080,23 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
     snprintf(digits, sizeof(digits), "%lu", (unsigned long)hostMqttProductClientPacketsTx());
     *out += digits;
     {
-        uint32_t repeaterPacketsTx = 0;
-        uint32_t repeaterPacketsRx = 0;
+        uint32_t extenderPacketsTx = 0;
+        uint32_t extenderPacketsRx = 0;
         if (s_interconnect != nullptr && s_interconnect->settings().role == InterconnectRoleMain) {
             for (int peerIndex = 0; peerIndex < INTERCONNECT_MAX_REPEATERS; peerIndex++) {
                 const InterconnectPeer *peer = s_interconnect->peerAt(peerIndex);
                 if (peer == nullptr || !peer->used) {
                     continue;
                 }
-                repeaterPacketsTx += peer->packetsOut;
-                repeaterPacketsRx += peer->packetsIn;
+                extenderPacketsTx += peer->packetsOut;
+                extenderPacketsRx += peer->packetsIn;
             }
         }
-        *out += ",\"repeaterPacketsTx\":";
-        snprintf(digits, sizeof(digits), "%lu", (unsigned long)repeaterPacketsTx);
+        *out += ",\"extenderPacketsTx\":";
+        snprintf(digits, sizeof(digits), "%lu", (unsigned long)extenderPacketsTx);
         *out += digits;
-        *out += ",\"repeaterPacketsRx\":";
-        snprintf(digits, sizeof(digits), "%lu", (unsigned long)repeaterPacketsRx);
+        *out += ",\"extenderPacketsRx\":";
+        snprintf(digits, sizeof(digits), "%lu", (unsigned long)extenderPacketsRx);
         *out += digits;
     }
     *out += ",\"version\":\"";
@@ -3366,8 +3366,8 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
 }
 
 void hostProductTick(void) {
-    const bool hostIsRepeater =
-        s_interconnect != nullptr && s_interconnect->settings().role == InterconnectRoleRepeater;
+    const bool hostIsExtender =
+        s_interconnect != nullptr && s_interconnect->settings().role == InterconnectRoleExtender;
     STATUS_RGB.service();
     s_cpuUsage.sample();
     ZIGBEE_SPI_PROXY.pumpOnlineWindows();
@@ -3381,16 +3381,16 @@ void hostProductTick(void) {
         }
     }
     STATUS_RGB.setUpdateHeld(FIRMWARE_OTA.busy());
-    if (s_automationEngine != nullptr && !hostIsRepeater) {
+    if (s_automationEngine != nullptr && !hostIsExtender) {
         s_automationEngine->tick();
     }
-    if (s_emailSender != nullptr && !hostIsRepeater) {
+    if (s_emailSender != nullptr && !hostIsExtender) {
         s_emailSender->tick();
     }
-    if (s_history != nullptr && !hostIsRepeater) {
+    if (s_history != nullptr && !hostIsExtender) {
         s_history->loop();
     }
-    if (s_cameras != nullptr && !hostIsRepeater) {
+    if (s_cameras != nullptr && !hostIsExtender) {
         s_cameras->tickDiscovery();
     }
     if (s_consoles != nullptr) {
@@ -3422,7 +3422,7 @@ void hostProductTick(void) {
     }
     if (!s_hostPreparationLatched && wifiUsable && INTER_CHIP_HOST.isNormal()) {
         s_hostPreparationLatched = true;
-        if (s_emailSender != nullptr && !hostIsRepeater) {
+        if (s_emailSender != nullptr && !hostIsExtender) {
             s_emailSender->requestAccountCheck();
         }
     }

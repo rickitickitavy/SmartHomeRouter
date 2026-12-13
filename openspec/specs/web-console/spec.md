@@ -655,25 +655,25 @@ The Devices group SHALL show Zigbee registered count, Zigbee online count, MQTT 
 - **WHEN** the operator opens Status
 - **THEN** the Devices group has no Packets sent or Packets received rows
 ### Requirement: Status Network group
-The Network group SHALL show Zigbee packets sent, MQTT packets sent, Zigbee packets received, MQTT packets received, **Repeater packets sent**, and **Repeater packets received**. Values SHALL come from the gateway status API and SHALL NOT mix Zigbee SPI traffic with MQTT application traffic in a single counter. Repeater packet totals SHALL be interconnect peer aggregates as specified for Status Network repeater packet totals.
+The Network group SHALL show Zigbee packets sent, MQTT packets sent, Zigbee packets received, MQTT packets received, **Extender packets sent**, and **Extender packets received**. Values SHALL come from the gateway status API and SHALL NOT mix Zigbee SPI traffic with MQTT application traffic in a single counter. Extender packet totals SHALL be interconnect peer aggregates as specified for Status Network extender packet totals.
 
 #### Scenario: Separate packet counters
 - **WHEN** the host has sent 4 Zigbee packets and 2 MQTT packets and received 9 Zigbee packets and 3 MQTT packets
 - **THEN** Network shows Zigbee packets sent 4, MQTT packets sent 2, Zigbee packets received 9, and MQTT packets received 3
 
-#### Scenario: Repeater totals beside Zigbee MQTT
-- **WHEN** Status Network is open on Main with aggregated repeater sent 7 and received 4
-- **THEN** Network shows those repeater totals in addition to the Zigbee and MQTT rows
-### Requirement: Status Network shows repeater packet totals
-Status **Network** SHALL add **Repeater packets sent** and **Repeater packets received**. On Main these are sums of peer packets Out / In; otherwise 0. Both Status pages MUST match. Values come from the gateway status API.
+#### Scenario: Extender totals beside Zigbee MQTT
+- **WHEN** Status Network is open on Main with aggregated extender sent 7 and received 4
+- **THEN** Network shows those extender totals in addition to the Zigbee and MQTT rows
+### Requirement: Status Network shows extender packet totals
+Status **Network** SHALL add **Extender packets sent** and **Extender packets received**. On Main these are sums of peer packets Out / In; otherwise 0. Both Status pages MUST match. Values come from the gateway status API.
 
 #### Scenario: Summed peer counters on Main
-- **WHEN** Status is open on Main with two paired Repeaters whose packets Out are 10 and 5 and packets In are 3 and 2
-- **THEN** Network shows Repeater packets sent 15 and Repeater packets received 5
+- **WHEN** Status is open on Main with two paired Extenders whose packets Out are 10 and 5 and packets In are 3 and 2
+- **THEN** Network shows Extender packets sent 15 and Extender packets received 5
 
 #### Scenario: No peers
-- **WHEN** Status is open on Main with no paired Repeaters
-- **THEN** Network shows Repeater packets sent 0 and Repeater packets received 0
+- **WHEN** Status is open on Main with no paired Extenders
+- **THEN** Network shows Extender packets sent 0 and Extender packets received 0
 ### Requirement: Status Connections group
 The Connections group SHALL show Web active connections, MQTT inbound connections, MQTT outbound connections, total inbound connections, and total outbound connections. Web active SHALL be the count of all open httpd client sockets (HTTP keep-alive and WebSocket). MQTT inbound SHALL be the onboard broker's real TCP client count. MQTT outbound SHALL be 1 only when SERVER TYPE is remote and the host MQTT client has a live TCP session; when SERVER TYPE is local the host attaches in-process and MQTT outbound SHALL be 0. Total inbound and total outbound SHALL be the host lwIP counts of live TCP sessions (not a sum of the service rows): inbound when the local port matches a listen PCB, outbound otherwise. Totals MAY exceed the sum of the Web and MQTT rows when other TCP sessions are open (for example SMTP, or PCBs not yet reflected in httpd/broker tables). Values SHALL come from the gateway status API.
 
@@ -928,7 +928,7 @@ Restore settings SHALL ask the operator to confirm before applying a file. After
 - **THEN** restore succeeds and that brightness is stored as the factory default (100)
 
 #### Scenario: Restore applies interconnect
-- **WHEN** the file includes an interconnect slice with role Repeater and a paired Main identity and the operator confirms
+- **WHEN** the file includes an interconnect slice with role Extender and a paired Main identity and the operator confirms
 - **THEN** the host stores that interconnect configuration from the file
 ### Requirement: Maintenance theme picker
 System → Maintenance SHALL show a Theme control with options **Light** and **Dark**. Light SHALL be the current gray/white chrome. Dark SHALL use a cool slate-night dashboard: near-black blue-gray page and sidebar, slightly lighter cards, cool off-white body text, muted blue-gray secondary text, and steel-blue primary buttons with dark labels. No magenta, pink, or red-violet accents. Changing the picker SHALL apply that theme to the whole console immediately without a reload. The last **saved** theme for the **signed-in user** SHALL load after login; the login form SHALL use Dark. Changing the picker without Save SHALL NOT persist; a later reload with the same session SHALL restore that user’s last saved theme.
@@ -2250,16 +2250,16 @@ System → **Date and Time** SHALL show **Time zone** as a UTC-offset select in 
 #### Scenario: Hardware no longer hosts time zone
 - **WHEN** an admin opens System → Hardware
 - **THEN** the editable Time zone control is not shown there
-### Requirement: Repeater time zone is Main-owned
-When network role is Repeater, Date and Time MUST NOT offer an editable Time zone control. The Repeater SHALL apply the UTC offset pushed from Main over interconnect. Date and Time MAY show the effective offset as read-only. Manual date/time on Repeater follows the same NTP-accessibility rule as Main when that tab is shown.
+### Requirement: Extender time zone is Main-owned
+When network role is Extender, Date and Time MUST NOT offer an editable Time zone control. The Extender SHALL apply the UTC offset pushed from Main over interconnect. Date and Time MAY show the effective offset as read-only. Manual date/time on Extender follows the same NTP-accessibility rule as Main when that tab is shown.
 
-#### Scenario: Repeater cannot edit time zone
-- **WHEN** network role is Repeater and an admin opens Date and Time
+#### Scenario: Extender cannot edit time zone
+- **WHEN** network role is Extender and an admin opens Date and Time
 - **THEN** Time zone is absent or read-only and POST cannot change a local independent offset
 
-#### Scenario: Main push updates Repeater
-- **WHEN** Main saves a new UTC offset and the Repeater is paired
-- **THEN** the Repeater applies that offset without a local Date and Time save
+#### Scenario: Main push updates Extender
+- **WHEN** Main saves a new UTC offset and the Extender is paired
+- **THEN** the Extender applies that offset without a local Date and Time save
 ### Requirement: Hardware sets SD history backup interval on P4
 On the P4 host console, System → Internal DB SHALL show **interval for backup historical data to SD** as an integer minutes field from **5** to **600** (factory default **60**). GET `/api/hardware` SHALL return `historySdBackupIntervalMin` (or an equivalent documented key). POST `/api/hardware` (or the Internal DB save path that persists the same keys) SHALL accept it, reject out-of-range values, and persist it with hardware/history settings. On non-P4 hosts the field SHALL be omitted from Internal DB UI and NEED NOT appear in the API. Omitted on older clients MUST keep the prior stored value or factory default. Only `isAdmin` SHALL use Internal DB for these settings. Hardware SHALL NOT host this field after the move.
 
@@ -2275,7 +2275,7 @@ On the P4 host console, System → Internal DB SHALL show **interval for backup 
 - **WHEN** POST `/api/hardware` sends SD backup interval 4 or 601
 - **THEN** the host responds 400 and does not change the stored interval
 ### Requirement: Hardware sets S3 persist historical on internal flash
-On the ESP32-S3 host console, System → Internal DB SHALL show a checkbox **persist historical on internal flash** (square-only; default true when no SD card is present). Persist MAY be ON only when Maximum history size is ≤ 4096 KiB and no usable SD card is present. When an SD card is present at boot (or when SD becomes the active history path), the host SHALL set persist OFF, persist that, and the UI SHALL hide the checkbox. `/api/hardware` SHALL round-trip `historyPersistFlash`. Include in global settings export/restore. Omit on non-S3 hosts. Visible on Main and on Repeater when applicable (not hidden solely because role is Repeater). Only `isAdmin`.
+On the ESP32-S3 host console, System → Internal DB SHALL show a checkbox **persist historical on internal flash** (square-only; default true when no SD card is present). Persist MAY be ON only when Maximum history size is ≤ 4096 KiB and no usable SD card is present. When an SD card is present at boot (or when SD becomes the active history path), the host SHALL set persist OFF, persist that, and the UI SHALL hide the checkbox. `/api/hardware` SHALL round-trip `historyPersistFlash`. Include in global settings export/restore. Omit on non-S3 hosts. Visible on Main and on Extender when applicable (not hidden solely because role is Extender). Only `isAdmin`.
 
 #### Scenario: Default checkbox on S3
 - **WHEN** an S3 admin opens Internal DB, no SD card is present, persist was never saved, and Maximum history size is ≤ 4096
@@ -2293,8 +2293,8 @@ On the ESP32-S3 host console, System → Internal DB SHALL show a checkbox **per
 - **WHEN** an S3 host boots with a usable SD card present
 - **THEN** persist historical on internal flash is OFF and the Internal DB checkbox is hidden
 
-#### Scenario: Repeater still shows persist when no SD
-- **WHEN** network role is Repeater on S3, no SD is present, and size allows persist
+#### Scenario: Extender still shows persist when no SD
+- **WHEN** network role is Extender on S3, no SD is present, and size allows persist
 - **THEN** Internal DB shows persist historical on internal flash
 ### Requirement: Hardware sets S3 flash history save interval
 On the ESP32-S3 host console, when persist historical on internal flash is ON, System → Internal DB SHALL show **interval save historical data** (30–600 minutes, default 120). `/api/hardware` SHALL round-trip `historyFlashBackupIntervalMin` and reject out-of-range values. Hide or disable when persist is OFF. Omit on non-S3 hosts. Include in global settings export/restore. Only `isAdmin`. Hardware SHALL NOT host this field after the move.
@@ -2536,19 +2536,19 @@ On both the operator and simple-user history chart UIs, each history fetch MUST 
 #### Scenario: Chart fetch asks for 256
 - **WHEN** either page loads history for a binding
 - **THEN** the request asks for at most 256 points
-### Requirement: Orphan repeater device ROUTER is editable
-When the operator edits a registered device whose `routerId` is non-zero and that id is **not** among currently paired interconnect Repeaters (orphan / absent repeater), the device parameter dialog ROUTER control MUST be an editable fixed `<select>` listing **local** (`routerId` 0) and every currently paired Repeater (by name / id). When the stored id is not among those options, the select MUST default to **local**. When the device’s repeater is still paired or `routerId` is already local, ROUTER MUST remain read-only as today. Saving with the editable select MUST POST the chosen `routerId` so the device can be reassigned without deleting it.
+### Requirement: Orphan extender device ROUTER is editable
+When the operator edits a registered device whose `routerId` is non-zero and that id is **not** among currently paired interconnect Extenders (orphan / absent extender), the device parameter dialog ROUTER control MUST be an editable fixed `<select>` listing **local** (`routerId` 0) and every currently paired Extender (by name / id). When the stored id is not among those options, the select MUST default to **local**. When the device’s extender is still paired or `routerId` is already local, ROUTER MUST remain read-only as today. Saving with the editable select MUST POST the chosen `routerId` so the device can be reassigned without deleting it.
 
 #### Scenario: Orphan shows select
 - **WHEN** the operator opens Edit for a device with `routerId` 5 and no paired peer has router id 5
-- **THEN** ROUTER is a dropdown that includes local and each paired Repeater
+- **THEN** ROUTER is a dropdown that includes local and each paired Extender
 
 #### Scenario: Still-paired stays read-only
-- **WHEN** the operator opens Edit for a device whose `routerId` matches a paired Repeater
+- **WHEN** the operator opens Edit for a device whose `routerId` matches a paired Extender
 - **THEN** ROUTER stays read-only text (not a free-text edit of arbitrary ids)
 
 #### Scenario: Save reassigns without delete
-- **WHEN** the operator chooses a paired Repeater (or local) in the orphan ROUTER select and Saves
+- **WHEN** the operator chooses a paired Extender (or local) in the orphan ROUTER select and Saves
 - **THEN** the device remains registered and its stored `routerId` becomes the chosen value
 ### Requirement: Security dialog offers editScenes
 The user add/edit dialog MUST include an **Edit scenes** checkbox for `editScenes`, alongside Console editor. Persistence and list display MUST include that role.
@@ -2609,7 +2609,7 @@ On the ESP32-S3 and ESP32-P4 hosts, if PSRAM cannot hold a JSON response larger 
 - **WHEN** an S3 or P4 host cannot allocate PSRAM for a JSON response larger than 4096 bytes
 - **THEN** the host responds with HTTP 507 and does not allocate that document on internal heap
 ### Requirement: System Interconnection tab after Log
-When System is selected, the console MUST show an **Interconnection** nested tab immediately after **Log**. Only `isAdmin` MUST use Interconnection. The tab MUST load and save interconnect settings (router name, network role, interconnect TCP port) and MUST show role-specific controls (Main paired table and Pair; Repeater Pair to host and Main status). Changing network role MUST require two confirmation steps before the role is saved and paired peers are cleared.
+When System is selected, the console MUST show an **Interconnection** nested tab immediately after **Log**. Only `isAdmin` MUST use Interconnection. The tab MUST load and save interconnect settings (router name, network role, interconnect TCP port) and MUST show role-specific controls (Main paired table and Pair; Extender Pair to host and Main status). Changing network role MUST require two confirmation steps before the role is saved and paired peers are cleared.
 
 #### Scenario: Tab order places Interconnection after Log
 - **WHEN** an admin opens System
@@ -2628,59 +2628,59 @@ When network role is Main, Interconnection MUST show the paired-routers table (N
 #### Scenario: Pair opens dialog
 - **WHEN** an admin on Main clicks Pair
 - **THEN** a dialog asks for IP (optional) and port with Start and Cancel
-### Requirement: Interconnection Repeater pair UI
-When network role is Repeater, Interconnection MUST show **Pair to host**, Main online status (green/gray circle), and after pairing the Main IP, name, and MAC. Pair to host MUST show a modal countdown (up to 120 s) with Cancel while waiting.
+### Requirement: Interconnection Extender pair UI
+When network role is Extender, Interconnection MUST show **Pair to host**, Main online status (green/gray circle), and after pairing the Main IP, name, and MAC. Pair to host MUST show a modal countdown (up to 120 s) with Cancel while waiting.
 
 #### Scenario: Pair to host shows countdown
-- **WHEN** an admin on Repeater clicks Pair to host
+- **WHEN** an admin on Extender clicks Pair to host
 - **THEN** a modal with countdown and Cancel is visible for the wait
-### Requirement: Repeater role hides blocked console sections
-When network role is Repeater, the console MUST hide sidebar sections Place, Devices, Automation, Cameras, Scenes, Consoles, and Security. System → Maintenance MUST hide all Maintenance cards except **Reboot**. System → Hardware MUST show only SPI SPEED, RF update SPI speed, BLUE LED brightness, GREEN LED brightness, and Low memory threshold (and their Save/Reset as applicable), plus a read-only Time zone display when time zone is shown. Other Hardware fields MUST be hidden on Repeater. System → **Internal DB** MUST be **hidden** on Repeater.
+### Requirement: Extender role hides blocked console sections
+When network role is Extender, the console MUST hide sidebar sections Place, Devices, Automation, Cameras, Scenes, Consoles, and Security. System → Maintenance MUST hide all Maintenance cards except **Reboot**. System → Hardware MUST show only SPI SPEED, RF update SPI speed, BLUE LED brightness, GREEN LED brightness, and Low memory threshold (and their Save/Reset as applicable), plus a read-only Time zone display when time zone is shown. Other Hardware fields MUST be hidden on Extender. System → **Internal DB** MUST be **hidden** on Extender.
 
-#### Scenario: Repeater hides Devices
-- **WHEN** network role is Repeater and an admin is signed in
+#### Scenario: Extender hides Devices
+- **WHEN** network role is Extender and an admin is signed in
 - **THEN** Devices is not shown in the sidebar
 
-#### Scenario: Repeater keeps Reboot
-- **WHEN** network role is Repeater and an admin opens System → Maintenance
+#### Scenario: Extender keeps Reboot
+- **WHEN** network role is Extender and an admin opens System → Maintenance
 - **THEN** Reboot remains available and export/restore settings are hidden
 
-#### Scenario: Repeater Hardware allow-list
-- **WHEN** network role is Repeater and an admin opens System → Hardware
+#### Scenario: Extender Hardware allow-list
+- **WHEN** network role is Extender and an admin opens System → Hardware
 - **THEN** SPI speed, RF update SPI speed, blue/green LED brightness, and low memory threshold are visible and other Hardware groups are hidden
 
-#### Scenario: Repeater keeps Internal DB
-- **WHEN** network role is Repeater and an admin opens System
+#### Scenario: Extender keeps Internal DB
+- **WHEN** network role is Extender and an admin opens System
 - **THEN** the Internal DB tab is not shown
 ### Requirement: Found and device UI show non-local router
-When a found or registered Zigbee device has non-zero `router_id`, the Devices / found UI on Main MUST show which paired router owns that device (name or id) so the operator can see remote origin. When that Repeater is offline, the device row MUST show offline/gray interconnect state and MUST NOT offer a successful remote command path.
+When a found or registered Zigbee device has non-zero `router_id`, the Devices / found UI on Main MUST show which paired router owns that device (name or id) so the operator can see remote origin. When that Extender is offline, the device row MUST show offline/gray interconnect state and MUST NOT offer a successful remote command path.
 
-#### Scenario: Found row shows repeater
+#### Scenario: Found row shows extender
 - **WHEN** Main’s found list includes a device with non-zero `router_id`
 - **THEN** that row identifies the source router
 
-#### Scenario: Offline repeater device looks offline
-- **WHEN** a registered device’s Repeater online indicator is gray
+#### Scenario: Offline extender device looks offline
+- **WHEN** a registered device’s Extender online indicator is gray
 - **THEN** that device row shows offline/gray for interconnect and commands are blocked or clearly fail as router offline
 ### Requirement: Maintenance Interconnection export and import
-System → Maintenance SHALL show an **Interconnection** card with **Export** and **Import** for `isAdmin` on Main. Export SHALL download interconnect JSON matching the global interconnect slice including paired Repeaters. Import SHALL confirm then **fully override** the paired-router table from the file (existing peers are not MAC-authoritative keepers). Hide the card on Repeater.
+System → Maintenance SHALL show an **Interconnection** card with **Export** and **Import** for `isAdmin` on Main. Export SHALL download interconnect JSON matching the global interconnect slice including paired Extenders. Import SHALL confirm then **fully override** the paired-router table from the file (existing peers are not MAC-authoritative keepers). Hide the card on Extender.
 
 #### Scenario: Export interconnect file
-- **WHEN** an admin exports Interconnection from Maintenance on a Main with one paired Repeater
+- **WHEN** an admin exports Interconnection from Maintenance on a Main with one paired Extender
 - **THEN** the downloaded JSON includes that peer’s persisted interconnect identity fields
 
 #### Scenario: Import keeps matched existing peers
 - **WHEN** an admin confirms Import listing a different set of paired MACs than currently stored
-- **THEN** the paired table matches the file (within the seven-Repeater cap) and prior peers absent from the file are removed
+- **THEN** the paired table matches the file (within the seven-Extender cap) and prior peers absent from the file are removed
 
-#### Scenario: Hidden on Repeater
-- **WHEN** network role is Repeater and an admin opens Maintenance
+#### Scenario: Hidden on Extender
+- **WHEN** network role is Extender and an admin opens Maintenance
 - **THEN** the Interconnection export/import card is not shown
-### Requirement: Repeater shows read-only Main-owned Zigbee fields
-When network role is Repeater, Zigbee channel and Zigbee search window MUST remain visible and MUST be read-only (Main-owned via interconnect).
+### Requirement: Extender shows read-only Main-owned Zigbee fields
+When network role is Extender, Zigbee channel and Zigbee search window MUST remain visible and MUST be read-only (Main-owned via interconnect).
 
-#### Scenario: Repeater shows read-only channel and search window
-- **WHEN** network role is Repeater and an admin opens Zigbee settings
+#### Scenario: Extender shows read-only channel and search window
+- **WHEN** network role is Extender and an admin opens Zigbee settings
 - **THEN** Zigbee channel and Zigbee search window are visible and not editable
 ### Requirement: Status General labels RF firmware
 Status **General** SHALL label the slave firmware version row **RF firmware** (not **Slave**) on both the operator page and the simple-user page.
@@ -2708,21 +2708,21 @@ When both the operator console and the simple-user page can show Status, the Sta
 #### Scenario: Matching history and firmware labels
 - **WHEN** Status is open on both pages for the same host payload
 - **THEN** both show Internal database (not Historical storage), rows stored (not Values stored), on-SD size (not on-SD history size), and RF firmware (not Slave)
-### Requirement: Status Interconnection widget shows queue and Repeater versions
-Status **Interconnection** SHALL show interconnect queue used and depth as **Queue: used / depth** (or equivalent single row). On Main with paired Repeaters, each Repeater row SHALL include that peer’s reported host VERSION when known. The Interconnection settings tab SHALL NOT show the queue used/depth line as its primary placement for that value.
+### Requirement: Status Interconnection widget shows queue and Extender versions
+Status **Interconnection** SHALL show interconnect queue used and depth as **Queue: used / depth** (or equivalent single row). On Main with paired Extenders, each Extender row SHALL include that peer’s reported host VERSION when known. The Interconnection settings tab SHALL NOT show the queue used/depth line as its primary placement for that value.
 
 #### Scenario: Queue on Status not settings tab
 - **WHEN** an admin opens Status and System → Interconnection on Main
 - **THEN** Status Interconnection shows Queue used/depth and the Interconnection tab does not present that Queue line as the operator-facing queue status
 
-#### Scenario: Repeater version on Status
-- **WHEN** Main has a paired Repeater that reported host version `S3-4.4.20`
-- **THEN** Status Interconnection shows that version with that Repeater
-### Requirement: Paired Repeater dialog omits Devices and Online
-The paired-Repeater view dialog on Main SHALL NOT show **Devices** or **Online** fields. Name, MAC, IP, Port, Version, router id, and Zigbee channel (and action controls) MAY remain.
+#### Scenario: Extender version on Status
+- **WHEN** Main has a paired Extender that reported host version `S3-4.4.20`
+- **THEN** Status Interconnection shows that version with that Extender
+### Requirement: Paired Extender dialog omits Devices and Online
+The paired-Extender view dialog on Main SHALL NOT show **Devices** or **Online** fields. Name, MAC, IP, Port, Version, router id, and Zigbee channel (and action controls) MAY remain.
 
 #### Scenario: Dialog without Devices Online
-- **WHEN** an admin opens a paired Repeater dialog on Main
+- **WHEN** an admin opens a paired Extender dialog on Main
 - **THEN** Devices and Online rows are absent from that dialog
 ### Requirement: Search devices dialog width fits headers
 The Search devices dialog SHALL be wide enough that the found-table column headers (including **Router**) and typical cell values (IEEE, Type, Manufacturer, Model) fit on one line without wrapping under normal desktop viewport widths used for the operator console.
@@ -2773,14 +2773,14 @@ When System is selected for an admin, the console MUST present nested folder-sty
 - **WHEN** an admin selects System → Internal DB
 - **THEN** historical storage settings (retention, slab size, entry size, flash/SD persist controls as applicable) are shown in that panel
 ### Requirement: Maintenance Full backup and Full restore controls
-On **Main** network role, System → Maintenance SHALL show **Full backup** and **Full restore from backup** above Export settings / Restore settings. Only `isAdmin` SHALL use them. On **Repeater**, those Full controls SHALL be hidden or disabled.
+On **Main** network role, System → Maintenance SHALL show **Full backup** and **Full restore from backup** above Export settings / Restore settings. Only `isAdmin` SHALL use them. On **Extender**, those Full controls SHALL be hidden or disabled.
 
 #### Scenario: Main shows Full controls at top
 - **WHEN** an `isAdmin` on Main opens System → Maintenance
 - **THEN** Full backup and Full restore from backup appear above Export settings
 
-#### Scenario: Repeater hides Full controls
-- **WHEN** network role is Repeater and an admin opens Maintenance
+#### Scenario: Extender hides Full controls
+- **WHEN** network role is Extender and an admin opens Maintenance
 - **THEN** Full backup and Full restore from backup are not offered
 ### Requirement: Full backup ZIP with optional slices
 Full backup SHALL download a single ZIP. The operator SHALL be able to toggle **Include Wi‑Fi**, **Include historical data**, and **Include important passwords**, each defaulting to **on**. The ZIP SHALL include the durable settings slices that Export settings already includes (devices, users, consoles, automations, cameras, scenes metadata, interconnect, MQTT/Zigbee/hardware/theme/e-mail non-secret fields, etc.). When scenes have bake images, those JPEG bytes SHALL be included in the ZIP whenever scenes are backed up (not optional). Ordinary Export settings behavior SHALL remain unchanged (still omit Wi‑Fi; still blank e-mail password; still omit bake bytes).

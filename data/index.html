@@ -51,12 +51,12 @@
                 showNetworkTab("wifi");
             }
             if (name == "devices") {
-                if (!isInterconnectRepeater()) {
+                if (!isInterconnectExtender()) {
                     ensureDeviceTypeCatalog();
                     startDevicesLive();
                 }
             } else if (name == "place") {
-                if (!isInterconnectRepeater()) {
+                if (!isInterconnectExtender()) {
                     startDevicesLive();
                     loadPlaceConsoles();
                 }
@@ -64,7 +64,7 @@
                 // Keep devices live while Status is open so Connections "Web active"
                 // still counts devices+consoles sockets (design: sum of those WS).
                 // Stopping them here made Web active drop to consoles-only on Status.
-                if (!isInterconnectRepeater()) {
+                if (!isInterconnectExtender()) {
                     startDevicesLive();
                 }
             } else {
@@ -74,21 +74,21 @@
                     closeSearchDialog(true);
                 }
             }
-            if (name == "security" && !isInterconnectRepeater()) {
+            if (name == "security" && !isInterconnectExtender()) {
                 loadUsers();
             }
-            if (name == "consoles" && !isInterconnectRepeater()) {
+            if (name == "consoles" && !isInterconnectExtender()) {
                 loadConsoles();
             }
-            if (name == "automation" && !isInterconnectRepeater()) {
+            if (name == "automation" && !isInterconnectExtender()) {
                 startAutomationsLive();
             } else {
                 stopAutomationsLive();
             }
-            if (name == "cameras" && !isInterconnectRepeater()) {
+            if (name == "cameras" && !isInterconnectExtender()) {
                 loadCameras();
             }
-            if (name == "scenes" && !isInterconnectRepeater()) {
+            if (name == "scenes" && !isInterconnectExtender()) {
                 loadScenes();
             }
         }
@@ -263,10 +263,10 @@
             if (name == "wifi") {
                 loadWifi();
             }
-            if (name == "mqtt" && !isInterconnectRepeater()) {
+            if (name == "mqtt" && !isInterconnectExtender()) {
                 loadMqtt();
             }
-            if (name == "email" && !isInterconnectRepeater()) {
+            if (name == "email" && !isInterconnectExtender()) {
                 loadEmail();
             }
             if (name == "zigbee") {
@@ -420,12 +420,12 @@
                 payload && payload.mqttPacketsRx != null ? String(payload.mqttPacketsRx) : "—"
             );
             setStatusText(
-                "statusRepeaterPacketsTx",
-                payload && payload.repeaterPacketsTx != null ? String(payload.repeaterPacketsTx) : "—"
+                "statusExtenderPacketsTx",
+                payload && payload.extenderPacketsTx != null ? String(payload.extenderPacketsTx) : "—"
             );
             setStatusText(
-                "statusRepeaterPacketsRx",
-                payload && payload.repeaterPacketsRx != null ? String(payload.repeaterPacketsRx) : "—"
+                "statusExtenderPacketsRx",
+                payload && payload.extenderPacketsRx != null ? String(payload.extenderPacketsRx) : "—"
             );
             setStatusText(
                 "statusWebActiveConnections",
@@ -672,22 +672,22 @@
             if (payload && payload.interconnect) {
                 rememberInterconnectPeers(payload.interconnect.peers);
             }
-            var isRepeaterRole = !!(
+            var isExtenderRole = !!(
                 payload
                 && payload.interconnect
-                && payload.interconnect.role === "Repeater"
+                && payload.interconnect.role === "Extender"
             );
             var emailGroup = document.getElementById("statusEmailGroup");
             if (emailGroup) {
-                emailGroup.hidden = isRepeaterRole;
+                emailGroup.hidden = isExtenderRole;
             }
             var mqttGroup = document.getElementById("statusMqttGroup");
             if (mqttGroup) {
-                mqttGroup.hidden = isRepeaterRole;
+                mqttGroup.hidden = isExtenderRole;
             }
             var historyGroup = document.getElementById("statusHistoryGroup");
             if (historyGroup) {
-                historyGroup.hidden = isRepeaterRole;
+                historyGroup.hidden = isExtenderRole;
             }
         }
 
@@ -744,12 +744,12 @@
                 null
             );
             var role = interconnect.role || "Main";
-            if (role === "Repeater") {
-                var localName = interconnect.routerName || "Repeater";
+            if (role === "Extender") {
+                var localName = interconnect.routerName || "Extender";
                 appendInterconnectStatusRow(
                     host,
                     "This router",
-                    localName + " (Repeater)",
+                    localName + " (Extender)",
                     null
                 );
                 var main = interconnect.main;
@@ -1167,7 +1167,7 @@
             setHidden(document.querySelector('.system-tab-btn[data-tab="hardware"]'), !admin);
             setHidden(
                 document.querySelector('.system-tab-btn[data-tab="internal-db"]'),
-                !admin || interconnectNetworkRole === "Repeater"
+                !admin || interconnectNetworkRole === "Extender"
             );
             setHidden(document.querySelector('.sidebar-btn[data-section="security"]'), !canEditUsers);
             var canEditConsoles = admin || hasRole("editConsoles");
@@ -3016,14 +3016,14 @@
             ensureTimeZoneOptions();
             var select = document.getElementById("timeZoneUtcOffsetMin");
             var hint = document.getElementById("timeZoneUtcOffsetHint");
-            var isRepeater = interconnectNetworkRole === "Repeater";
+            var isExtender = interconnectNetworkRole === "Extender";
             if (select) {
-                select.disabled = isRepeater;
+                select.disabled = isExtender;
             }
             if (hint) {
-                hint.textContent = isRepeater
-                    ? "UTC offset from Main (read-only on Repeater)."
-                    : "UTC offset in 30-minute steps (UTC−12:00…UTC+14:00). Applied to NTP wall clock. On Main, Save also pushes to paired Repeaters. Default UTC+00:00.";
+                hint.textContent = isExtender
+                    ? "UTC offset from Main (read-only on Extender)."
+                    : "UTC offset in 30-minute steps (UTC−12:00…UTC+14:00). Applied to NTP wall clock. On Main, Save also pushes to paired Extenders. Default UTC+00:00.";
             }
         }
 
@@ -3124,7 +3124,7 @@
                 var bornIntervalField = document.getElementById("bornIntervalMinField");
                 var bornIntervalInput = document.getElementById("bornIntervalMin");
                 if (bornIntervalField && bornIntervalInput) {
-                    bornIntervalField.hidden = interconnectNetworkRole === "Repeater";
+                    bornIntervalField.hidden = interconnectNetworkRole === "Extender";
                     if (!bornIntervalField.hidden) {
                         bornIntervalInput.value = String(
                             hardwareSettings.bornIntervalMin != null
@@ -3244,7 +3244,7 @@
             }
             // Time zone moved to System → Date and Time (/api/datetime).
             var bornIntervalInput = document.getElementById("bornIntervalMin");
-            if (bornIntervalInput && interconnectNetworkRole !== "Repeater") {
+            if (bornIntervalInput && interconnectNetworkRole !== "Extender") {
                 body.bornIntervalMin = parseInt(bornIntervalInput.value, 10);
             }
             return body;
@@ -3319,7 +3319,7 @@
             }
             var body = {};
             var timeZoneSelect = document.getElementById("timeZoneUtcOffsetMin");
-            if (timeZoneSelect && interconnectNetworkRole !== "Repeater" && !timeZoneSelect.disabled) {
+            if (timeZoneSelect && interconnectNetworkRole !== "Extender" && !timeZoneSelect.disabled) {
                 body.timeZoneUtcOffsetMin = parseInt(timeZoneSelect.value, 10);
             }
             var dateInput = document.getElementById("routerDateTimeInput");
@@ -9336,7 +9336,7 @@
             }
             openAppConfirmDialog({
                 title: "Delete paired router",
-                message: "Remove this Repeater from Interconnection? Bound devices keep their router id until you change them.",
+                message: "Remove this Extender from Interconnection? Bound devices keep their router id until you change them.",
                 confirmLabel: "Delete",
                 onConfirm: function () {
                     postInterconnectJson({ action: "deletePeer", mac: mac })
@@ -9452,13 +9452,13 @@
                             setInterconnectPeerDialogMessages(
                                 "",
                                 replacing
-                                    ? "Scanning subnet for replacement Repeater…"
+                                    ? "Scanning subnet for replacement Extender…"
                                     : "Scanning subnet for stored MAC…"
                             );
                             setInterconnectPairDialogMessages(
                                 "",
                                 replacing
-                                    ? "Scanning subnet for replacement Repeater…"
+                                    ? "Scanning subnet for replacement Extender…"
                                     : "Scanning subnet for stored MAC…"
                             );
                             return;
@@ -9530,7 +9530,7 @@
                 .then(function () {
                     setInterconnectPeerDialogMessages(
                         "",
-                        "Re-pair started — tries stored IP, then scans for this MAC. Repeater must be waiting (Pair to host)."
+                        "Re-pair started — tries stored IP, then scans for this MAC. Extender must be waiting (Pair to host)."
                     );
                     startInterconnectRePairPoll();
                 })
@@ -9567,14 +9567,14 @@
             openInterconnectPairDialog();
             setInterconnectPairDialogMessages(
                 "",
-                "Replacement Repeater must be waiting (Pair to host)."
+                "Replacement Extender must be waiting (Pair to host)."
             );
         }
 
         function applyInterconnectRoleVisibility(role) {
-            var isMain = role !== "Repeater";
+            var isMain = role !== "Extender";
             setHidden(document.getElementById("interconnectMainBlock"), !isMain);
-            setHidden(document.getElementById("interconnectRepeaterBlock"), isMain);
+            setHidden(document.getElementById("interconnectExtenderBlock"), isMain);
             setHidden(document.getElementById("interconnectCheckAliveField"), false);
             var aliveInput = document.getElementById("interconnectCheckAliveSec");
             if (aliveInput) {
@@ -9633,8 +9633,8 @@
 
         var interconnectNetworkRole = "Main";
 
-        function isInterconnectRepeater() {
-            return interconnectNetworkRole === "Repeater";
+        function isInterconnectExtender() {
+            return interconnectNetworkRole === "Extender";
         }
 
         function loadInterconnect() {
@@ -9760,8 +9760,8 @@
             }
             if (title) {
                 title.textContent = interconnectReplaceRouterId
-                    ? "Re-pair with new Repeater"
-                    : "Pair Repeater";
+                    ? "Re-pair with new Extender"
+                    : "Pair Extender";
             }
             setInterconnectPairDialogBusy(false);
             setInterconnectPairDialogMessages("", "");
@@ -9906,11 +9906,11 @@
                             if (interconnectReplaceRouterId > 0) {
                                 setInterconnectPeerDialogBusy(false);
                                 setInterconnectPeerDialogMessages(
-                                    "Re-pair with new failed: no Repeater found.",
+                                    "Re-pair with new failed: no Extender found.",
                                     ""
                                 );
                                 setInterconnectPairDialogMessages(
-                                    "No Repeater found on subnet.",
+                                    "No Extender found on subnet.",
                                     ""
                                 );
                             } else {
@@ -9966,7 +9966,7 @@
                         setInterconnectPairDialogBusy(true);
                         updateInterconnectScanUi({ scanActive: true, scanProgressPercent: 0 });
                         var scanMsg = replacing
-                            ? "Scanning for replacement Repeater (router id kept)…"
+                            ? "Scanning for replacement Extender (router id kept)…"
                             : "Subnet scan started";
                         setInterconnectPairDialogMessages("", scanMsg);
                         if (replacing) {
@@ -10061,31 +10061,31 @@
         }
 
         function applyInterconnectChrome(interconnectData) {
-            var isRepeater = interconnectNetworkRole === "Repeater";
-            var repeaterPaired = isRepeater && !!(interconnectData && interconnectData.main);
+            var isExtender = interconnectNetworkRole === "Extender";
+            var extenderPaired = isExtender && !!(interconnectData && interconnectData.main);
             var nameInput = document.getElementById("interconnectRouterName");
             var portInput = document.getElementById("interconnectPort");
             if (nameInput) {
-                nameInput.readOnly = repeaterPaired;
+                nameInput.readOnly = extenderPaired;
             }
             if (portInput) {
-                portInput.readOnly = repeaterPaired;
+                portInput.readOnly = extenderPaired;
             }
-            setHidden(document.querySelector('.sidebar-btn[data-section="place"]'), isRepeater);
-            setHidden(document.querySelector('.sidebar-btn[data-section="devices"]'), isRepeater);
-            setHidden(document.querySelector('.sidebar-btn[data-section="automation"]'), isRepeater);
-            setHidden(document.querySelector('.sidebar-btn[data-section="cameras"]'), isRepeater);
-            setHidden(document.querySelector('.sidebar-btn[data-section="scenes"]'), isRepeater);
-            setHidden(document.querySelector('.sidebar-btn[data-section="consoles"]'), isRepeater);
-            setHidden(document.querySelector('.sidebar-btn[data-section="security"]'), isRepeater);
-            setHidden(document.querySelector('.network-tab-btn[data-tab="email"]'), isRepeater);
-            setHidden(document.getElementById("network-tab-email"), isRepeater);
-            setHidden(document.getElementById("statusEmailGroup"), isRepeater);
-            setHidden(document.querySelector('.network-tab-btn[data-tab="mqtt"]'), isRepeater);
-            setHidden(document.getElementById("network-tab-mqtt"), isRepeater);
-            setHidden(document.getElementById("statusMqttGroup"), isRepeater);
-            setHidden(document.getElementById("statusHistoryGroup"), isRepeater);
-            if (isRepeater) {
+            setHidden(document.querySelector('.sidebar-btn[data-section="place"]'), isExtender);
+            setHidden(document.querySelector('.sidebar-btn[data-section="devices"]'), isExtender);
+            setHidden(document.querySelector('.sidebar-btn[data-section="automation"]'), isExtender);
+            setHidden(document.querySelector('.sidebar-btn[data-section="cameras"]'), isExtender);
+            setHidden(document.querySelector('.sidebar-btn[data-section="scenes"]'), isExtender);
+            setHidden(document.querySelector('.sidebar-btn[data-section="consoles"]'), isExtender);
+            setHidden(document.querySelector('.sidebar-btn[data-section="security"]'), isExtender);
+            setHidden(document.querySelector('.network-tab-btn[data-tab="email"]'), isExtender);
+            setHidden(document.getElementById("network-tab-email"), isExtender);
+            setHidden(document.getElementById("statusEmailGroup"), isExtender);
+            setHidden(document.querySelector('.network-tab-btn[data-tab="mqtt"]'), isExtender);
+            setHidden(document.getElementById("network-tab-mqtt"), isExtender);
+            setHidden(document.getElementById("statusMqttGroup"), isExtender);
+            setHidden(document.getElementById("statusHistoryGroup"), isExtender);
+            if (isExtender) {
                 var emailPanel = document.getElementById("network-tab-email");
                 var mqttPanel = document.getElementById("network-tab-mqtt");
                 if ((emailPanel && emailPanel.classList.contains("active"))
@@ -10095,7 +10095,7 @@
                 stopAutomationsLive();
                 stopDevicesLive();
             }
-            // Hide non-Reboot maintenance cards on Repeater (Settings/Devices/Consoles/Automations/Scenes/Interconnect).
+            // Hide non-Reboot maintenance cards on Extender (Settings/Devices/Consoles/Automations/Scenes/Interconnect).
             var maintenanceCards = document.querySelectorAll("#maintenanceAdminContent > .upload-card");
             var cardIndex;
             for (cardIndex = 0; cardIndex < maintenanceCards.length; cardIndex++) {
@@ -10103,33 +10103,33 @@
                 if (card.id === "maintenanceRebootCard") {
                     setHidden(card, false);
                 } else {
-                    setHidden(card, isRepeater);
+                    setHidden(card, isExtender);
                 }
             }
             var channelInput = document.getElementById("zigbeeChannel");
             var searchInput = document.getElementById("zigbeePermitJoinOnBootSec");
             if (channelInput) {
-                channelInput.readOnly = isRepeater;
+                channelInput.readOnly = isExtender;
             }
             if (searchInput) {
-                searchInput.readOnly = isRepeater;
+                searchInput.readOnly = isExtender;
             }
             var zigbeeSaveBtn = document.querySelector("#network-tab-zigbee .btn-primary");
             if (zigbeeSaveBtn) {
-                zigbeeSaveBtn.disabled = isRepeater;
+                zigbeeSaveBtn.disabled = isExtender;
             }
-            // Hardware allow-list on Repeater: keep SPI / RF SPI / LED / queue / low-memory /
+            // Hardware allow-list on Extender: keep SPI / RF SPI / LED / queue / low-memory /
             // read-only Time zone. Internal DB is Main-only.
-            setHidden(document.querySelector('.system-tab-btn[data-tab="internal-db"]'), isRepeater || !isAdminUser());
-            setHidden(document.getElementById("system-tab-internal-db"), isRepeater);
-            if (isRepeater) {
+            setHidden(document.querySelector('.system-tab-btn[data-tab="internal-db"]'), isExtender || !isAdminUser());
+            setHidden(document.getElementById("system-tab-internal-db"), isExtender);
+            if (isExtender) {
                 var internalDbPanel = document.getElementById("system-tab-internal-db");
                 if (internalDbPanel && internalDbPanel.classList.contains("active")) {
                     showSystemTab("hardware");
                 }
             }
             syncHardwareTimeZoneChrome();
-            if (!isRepeater) { applyChromeForRoles(); }
+            if (!isExtender) { applyChromeForRoles(); }
 
         }
 
@@ -25177,12 +25177,12 @@
                                 <p id="statusMqttPacketsRx" class="status-value">—</p>
                             </div>
                             <div class="status-row">
-                                <span class="status-row-label">Repeater packets sent</span>
-                                <p id="statusRepeaterPacketsTx" class="status-value">—</p>
+                                <span class="status-row-label">Extender packets sent</span>
+                                <p id="statusExtenderPacketsTx" class="status-value">—</p>
                             </div>
                             <div class="status-row">
-                                <span class="status-row-label">Repeater packets received</span>
-                                <p id="statusRepeaterPacketsRx" class="status-value">—</p>
+                                <span class="status-row-label">Extender packets received</span>
+                                <p id="statusExtenderPacketsRx" class="status-value">—</p>
                             </div>
                         </div>
                         <div class="status-group">
@@ -25448,7 +25448,7 @@
                         <div class="field">
                             <label for="zigbeePermitJoinOnBootSec">Zigbee search window (sec)</label>
                             <input id="zigbeePermitJoinOnBootSec" type="number" min="0" max="254" autocomplete="off">
-                            <p class="field-hint">Seconds allowed for Zigbee search / join. 0 keeps the network closed. On Repeater this is Main-owned and read-only.</p>
+                            <p class="field-hint">Seconds allowed for Zigbee search / join. 0 keeps the network closed. On Extender this is Main-owned and read-only.</p>
                         </div>
                     </div>
                     <div class="page-footer">
@@ -25665,7 +25665,7 @@
                     <label for="interconnectRole">Network role</label>
                     <select id="interconnectRole">
                         <option value="Main">Main</option>
-                        <option value="Repeater">Repeater</option>
+                        <option value="Extender">Extender</option>
                     </select>
                     <p class="field-hint">Changing role clears paired routers after two confirms.</p>
                 </div>
@@ -25676,7 +25676,7 @@
                 <div class="field" id="interconnectCheckAliveField">
                     <label for="interconnectCheckAliveSec">checkAlive (sec)</label>
                     <input id="interconnectCheckAliveSec" type="number" min="5" max="600" autocomplete="off">
-                    <p class="field-hint">Main owns this interval and pushes it to Repeaters. Repeater marks Main dead after checkAlive + 30 s without a check, then holds outbound traffic in the interconnect queue.</p>
+                    <p class="field-hint">Main owns this interval and pushes it to extenders. Extender marks Main dead after checkAlive + 30 s without a check, then holds outbound traffic in the interconnect queue.</p>
                 </div>
                 <div class="dialog-actions interconnect-settings-actions">
                     <button type="button" class="btn btn-primary btn-inline" onclick="saveInterconnect()">Save</button>
@@ -25706,7 +25706,7 @@
                         <button type="button" class="btn btn-primary btn-inline" onclick="openInterconnectPairDialog()">Pair</button>
                     </div>
                 </div>
-                <div id="interconnectRepeaterBlock" hidden>
+                <div id="interconnectExtenderBlock" hidden>
                     <h3 class="upload-title">Main router</h3>
                     <div id="interconnectMainStatus" class="interconnect-main-status-card">Not paired</div>
                     <div class="dialog-actions">
@@ -25853,7 +25853,7 @@
                         <div class="field" id="timeZoneUtcOffsetField">
                             <label for="timeZoneUtcOffsetMin">Time zone</label>
                             <select id="timeZoneUtcOffsetMin"></select>
-                            <p class="field-hint" id="timeZoneUtcOffsetHint">UTC offset in 30-minute steps (UTC−12:00…UTC+14:00). Applied to NTP wall clock. On Main, Save also pushes to paired Repeaters. Default UTC+00:00. Always editable.</p>
+                            <p class="field-hint" id="timeZoneUtcOffsetHint">UTC offset in 30-minute steps (UTC−12:00…UTC+14:00). Applied to NTP wall clock. On Main, Save also pushes to paired Extenders. Default UTC+00:00. Always editable.</p>
                         </div>
                         <div class="field">
                             <label for="routerDateTimeInput">Date and time</label>
@@ -25934,7 +25934,7 @@
                         </div>
                         <div id="maintenanceSettingsCard" class="upload-card">
                             <h3 class="upload-title">Settings</h3>
-                            <p class="field-hint">Export MQTT, Zigbee, hardware (including time zone UTC offset, low memory threshold, Internal DB history settings, SD history backup interval on P4, and S3 flash history persist plus its interval), devices, users, consoles, automations, cameras, scenes, and interconnect (including paired Repeaters). Restore replaces those groups when present in the file; interconnect peers are fully overridden from the file. Wi-Fi is never included. E-mail password is exported empty (restore keeps the current password when blank).</p>
+                            <p class="field-hint">Export MQTT, Zigbee, hardware (including time zone UTC offset, low memory threshold, Internal DB history settings, SD history backup interval on P4, and S3 flash history persist plus its interval), devices, users, consoles, automations, cameras, scenes, and interconnect (including paired Extenders). Restore replaces those groups when present in the file; interconnect peers are fully overridden from the file. Wi-Fi is never included. E-mail password is exported empty (restore keeps the current password when blank).</p>
                             <p id="settingsRestoreError" class="save-error" hidden></p>
                             <input id="settingsRestoreFile" type="file" accept="application/json,.json" hidden onchange="onSettingsRestoreFileSelected(event)">
                             <div class="dialog-actions">
@@ -25979,7 +25979,7 @@
                         </div>
                         <div id="maintenanceInterconnectCard" class="upload-card">
                             <h3 class="upload-title">Interconnection</h3>
-                            <p class="field-hint">Export or import paired-router interconnect settings (MAC-authoritative import). Hidden on Repeater.</p>
+                            <p class="field-hint">Export or import paired-router interconnect settings (MAC-authoritative import). Hidden on Extender.</p>
                             <input id="interconnectImportFile" type="file" accept="application/json,.json" hidden
                                    onchange="onInterconnectImportFileSelected(event)">
                             <div class="dialog-actions">
@@ -26376,7 +26376,7 @@
                     <label for="interconnectPeerChannel">Zigbee channel</label>
                     <input id="interconnectPeerChannel" type="text" readonly>
                 </div>
-                <p class="field-hint">Re pair tries the stored IP, then scans for this MAC. Re-pair with new swaps hardware but keeps router id and device binds. Target Repeater must be in Pair to host.</p>
+                <p class="field-hint">Re pair tries the stored IP, then scans for this MAC. Re-pair with new swaps hardware but keeps router id and device binds. Target Extender must be in Pair to host.</p>
                 <p id="interconnectPeerDialogStatus" class="field-hint" hidden></p>
                 <p id="interconnectPeerDialogError" class="save-error" hidden></p>
                 <div class="dialog-actions">
@@ -26390,7 +26390,7 @@
 
         <div id="interconnectPairDialog" class="dialog-overlay dialog-overlay-front" hidden>
             <div class="dialog-panel" role="dialog" aria-label="Pair router">
-                <h3 class="upload-title">Pair Repeater</h3>
+                <h3 class="upload-title">Pair Extender</h3>
                 <p id="interconnectPairDialogStatus" class="field-hint" hidden></p>
                 <p id="interconnectPairDialogError" class="save-error" hidden></p>
                 <div class="field">
@@ -28495,11 +28495,11 @@
         "Router name": "Имя роутера",
         "Network role": "Сетевая роль",
         "Main": "Основной",
-        "Repeater": "Ретранслятор",
+        "Extender": "Расширитель",
         "Interconnect port": "Порт связи",
         "checkAlive (sec)": "checkAlive (сек)",
         "Changing role clears paired routers after two confirms.": "Смена роли очищает привязанные роутеры после двух подтверждений.",
-        "Main owns this interval and pushes it to Repeaters. Repeater marks Main dead after checkAlive + 30 s without a check, then holds outbound traffic in the interconnect queue.": "Основной роутер задаёт интервал и передаёт его ретрансляторам. Ретранслятор считает основной недоступным после checkAlive + 30 с без проверки и удерживает исходящий трафик в очереди связи.",
+        "Main owns this interval and pushes it to extenders. Extender marks Main dead after checkAlive + 30 s without a check, then holds outbound traffic in the interconnect queue.": "Основной роутер задаёт интервал и передаёт его расширителям. Расширитель считает основной недоступным после checkAlive + 30 с без проверки и удерживает исходящий трафик в очереди связи.",
         "Paired routers": "Привязанные роутеры",
         "One network name for both modes: STA joins this name, AP advertises this name.": "Одно имя сети для обоих режимов: STA подключается к нему, AP раздаёт его.",
         "Wi-Fi hostname only. Not used as the AP or STA network name.": "Только hostname Wi-Fi. Не используется как имя сети AP или STA.",
@@ -28719,8 +28719,8 @@
         "MQTT packets sent": "Пакетов MQTT отправлено",
         "Zigbee packets received": "Пакетов Zigbee получено",
         "MQTT packets received": "Пакетов MQTT получено",
-        "Repeater packets sent": "Пакетов репитера отправлено",
-        "Repeater packets received": "Пакетов репитера получено",
+        "Extender packets sent": "Пакетов расширителя отправлено",
+        "Extender packets received": "Пакетов расширителя получено",
         "MQTT inbound connections": "Входящие MQTT",
         "MQTT outbound connections": "Исходящие MQTT",
         "Total inbound connections": "Всего входящих",
