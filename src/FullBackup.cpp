@@ -2,6 +2,7 @@
 
 #include "BackupSecretCrypto.h"
 #include "HistoryStore.h"
+#include "HostCrashForensics.h"
 #include "JsonField.h"
 #include "SceneStore.h"
 
@@ -47,11 +48,13 @@ bool hexToBytes(const char *hex, uint8_t *outBytes, size_t outLength) {
 
 FullBackupStreamSession::FullBackupStreamSession() {
     bakeMemberPath[0] = '\0';
+    hostForensicsMark(HOST_FORENSICS_FULL_BACKUP_START);
 }
 
 FullBackupStreamSession::~FullBackupStreamSession() {
     closeBakeFile();
     freeHistory();
+    hostForensicsMark(HOST_FORENSICS_FULL_BACKUP_END);
 }
 
 void FullBackupStreamSession::fail(const char *message) {

@@ -12,6 +12,7 @@
 #include "FirmwareOta.h"
 #include "HistoryStore.h"
 #include "HostAuth.h"
+#include "HostCrashForensics.h"
 #include "HostDeviceCommand.h"
 #include "HostDeviceSearch.h"
 #include "HostHttpServer.h"
@@ -2847,6 +2848,83 @@ static size_t littleFsConfigSizeBytes() {
         + littleFsFileSizeBytes(SCENES_STORE_PATH);
 }
 
+static void appendHostDiagnosticsJson(PsramJsonBuffer *out) {
+    HostForensicsSnapshot snapshot = {};
+    hostForensicsSnapshot(&snapshot);
+    char digits[32];
+    *out += "{\"resetReason\":\"";
+    appendJsonEscaped(*out, hostForensicsResetReasonLabel(), 64);
+    *out += "\",\"resetReasonCode\":";
+    snprintf(digits, sizeof(digits), "%d", snapshot.resetReason);
+    *out += digits;
+    *out += ",\"resetReasonRaw\":{\"core0\":";
+    snprintf(digits, sizeof(digits), "%lu", (unsigned long)snapshot.resetRawCore0);
+    *out += digits;
+    *out += ",\"core1\":";
+    snprintf(digits, sizeof(digits), "%lu", (unsigned long)snapshot.resetRawCore1);
+    *out += digits;
+    *out += "},\"recordValid\":";
+    *out += snapshot.recordValid ? "true" : "false";
+    *out += ",\"bootCount\":";
+    snprintf(digits, sizeof(digits), "%lu", (unsigned long)snapshot.bootCount);
+    *out += digits;
+    *out += ",\"lastUptimeMs\":";
+    if (snapshot.recordValid) {
+        snprintf(digits, sizeof(digits), "%lu", (unsigned long)snapshot.lastUptimeMs);
+        *out += digits;
+    } else {
+        *out += "null";
+    }
+    *out += ",\"stallCount\":";
+    snprintf(digits, sizeof(digits), "%u", (unsigned)snapshot.stallCount);
+    *out += digits;
+    *out += ",\"worstGapMs\":";
+    snprintf(digits, sizeof(digits), "%u", (unsigned)snapshot.worstGapMs);
+    *out += digits;
+    *out += ",\"episodes\":[";
+    for (size_t index = 0; index < snapshot.episodeCount; index++) {
+        const HostForensicsEpisodeView &episode = snapshot.episodes[index];
+        if (index > 0) {
+            *out += ",";
+        }
+        *out += "{\"startMs\":";
+        snprintf(digits, sizeof(digits), "%lu", (unsigned long)episode.startMs);
+        *out += digits;
+        *out += ",\"endMs\":";
+        snprintf(digits, sizeof(digits), "%lu", (unsigned long)episode.endMs);
+        *out += digits;
+        *out += ",\"gapMs\":";
+        snprintf(digits, sizeof(digits), "%u", (unsigned)episode.gapMs);
+        *out += digits;
+        *out += ",\"count\":";
+        snprintf(digits, sizeof(digits), "%u", (unsigned)episode.count);
+        *out += digits;
+        *out += ",\"complete\":";
+        *out += episode.complete ? "true" : "false";
+        *out += ",\"lastCode\":\"";
+        appendJsonEscaped(*out, hostForensicsCodeName(episode.lastCode), 48);
+        *out += "\"}";
+    }
+    *out += "],\"onset\":[";
+    for (size_t index = 0; index < snapshot.onsetCount; index++) {
+        if (index > 0) {
+            *out += ",";
+        }
+        *out += "\"";
+        appendJsonEscaped(*out, hostForensicsCodeName(snapshot.onsetCodes[index]), 48);
+        *out += "\"";
+    }
+    *out += "]";
+    uint32_t coredumpSize = 0;
+    const bool coredumpPresent = hostForensicsCoredumpInfo(&coredumpSize);
+    *out += ",\"coredump\":{\"present\":";
+    *out += coredumpPresent ? "true" : "false";
+    *out += ",\"size\":";
+    snprintf(digits, sizeof(digits), "%lu", (unsigned long)coredumpSize);
+    *out += digits;
+    *out += "}}";
+}
+
 bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
     if (out == nullptr) {
         return false;
@@ -3281,6 +3359,8 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
     } else {
         *out += "null";
     }
+    *out += ",\"diagnostics\":";
+    appendHostDiagnosticsJson(out);
     *out += "}";
     return out->ok();
 }

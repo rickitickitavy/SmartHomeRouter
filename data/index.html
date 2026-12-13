@@ -123,6 +123,9 @@
             if (name == "date-time") {
                 loadDateTime();
             }
+            if (name == "maintenance") {
+                loadMaintenanceDiagnostics();
+            }
             if (name == "update") {
                 loadVersion();
                 refreshSlaveResetPause();
@@ -130,6 +133,112 @@
             } else {
                 stopSlaveResetPauseTicker();
             }
+        }
+
+        function formatForensicsUptime(ms) {
+            var total = Math.max(0, Math.floor(Number(ms || 0) / 1000));
+            var days = Math.floor(total / 86400);
+            var hours = Math.floor((total % 86400) / 3600);
+            var minutes = Math.floor((total % 3600) / 60);
+            var seconds = total % 60;
+            var parts = [];
+            if (days) { parts.push(days + "d"); }
+            if (days || hours) { parts.push(hours + "h"); }
+            if (days || hours || minutes) { parts.push(minutes + "m"); }
+            parts.push(seconds + "s");
+            return parts.join(" ");
+        }
+
+        function formatForensicsBytes(bytes) {
+            var value = Number(bytes || 0);
+            if (value >= 1048576) { return (value / 1048576).toFixed(1) + " MB"; }
+            if (value >= 1024) { return Math.round(value / 1024) + " kB"; }
+            return value + " B";
+        }
+
+        function loadMaintenanceDiagnostics() {
+            var card = document.getElementById("maintenanceDiagnosticsCard");
+            if (!card) { return; }
+            if (!isAdminUser()) { setHidden(card, true); return; }
+            card.hidden = false;
+            fetch("/api/status", { cache: "no-store" }).then(function (response) {
+                return response.ok ? response.json() : null;
+            }).then(function (status) {
+                if (status && status.diagnostics) {
+                    renderMaintenanceDiagnostics(status.diagnostics);
+                }
+            }).catch(function () {});
+        }
+
+        function renderMaintenanceDiagnostics(diagnostics) {
+            var reason = document.getElementById("maintenanceResetReason");
+            var uptime = document.getElementById("maintenanceLastUptime");
+            var stalls = document.getElementById("maintenanceStallCount");
+            var worst = document.getElementById("maintenanceWorstGap");
+            var list = document.getElementById("maintenanceStallList");
+            var hasRecord = !!diagnostics.recordValid;
+            if (reason) { reason.textContent = String(diagnostics.resetReason || "unknown"); }
+            if (uptime) {
+                uptime.textContent = hasRecord
+                    ? formatForensicsUptime(diagnostics.lastUptimeMs)
+                    : "no retained record";
+            }
+            if (stalls) { stalls.textContent = String(diagnostics.stallCount || 0); }
+            if (worst) { worst.textContent = Math.round(Number(diagnostics.worstGapMs || 0)) + " ms"; }
+            if (list) {
+                list.textContent = "";
+                var episodes = diagnostics.episodes || [];
+                for (var index = 0; index < episodes.length; index++) {
+                    var episode = episodes[index];
+                    var line = document.createElement("p");
+                    line.className = "field-hint";
+                    line.textContent = "Gap " + Math.round(Number(episode.gapMs || 0)) + " ms at "
+                        + formatForensicsUptime(episode.startMs) + " (in flight: "
+                        + String(episode.lastCode || "NONE") + ") — "
+                        + (episode.complete ? "recovered" : "never recovered");
+                    list.appendChild(line);
+                }
+            }
+            var actions = document.getElementById("maintenanceDumpActions");
+            var button = document.getElementById("maintenanceDumpBtn");
+            var dump = diagnostics.coredump || {};
+            if (actions) { actions.hidden = !dump.present; }
+            if (button && dump.present) {
+                button.textContent = "Download crash dump (" + formatForensicsBytes(dump.size) + ")";
+            }
+        }
+
+        function downloadCrashDump() {
+            var errorLine = document.getElementById("maintenanceDumpError");
+            var button = document.getElementById("maintenanceDumpBtn");
+            if (errorLine) { errorLine.hidden = true; errorLine.textContent = ""; }
+            if (button) { button.disabled = true; }
+            fetch("/api/diagnostics/coredump", { cache: "no-store" }).then(function (response) {
+                if (!response.ok) { throw new Error("HTTP " + response.status); }
+                var disposition = response.headers.get("Content-Disposition") || "";
+                var match = /filename="?([^";]+)"?/.exec(disposition);
+                var fileName = match ? match[1] : "coredump.bin";
+                return response.blob().then(function (blob) {
+                    return { blob: blob, name: fileName };
+                });
+            }).then(function (result) {
+                var url = URL.createObjectURL(result.blob);
+                var link = document.createElement("a");
+                link.href = url;
+                link.download = result.name;
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                window.setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+            }).catch(function (error) {
+                if (errorLine) {
+                    errorLine.hidden = false;
+                    errorLine.textContent = "Crash dump download failed: "
+                        + (error && error.message ? error.message : error);
+                }
+            }).then(function () {
+                if (button) { button.disabled = false; }
+            });
         }
 
         function showNetworkTab(name) {
@@ -1067,6 +1176,9 @@
             setHidden(document.querySelector('.sidebar-btn[data-section="consoles"]'), !canEditConsoles);
             setHidden(document.querySelector('.system-tab-btn[data-tab="maintenance"]'), !admin);
             setHidden(document.getElementById("maintenanceAdminContent"), !admin);
+            if (admin) {
+                loadMaintenanceDiagnostics();
+            }
             setHidden(document.getElementById("addDeviceBtn"), !canAdd);
             setHidden(document.getElementById("exportDevicesBtn"), !admin);
             setHidden(document.getElementById("restoreDevicesBtn"), !admin);
@@ -1159,7 +1271,9 @@
             var accountTitle = document.getElementById("accountSectionTitle");
             var userLabel = (user && (user.userName || user.name || user.username)) || "Account";
             if (accountBtn) {
-                accountBtn.textContent = userLabel;
+                var accountLabel = document.getElementById("sidebarAccountLabel");
+                if (accountLabel) { accountLabel.textContent = userLabel; }
+                accountBtn.setAttribute("title", userLabel);
             }
             if (accountTitle) {
                 accountTitle.textContent = userLabel;
@@ -1170,7 +1284,7 @@
             }
             startSessionWatch();
             startConsolesLive();
-            showMainSection("overview");
+            showMainSection("status");
         }
 
         function checkSession() {
@@ -2935,9 +3049,6 @@
                 if (saveError) {
                     saveError.hidden = true;
                 }
-                if (saveSuccess) {
-                    saveSuccess.hidden = true;
-                }
                 if (internalDbError) {
                     internalDbError.hidden = true;
                 }
@@ -3145,9 +3256,6 @@
             if (saveError) {
                 saveError.hidden = true;
             }
-            if (saveSuccess) {
-                saveSuccess.hidden = true;
-            }
             syncHardwareTimeZoneChrome();
             return Promise.all([
                 fetch("/api/hardware", { cache: "no-store" }).then(function (response) {
@@ -3230,11 +3338,12 @@
                     return text;
                 });
             }).then(function () {
-                if (saveSuccess) {
-                    saveSuccess.textContent = "Saved.";
-                    saveSuccess.hidden = false;
-                }
-                return loadDateTime();
+                return loadDateTime().then(function () {
+                    if (saveSuccess) {
+                        saveSuccess.textContent = "Saved.";
+                        saveSuccess.hidden = false;
+                    }
+                });
             }).catch(function (error) {
                 if (saveError) {
                     saveError.textContent = String(error && error.message ? error.message : error);
@@ -9529,7 +9638,6 @@
         }
 
         function loadInterconnect() {
-            setInterconnectMessages("", "");
             return fetch("/api/interconnect", { credentials: "same-origin" })
                 .then(function (response) {
                     if (!response.ok) {
@@ -12286,10 +12394,6 @@
         }
 
         function loadAutomations() {
-            var errorLine = document.getElementById("automationsSaveError");
-            if (errorLine) {
-                errorLine.hidden = true;
-            }
             fetch("/api/automations", { cache: "no-store" }).then(function (response) {
                 return response.text().then(function (text) {
                     if (!response.ok) {
@@ -24856,55 +24960,33 @@
 </div>
 <div id="appShell" class="app-shell" hidden>
     <nav class="sidebar-nav" role="navigation" aria-label="Main sections">
-        <h1 class="sidebar-title"><span>Mini-HA router<span class="atlas-brand-sub">Atlas console</span></span></h1>
-        <div class="atlas-rail-group">Monitor</div>
-        <button type="button" class="sidebar-btn active" data-section="overview" onclick="showMainSection('overview')"><i class="mdi mdi-view-dashboard-outline" aria-hidden="true"></i><span>Overview</span></button>
-        <div class="atlas-rail-group">Control</div>
-        <button type="button" class="sidebar-btn" data-section="place" onclick="showMainSection('place')"><i class="mdi mdi-floor-plan" aria-hidden="true"></i><span>Rooms</span></button>
-        <button type="button" class="sidebar-btn" data-section="scenes" onclick="showMainSection('scenes')"><i class="mdi mdi-palette" aria-hidden="true"></i><span>Scenes</span></button>
-        <button type="button" class="sidebar-btn" data-section="cameras" onclick="showMainSection('cameras')"><i class="mdi mdi-cctv" aria-hidden="true"></i><span>Cameras</span></button>
-        <div class="atlas-rail-group">Manage</div>
+        <h1 class="sidebar-title"><span>Smart Home Router</span></h1>
+        <button type="button" class="sidebar-btn" data-section="place" onclick="showMainSection('place')"><i class="mdi mdi-floor-plan" aria-hidden="true"></i><span>Place</span></button>
+        <button type="button" class="sidebar-btn active" data-section="status" onclick="showMainSection('status')"><i class="mdi mdi-chart-box-outline" aria-hidden="true"></i><span>Status</span></button>
         <button type="button" class="sidebar-btn" data-section="devices" onclick="showMainSection('devices')"><i class="mdi mdi-layers-plus" aria-hidden="true"></i><span>Devices</span></button>
-        <button type="button" class="sidebar-btn" data-section="automation" onclick="showMainSection('automation')"><i class="mdi mdi-robot" aria-hidden="true"></i><span>Automations</span></button>
+        <button type="button" class="sidebar-btn" data-section="automation" onclick="showMainSection('automation')"><i class="mdi mdi-robot" aria-hidden="true"></i><span>Automation</span></button>
+        <button type="button" class="sidebar-btn" data-section="cameras" onclick="showMainSection('cameras')"><i class="mdi mdi-cctv" aria-hidden="true"></i><span>Cameras</span></button>
+        <button type="button" class="sidebar-btn" data-section="scenes" onclick="showMainSection('scenes')"><i class="mdi mdi-palette" aria-hidden="true"></i><span>Scenes</span></button>
         <button type="button" class="sidebar-btn" data-section="consoles" onclick="showMainSection('consoles')"><i class="mdi mdi-monitor-dashboard" aria-hidden="true"></i><span>Consoles</span></button>
-        <button type="button" class="sidebar-btn" data-section="security" onclick="showMainSection('security')"><i class="mdi mdi-shield-account" aria-hidden="true"></i><span>Users</span></button>
-        <button type="button" class="sidebar-btn" data-section="interconnect" onclick="showMainSection('interconnect')"><i class="mdi mdi-lan" aria-hidden="true"></i><span>Interconnect</span></button>
-        <div class="atlas-rail-group">Gateway</div>
-        <button type="button" class="sidebar-btn" data-section="status" onclick="showMainSection('status')"><i class="mdi mdi-chart-box-outline" aria-hidden="true"></i><span>Status</span></button>
+        <button type="button" class="sidebar-btn" data-section="security" onclick="showMainSection('security')"><i class="mdi mdi-shield-account" aria-hidden="true"></i><span>Security</span></button>
         <button type="button" class="sidebar-btn" data-section="network" onclick="showMainSection('network')"><i class="mdi mdi-wifi" aria-hidden="true"></i><span>Network</span></button>
+        <button type="button" class="sidebar-btn" data-section="interconnect" onclick="showMainSection('interconnect')"><i class="mdi mdi-lan" aria-hidden="true"></i><span>Interconnection</span></button>
         <button type="button" class="sidebar-btn" data-section="system" onclick="showMainSection('system')"><i class="mdi mdi-cog-outline" aria-hidden="true"></i><span>System</span></button>
-        <button type="button" class="sidebar-btn sidebar-account" data-section="account" id="sidebarAccountBtn" onclick="showMainSection('account')">Account</button>
-        <button type="button" class="sidebar-btn atlas-more-btn" id="atlasMoreBtn" aria-haspopup="dialog" aria-expanded="false" onclick="window.atlasShell && window.atlasShell.openPalette()"><i class="mdi mdi-dots-horizontal" aria-hidden="true"></i><span>More</span></button>
+        <div class="sidebar-bottom">
+            <button type="button" id="sidebarCollapseBtn" class="sidebar-collapse-btn" aria-label="Collapse navigation" title="Collapse navigation" onclick="toggleSidebarCollapsed()">&lt;</button>
+            <button type="button" class="sidebar-btn sidebar-account" data-section="account" id="sidebarAccountBtn" onclick="showMainSection('account')"><i class="mdi mdi-account" aria-hidden="true"></i><span id="sidebarAccountLabel">Account</span></button>
+        </div>
     </nav>
     <div class="main-panel" role="main" aria-label="Mini-HA workspace">
         <header class="atlas-topbar">
-            <div class="atlas-crumbs">Estate / <b id="atlasCrumb">Overview</b></div>
+            <div class="atlas-crumbs">Estate / <b id="atlasCrumb">Status</b></div>
             <div class="atlas-top-actions">
-                <label class="atlas-search"><i class="mdi mdi-magnify" aria-hidden="true"></i><input type="search" id="atlasSearchInput" placeholder="Search devices, rooms, rules" aria-label="Search devices, rooms and rules" autocomplete="off"></label>
-                <button type="button" class="atlas-health" id="atlasHealth" onclick="showMainSection('overview')" aria-label="Estate health"><i class="mdi mdi-check-circle-outline" aria-hidden="true"></i><span id="atlasHealthText">Checking</span></button>
-                <button type="button" class="lang-toggle" id="atlasLangToggle" aria-label="Switch language">RU</button>
+                <label class="atlas-search"><i class="mdi mdi-magnify" aria-hidden="true"></i><input type="search" id="atlasSearchInput" placeholder="Search devices, cameras, scenes, functions" aria-label="Search devices, cameras, scenes and functions" autocomplete="off"></label>
                 <button type="button" class="atlas-icon-btn" id="atlasThemeToggle" aria-label="Switch theme"><i class="mdi mdi-weather-night" aria-hidden="true"></i></button>
                 <button type="button" class="atlas-avatar" id="atlasAvatar" aria-label="Account">D</button>
             </div>
         </header>
-        <section id="section-overview" class="section-panel active" aria-label="Overview">
-            <div class="atlas-page-head">
-                <div><h2 class="section-title">Estate overview</h2><p class="sub" id="atlasOverviewSub">Loading estate status…</p></div>
-                <div class="right"><button type="button" class="btn btn-primary" onclick="showMainSection('devices')">Open devices</button></div>
-            </div>
-            <div class="atlas-ledger" id="atlasLedger" aria-label="Estate status"></div>
-            <div class="atlas-dashboard">
-                <div class="atlas-col">
-                    <section class="atlas-card"><header class="atlas-card-head"><h3>Attention queue</h3><span class="meta" id="atlasAttentionCount">—</span><div class="right"><button type="button" class="btn btn-secondary" onclick="showMainSection('devices')">Open register</button></div></header><div class="atlas-card-body" id="atlasAttention"></div></section>
-                    <section class="atlas-card"><header class="atlas-card-head"><h3>Rooms</h3><span class="meta" id="atlasRoomCount">—</span><div class="right"><button type="button" class="btn btn-secondary" onclick="showMainSection('place')">Manage</button></div></header><div class="atlas-card-body" id="atlasRooms"></div></section>
-                </div>
-                <div class="atlas-col">
-                    <section class="atlas-card"><header class="atlas-card-head"><h3>Activity</h3><span class="meta">newest first</span><div class="right"><button type="button" class="btn btn-secondary" onclick="showMainSection('system')">Log</button></div></header><div class="atlas-card-body" id="atlasActivity"></div></section>
-                    <section class="atlas-card"><header class="atlas-card-head"><h3>Automation health</h3><span class="meta" id="atlasAutomationCount">—</span><div class="right"><button type="button" class="btn btn-secondary" onclick="showMainSection('automation')">Manage</button></div></header><div class="atlas-card-body" id="atlasAutomationHealth"></div></section>
-                </div>
-            </div>
-        </section>
-        <section id="section-status" class="section-panel" aria-label="Status">
+        <section id="section-status" class="section-panel active" aria-label="Status">
             <h2 class="section-title">Status</h2>
             <div id="statusFetchError" class="save-error" hidden></div>
             <div class="settings-scroll">
@@ -25391,7 +25473,7 @@
                             <th class="device-online-cell" aria-label="Online"></th>
                             <th>Name</th>
                             <th>Type</th>
-                            <th>Path</th>
+                            <th>Location</th>
                             <th>Status</th>
                             <th>Battery</th>
                             <th>RSSI</th>
@@ -25522,8 +25604,8 @@
             </div>
         </section>
 
-        <section id="section-place" class="section-panel" aria-label="Rooms">
-            <h2 class="section-title">Rooms</h2>
+        <section id="section-place" class="section-panel" aria-label="Place">
+            <h2 class="section-title">Place</h2>
             <div class="place-console-shell">
                 <div id="placeConsoleTabChrome" class="place-console-tab-chrome" hidden>
                     <button type="button" id="placeTabsScrollPrev"
@@ -25558,8 +25640,14 @@
                                 onclick="toggleAccountFullscreen()">⛶</button>
                     </div>
                 </div>
+                <div class="field">
+                    <label for="accountLangToggle">Language</label>
+                    <div class="theme-control-row">
+                        <button type="button" class="lang-toggle" id="accountLangToggle" aria-label="Switch language">RU</button>
+                    </div>
+                </div>
                 <div class="field" style="margin-top:1rem;">
-                    <button type="button" class="btn btn-secondary" onclick="openSignOutConfirm()">Sign out</button>
+                    <button type="button" class="btn btn-secondary btn-inline" onclick="openSignOutConfirm()">Sign out</button>
                 </div>
             </div>
         </section>
@@ -25907,13 +25995,24 @@
                                 <button type="button" id="maintenanceRebootBtn" class="btn btn-primary btn-inline" onclick="openRebootConfirmFirst()">REBOOT</button>
                             </div>
                         </div>
+                        <div class="upload-card" id="maintenanceDiagnosticsCard">
+                            <h3 class="upload-title">Last restart</h3>
+                            <p class="field-hint">Read-only crash diagnostics from the host's retained record. Nothing on this card changes the recorder.</p>
+                            <p class="field-hint">Reset cause: <strong id="maintenanceResetReason">—</strong></p>
+                            <p class="field-hint">Previous uptime: <strong id="maintenanceLastUptime">—</strong> · CPU1 stalls: <strong id="maintenanceStallCount">0</strong> · worst gap: <strong id="maintenanceWorstGap">0 ms</strong></p>
+                            <div id="maintenanceStallList"></div>
+                            <p id="maintenanceDumpError" class="save-error" hidden></p>
+                            <div class="dialog-actions" id="maintenanceDumpActions" hidden>
+                                <button type="button" class="btn btn-secondary btn-inline" id="maintenanceDumpBtn" onclick="downloadCrashDump()">Download crash dump</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
         </section>
 
-        <section id="section-security" class="section-panel" aria-label="Users">
-            <h2 class="section-title">Users</h2>
+        <section id="section-security" class="section-panel" aria-label="Security">
+            <h2 class="section-title">Security</h2>
             <p id="usersSaveError" class="save-error" hidden></p>
             <div class="settings-scroll">
                 <table class="data-table selectable">
@@ -26173,7 +26272,7 @@
                     <button type="button" class="btn btn-secondary" onclick="requestCloseParameterDialog()">Cancel</button>
                     <button type="button" id="parameterRebindBtn" class="btn btn-secondary" hidden onclick="rebindParameterDialogDevice()">Rebind</button>
                     <button type="button" id="parameterExportBtn" class="btn btn-secondary" hidden onclick="exportParameterDialogDevice()">Export</button>
-                    <button type="button" id="parameterDeleteBtn" class="btn btn-secondary" hidden onclick="openDeleteConfirmDialog()">Delete</button>
+                    <button type="button" id="parameterDeleteBtn" class="btn btn-secondary dialog-action-danger" hidden onclick="openDeleteConfirmDialog()">Delete</button>
                 </div>
             </div>
         </div>
@@ -26229,8 +26328,8 @@
                 <h3 class="upload-title">Delete device</h3>
                 <p id="deleteConfirmDetail" class="field-hint">Are you sure you want to delete this device?</p>
                 <div class="dialog-actions">
-                    <button type="button" class="btn btn-primary" onclick="confirmDeleteSelectedDevice()">Delete</button>
                     <button type="button" class="btn btn-secondary" onclick="closeDeleteConfirmDialog()">Cancel</button>
+                    <button type="button" class="btn btn-primary dialog-action-danger" onclick="confirmDeleteSelectedDevice()">Delete</button>
                 </div>
             </div>
         </div>
@@ -26283,8 +26382,8 @@
                 <div class="dialog-actions">
                     <button type="button" id="interconnectPeerRePairBtn" class="btn btn-primary" onclick="rePairInterconnectPeerFromDialog()">Re pair</button>
                     <button type="button" id="interconnectPeerRePairNewBtn" class="btn btn-primary" onclick="rePairInterconnectPeerWithNewFromDialog()">Re-pair with new</button>
-                    <button type="button" id="interconnectPeerDeleteBtn" class="btn btn-secondary" onclick="deleteInterconnectPeerFromDialog()">Delete</button>
                     <button type="button" class="btn btn-secondary" onclick="closeInterconnectPeerDialog()">Close</button>
+                    <button type="button" id="interconnectPeerDeleteBtn" class="btn btn-secondary dialog-action-danger" onclick="deleteInterconnectPeerFromDialog()">Delete</button>
                 </div>
             </div>
         </div>
@@ -26498,7 +26597,7 @@
         <div class="dialog-actions user-dialog-actions">
             <button type="button" id="userSaveBtn" class="btn btn-primary" onclick="saveUserDialog()">Save</button>
             <button type="button" class="btn btn-secondary" onclick="requestCloseUserDialog()">Cancel</button>
-            <button type="button" id="userDeleteBtn" class="btn btn-secondary btn-danger" hidden onclick="openUserDeleteConfirm()">Delete</button>
+            <button type="button" id="userDeleteBtn" class="btn btn-secondary btn-danger dialog-action-danger" hidden onclick="openUserDeleteConfirm()">Delete</button>
         </div>
     </div>
 </div>
@@ -26507,8 +26606,8 @@
         <h3 class="upload-title">Delete user</h3>
         <p id="userDeleteConfirmDetail" class="field-hint"></p>
         <div class="dialog-actions">
-            <button type="button" class="btn btn-primary" onclick="confirmDeleteUser()">Delete</button>
             <button type="button" class="btn btn-secondary" onclick="closeUserDeleteConfirm()">Cancel</button>
+            <button type="button" class="btn btn-primary dialog-action-danger" onclick="confirmDeleteUser()">Delete</button>
         </div>
     </div>
 </div>
@@ -26619,8 +26718,8 @@
             <button type="button" class="btn btn-primary" onclick="saveCameraDialog()">Save</button>
             <button type="button" id="cameraResolveBtn" class="btn btn-secondary" onclick="resolveCameraDialogOnvif()">Resolve</button>
             <button type="button" id="cameraTestBtn" class="btn btn-secondary" onclick="testCameraDialogSnapshots()">Test</button>
-            <button type="button" id="cameraDeleteBtn" class="btn btn-secondary" hidden onclick="openCameraDeleteConfirm()">Delete</button>
             <button type="button" class="btn btn-secondary" onclick="requestCloseCameraDialog()">Cancel</button>
+            <button type="button" id="cameraDeleteBtn" class="btn btn-secondary dialog-action-danger" hidden onclick="openCameraDeleteConfirm()">Delete</button>
         </div>
     </div>
 </div>
@@ -26629,8 +26728,8 @@
         <h3 class="upload-title">Delete camera</h3>
         <p id="cameraDeleteConfirmDetail" class="field-hint"></p>
         <div class="dialog-actions">
-            <button type="button" class="btn btn-primary" onclick="confirmDeleteCamera()">Delete</button>
             <button type="button" class="btn btn-secondary" onclick="closeCameraDeleteConfirm()">Cancel</button>
+            <button type="button" class="btn btn-primary dialog-action-danger" onclick="confirmDeleteCamera()">Delete</button>
         </div>
     </div>
 </div>
@@ -26716,8 +26815,8 @@
             <button type="button" class="btn btn-secondary btn-inline" onclick="exportAutomationJson()">Export</button>
             <button type="button" id="automationImportBtn" class="btn btn-secondary btn-inline" onclick="chooseAutomationImportFile()">Import</button>
             <button type="button" class="btn btn-primary" onclick="saveAutomationEditDialog()">Save</button>
-            <button type="button" class="btn btn-secondary btn-danger" onclick="openAutomationDeleteConfirm()">Delete</button>
             <button type="button" class="btn btn-secondary" onclick="requestCloseAutomationEditDialog()">Cancel</button>
+            <button type="button" class="btn btn-secondary btn-danger dialog-action-danger" onclick="openAutomationDeleteConfirm()">Delete</button>
         </div>
     </div>
 </div>
@@ -26726,8 +26825,8 @@
         <h3 class="upload-title">Delete automation</h3>
         <p class="field-hint">Delete this automation permanently?</p>
         <div class="dialog-actions">
-            <button type="button" class="btn btn-primary" onclick="confirmDeleteAutomation()">Delete</button>
             <button type="button" class="btn btn-secondary" onclick="closeAutomationDeleteConfirm()">Cancel</button>
+            <button type="button" class="btn btn-primary dialog-action-danger" onclick="confirmDeleteAutomation()">Delete</button>
         </div>
     </div>
 </div>
@@ -26817,8 +26916,8 @@
             <button type="button" id="sceneBindImportBtn" class="btn btn-secondary btn-inline"
                     onclick="chooseSceneGeometryImportFile()">Import</button>
             <button type="button" class="btn btn-primary" onclick="saveSceneDialog()">Save</button>
-            <button type="button" id="sceneDeleteBtn" class="btn btn-secondary" hidden onclick="deleteSceneDialog()">Delete</button>
             <button type="button" class="btn btn-secondary" onclick="requestCloseSceneDialog()">Cancel</button>
+            <button type="button" id="sceneDeleteBtn" class="btn btn-secondary dialog-action-danger" hidden onclick="deleteSceneDialog()">Delete</button>
         </div>
     </div>
 </div>
@@ -26958,8 +27057,8 @@
             <button type="button" class="btn btn-secondary btn-inline" onclick="exportConsoleJson()">Export JSON</button>
             <button type="button" id="consoleImportBtn" class="btn btn-secondary btn-inline" onclick="chooseConsoleImportFile()">Import JSON</button>
             <button type="button" class="btn btn-primary" onclick="saveConsoleEditDialog()">Save</button>
-            <button type="button" class="btn btn-secondary" onclick="openConsoleDeleteConfirm()">Delete</button>
             <button type="button" class="btn btn-secondary" onclick="requestCloseConsoleEditDialog()">Cancel</button>
+            <button type="button" class="btn btn-secondary dialog-action-danger" onclick="openConsoleDeleteConfirm()">Delete</button>
         </div>
     </div>
 </div>
@@ -26968,8 +27067,8 @@
         <h3 class="upload-title">Delete console</h3>
         <p class="field-hint">Delete this console permanently?</p>
         <div class="dialog-actions">
-            <button type="button" class="btn btn-primary" onclick="confirmDeleteConsole()">Delete</button>
             <button type="button" class="btn btn-secondary" onclick="closeConsoleDeleteConfirm()">Cancel</button>
+            <button type="button" class="btn btn-primary dialog-action-danger" onclick="confirmDeleteConsole()">Delete</button>
         </div>
     </div>
 </div>
@@ -27148,9 +27247,9 @@
         </div>
         <div class="dialog-actions">
             <button type="button" class="btn btn-primary" onclick="saveConsoleDeviceDialog()">Save</button>
-            <button type="button" id="consoleDeviceRemoveBtn" class="btn btn-secondary"
-                    onclick="removeConsoleDeviceBinding()">Remove</button>
             <button type="button" class="btn btn-secondary" onclick="requestCloseConsoleDeviceDialog()">Cancel</button>
+            <button type="button" id="consoleDeviceRemoveBtn" class="btn btn-secondary dialog-action-danger"
+                    onclick="removeConsoleDeviceBinding()">Remove</button>
         </div>
     </div>
 </div>
@@ -27189,8 +27288,8 @@
         </div>
         <div class="dialog-actions">
             <button type="button" class="btn btn-primary" onclick="saveConsoleSpacerDialog()">Save</button>
-            <button type="button" class="btn btn-secondary" onclick="removeConsoleSpacerBinding()">Remove</button>
             <button type="button" class="btn btn-secondary" onclick="requestCloseConsoleSpacerDialog()">Cancel</button>
+            <button type="button" class="btn btn-secondary dialog-action-danger" onclick="removeConsoleSpacerBinding()">Remove</button>
         </div>
     </div>
 </div>
@@ -27254,23 +27353,20 @@
     window.__atlasShellInstalled = true;
 
     var SECTION_LABELS = {
-        overview: "Overview",
-        place: "Rooms",
-        scenes: "Scenes",
-        cameras: "Cameras",
-        devices: "Devices",
-        automation: "Automations",
-        consoles: "Consoles",
-        security: "Users",
-        interconnect: "Interconnect",
+        place: "Place",
         status: "Status",
         network: "Network",
+        devices: "Devices",
+        automation: "Automation",
+        cameras: "Cameras",
+        scenes: "Scenes",
+        consoles: "Consoles",
+        security: "Security",
+        interconnect: "Interconnection",
         system: "System",
         account: "Account"
     };
-    var overviewTimer = null;
-    var healthTimer = null;
-    var lastOverview = null;
+    var paletteDevices = [];
     var paletteReturnFocus = null;
 
     function esc(value) {
@@ -27310,141 +27406,11 @@
         avatar.textContent = String(label).charAt(0).toUpperCase();
     }
 
-    /* ------------------------------------------------------------- overview */
-    function renderLedger(status) {
-        var host = document.getElementById("atlasLedger");
-        if (!host) { return; }
-        var s = status || {};
-        var devicesOnline = s.devicesOnline != null ? s.devicesOnline : 0;
-        var totalDevices = s.totalDevices != null ? s.totalDevices : 0;
-        var offline = Math.max(0, totalDevices - devicesOnline);
-        host.innerHTML =
-            '<div class="atlas-ledger-cell"><div class="k">' + icon("cpu-64-bit", 13) + 'Gateway</div><div class="v">' + esc(s.version || "—") + '</div><div class="s">' + esc(s.uptimeText || "—") + '</div></div>' +
-            '<div class="atlas-ledger-cell"><div class="k">' + icon("zigbee", 13) + 'Zigbee</div><div class="v">' + (s.zigbeeOnline || 0) + '<small> / ' + (s.zigbeeDevices || 0) + '</small></div><div class="s">' + (s.slaveConnected ? "coordinator linked" : "coordinator lost") + '</div></div>' +
-            '<div class="atlas-ledger-cell"><div class="k">' + icon("access-point-network", 13) + 'MQTT</div><div class="v">' + (s.mqttConnected ? "Local" : "Offline") + '</div><div class="s">' + (s.mqttTopicCount || 0) + ' topics · ' + (s.mqttConnectionCount || 0) + ' clients</div></div>' +
-            '<div class="atlas-ledger-cell"><div class="k">' + icon("devices", 13) + 'Devices</div><div class="v">' + devicesOnline + '<small> / ' + totalDevices + '</small></div><div class="s ' + (offline ? "bad" : "") + '">' + offline + ' offline</div></div>' +
-            '<div class="atlas-ledger-cell"><div class="k">' + icon("database", 13) + 'History</div><div class="v">' + (s.historyEntries || 0) + '</div><div class="s">' + esc(s.historyIngestMode || "—") + ' ingest · ' + Math.round((s.heapFreeKb || 0) / 1024) + ' MB heap</div></div>';
-        var health = document.getElementById("atlasHealth");
-        var healthText = document.getElementById("atlasHealthText");
-        var low = s.lowMemory === true;
-        if (health) { health.classList.toggle("warn", Boolean(offline || low)); }
-        if (healthText) { healthText.textContent = (offline || low) ? (offline + " offline") : "All online"; }
-    }
-    function deviceRoom(device) {
-        return device.room || device.roomName || device.roomId || "Unassigned";
-    }
-    function renderAttention(devices, automations) {
-        var host = document.getElementById("atlasAttention");
-        var count = document.getElementById("atlasAttentionCount");
-        if (!host) { return; }
-        var rows = [];
-        (devices || []).forEach(function (device) {
-            if (device.online === false) {
-                rows.push({ tone: "bad", text: (device.name || device.ieee) + " is unreachable", meta: "last seen " + (device.lastSeenText || "unknown") });
-            } else if (typeof device.battery === "number" && device.battery <= 20) {
-                rows.push({ tone: "warn", text: (device.name || device.ieee) + " battery " + device.battery + "%", meta: "replace soon" });
-            }
-        });
-        (automations || []).forEach(function (rule) {
-            if (rule.active && !rule.lastRun && !rule.lastPerformed) {
-                rows.push({ tone: "warn", text: (rule.name || "Automation") + " has never run", meta: "rule armed" });
-            }
-        });
-        if (count) { count.textContent = rows.length + " open"; }
-        host.innerHTML = rows.length ? rows.slice(0, 6).map(function (row) {
-            return '<div class="atlas-attention-row ' + (row.tone === "bad" ? "bad" : "") + '">' + icon(row.tone === "bad" ? "alert-circle-outline" : "alert-outline", 17) + '<div><div class="t">' + esc(row.text) + '</div><div class="m">' + esc(row.meta) + '</div></div><button type="button" class="btn btn-secondary" onclick="showMainSection(\'devices\')">Inspect</button></div>';
-        }).join("") : '<div class="atlas-empty">No open items. The estate is nominal.</div>';
-    }
-    function renderRooms(devices) {
-        var host = document.getElementById("atlasRooms");
-        var count = document.getElementById("atlasRoomCount");
-        if (!host) { return; }
-        var groups = {};
-        (devices || []).forEach(function (device) {
-            var room = deviceRoom(device);
-            if (!groups[room]) { groups[room] = { name: room, devices: [] }; }
-            groups[room].devices.push(device);
-        });
-        var rooms = Object.keys(groups).map(function (key) { return groups[key]; });
-        if (count) { count.textContent = rooms.length + " spaces"; }
-        host.innerHTML = rooms.length ? '<table class="atlas-room-table"><thead><tr><th>Room</th><th>Active</th><th>Alerts</th><th>Activity</th></tr></thead><tbody>' + rooms.map(function (room) {
-            var active = room.devices.filter(isOn).length;
-            var alerts = room.devices.filter(function (d) { return d.online === false; }).length;
-            var pct = room.devices.length ? Math.round(active / room.devices.length * 100) : 0;
-            return '<tr onclick="showMainSection(\'place\')"><td><span class="atlas-room-name">' + icon("home-outline", 16) + esc(room.name) + '</span></td><td>' + active + ' / ' + room.devices.length + '</td><td><span class="mdi ' + (alerts ? "mdi-alert-circle-outline" : "mdi-check-circle-outline") + '" style="color:' + (alerts ? "#9b5d00" : "#1e7548") + '"></span> ' + (alerts || "None") + '</td><td><span style="display:inline-block;width:54px;height:4px;border-radius:99px;background:var(--chrome-idle);vertical-align:middle"><span style="display:block;height:100%;width:' + pct + '%;border-radius:99px;background:var(--accent)"></span></span></td></tr>';
-        }).join("") + '</tbody></table>' : '<div class="atlas-empty">No devices registered.</div>';
-    }
-    function renderActivity(log) {
-        var host = document.getElementById("atlasActivity");
-        if (!host) { return; }
-        var rows = String(log || "").trim().split("\n").filter(Boolean).filter(function (line) { return line.toLowerCase().indexOf("mock backend") < 0; }).reverse().slice(0, 8);
-        host.innerHTML = rows.length ? rows.map(function (line) {
-            var match = line.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) \[(\w+)\] (.*)$/);
-            if (!match) { return ""; }
-            return '<div class="atlas-activity-row"><time>' + match[2].slice(0, 5) + '</time><div><span class="src">' + esc(match[3]) + '</span> <span class="msg">' + esc(match[4]) + '</span></div></div>';
-        }).join("") : '<div class="atlas-empty">No activity recorded.</div>';
-    }
-    function renderAutomations(automations) {
-        var host = document.getElementById("atlasAutomationHealth");
-        var count = document.getElementById("atlasAutomationCount");
-        if (!host) { return; }
-        var rules = automations || [];
-        if (count) { count.textContent = rules.filter(function (rule) { return rule.active; }).length + " armed"; }
-        host.innerHTML = rules.length ? rules.slice(0, 7).map(function (rule) {
-            return '<div class="atlas-health-row ' + (rule.active ? "" : "paused") + '">' + icon(rule.active ? "check-circle-outline" : "pause-circle-outline", 15) + '<span class="name">' + esc(rule.name) + '</span><span class="last">' + (rule.lastRun || rule.lastPerformed ? "recently" : "never ran") + '</span></div>';
-        }).join("") : '<div class="atlas-empty">No automations configured.</div>';
-    }
-    function renderOverview(data) {
-        lastOverview = data;
-        renderLedger(data.status);
-        renderAttention(data.devices, data.automations);
-        renderRooms(data.devices);
-        renderActivity(data.log);
-        renderAutomations(data.automations);
-        var sub = document.getElementById("atlasOverviewSub");
-        if (sub) {
-            var offline = (data.devices || []).filter(function (d) { return d.online === false; }).length;
-            var date = (data.status && data.status.routerDateTime) || "";
-            var attentionText = offline === 1 ? "1 device needs attention" : offline + " devices need attention";
-            sub.textContent = date + (offline ? " · " + attentionText : " · estate nominal");
-        }
-    }
-    function loadOverview() {
-        return Promise.all([
-            getJSON("/api/status"),
-            getJSON("/api/devices"),
-            getJSON("/api/automations"),
-            getText("/api/log")
-        ]).then(function (rows) {
-            renderOverview({ status: rows[0] || {}, devices: rows[1] || [], automations: rows[2] || [], log: rows[3] || "" });
-        });
-    }
-    function stopOverview() {
-        if (overviewTimer) { window.clearInterval(overviewTimer); overviewTimer = null; }
-    }
-    function startOverview() {
-        stopOverview();
-        loadOverview();
-        overviewTimer = window.setInterval(function () {
-            if (document.body.getAttribute("data-section") === "overview" && !document.hidden) { loadOverview(); }
-        }, 20000);
-    }
-    function refreshHealth() {
-        getJSON("/api/status").then(function (status) {
-            if (!status) { return; }
-            var health = document.getElementById("atlasHealth");
-            var text = document.getElementById("atlasHealthText");
-            var offline = Math.max(0, (status.totalDevices || 0) - (status.devicesOnline || 0));
-            if (health) { health.classList.toggle("warn", Boolean(offline || status.lowMemory)); }
-            if (text) { text.textContent = offline ? offline + " offline" : "All online"; }
-        });
-    }
 
     /* --------------------------------------------------------------- shell */
     function syncShell(name) {
         setCrumb(name);
         syncAvatar();
-        if (name === "overview") { startOverview(); } else { stopOverview(); }
     }
     function installWrapper() {
         if (!window.showMainSection || window.showMainSection.__atlasWrapped) { return; }
@@ -27475,59 +27441,201 @@
     }
 
     /* ------------------------------------------------------------- palette */
+    var paletteCameras = [];
+    var paletteAutomations = [];
+    var paletteScenes = [];
+    var paletteConsoles = [];
+    var paletteUsers = [];
+    var paletteItemsCache = [];
+    var paletteActiveIndex = 0;
+    var paletteLoadToken = 0;
+
+    var PALETTE_FUNCTIONS = [
+        { label: "Update", kind: "System · Firmware", section: "system", systemTab: "update", icon: "update", keywords: "firmware ota flash" },
+        { label: "Log", kind: "System · Logs", section: "system", systemTab: "log", icon: "text-box-outline", keywords: "logs events" },
+        { label: "Hardware", kind: "System · Hardware", section: "system", systemTab: "hardware", icon: "chip", keywords: "led brightness spi" },
+        { label: "Date and Time", kind: "System · Clock", section: "system", systemTab: "date-time", icon: "clock-outline", keywords: "time timezone" },
+        { label: "Internal database", kind: "System · History", section: "system", systemTab: "internal-db", icon: "database", keywords: "history storage" },
+        { label: "Maintenance", kind: "System · Maintenance", section: "system", systemTab: "maintenance", icon: "wrench", keywords: "backup restore export import settings" },
+        { label: "WiFi", kind: "Network · WiFi", section: "network", networkTab: "wifi", icon: "wifi", keywords: "wi-fi ap sta" },
+        { label: "MQTT", kind: "Network · MQTT", section: "network", networkTab: "mqtt", icon: "swap-horizontal", keywords: "broker" },
+        { label: "E-mail", kind: "Network · E-mail", section: "network", networkTab: "email", icon: "email-outline", keywords: "smtp mail" },
+        { label: "ZigBee", kind: "Network · ZigBee", section: "network", networkTab: "zigbee", icon: "zigbee", keywords: "zigbee channel power" },
+        { label: "Add device", kind: "Action · Devices", section: "devices", action: "add-device", icon: "plus", keywords: "pair search" },
+        { label: "Add camera", kind: "Action · Cameras", section: "cameras", action: "add-camera", icon: "plus", keywords: "onvif" },
+        { label: "Add automation", kind: "Action · Automation", section: "automation", action: "add-automation", icon: "plus", keywords: "rule" },
+        { label: "Add scene", kind: "Action · Scenes", section: "scenes", action: "add-scene", icon: "plus", keywords: "plan" },
+        { label: "Add console", kind: "Action · Consoles", section: "consoles", action: "add-console", icon: "plus", keywords: "dashboard" },
+        { label: "Add user", kind: "Action · Security", section: "security", action: "add-user", icon: "plus", keywords: "account" }
+    ];
+
+    function paletteRoom(device) {
+        return device.room || device.roomName || device.roomId || "Unassigned";
+    }
+    function paletteSectionVisible(key) {
+        var button = document.querySelector('.sidebar-btn[data-section="' + key + '"]');
+        return !button || !button.hidden;
+    }
+    function paletteTokens(query) {
+        return String(query || "").toLowerCase().split(/\s+/).filter(Boolean);
+    }
+    function paletteItemMatches(item, tokens) {
+        if (!tokens.length) { return true; }
+        var hay = (item.label + " " + item.kind + " " + (item.keywords || "")).toLowerCase();
+        return tokens.every(function (token) { return hay.indexOf(token) >= 0; });
+    }
     function paletteItems(query) {
-        var q = String(query || "").toLowerCase();
-        var items = Object.keys(SECTION_LABELS).filter(function (key) {
-            var button = document.querySelector('.sidebar-btn[data-section="' + key + '"]');
-            return !button || !button.hidden;
-        }).map(function (key) {
-            return { label: SECTION_LABELS[key], kind: "Section", section: key, icon: "arrow-right" };
+        var tokens = paletteTokens(query);
+        var q = String(query || "").trim().toLowerCase();
+        var items = Object.keys(SECTION_LABELS).filter(paletteSectionVisible).map(function (key) {
+            return { label: SECTION_LABELS[key], kind: "Section", section: key, icon: "arrow-right", priority: 30 };
         });
-        (lastOverview && lastOverview.devices ? lastOverview.devices : []).slice(0, 40).forEach(function (device) {
-            items.push({ label: device.name || device.ieee, kind: "Device · " + deviceRoom(device), section: "devices", device: device, icon: "devices" });
+        PALETTE_FUNCTIONS.forEach(function (fn) {
+            if (!paletteSectionVisible(fn.section)) { return; }
+            var copy = {};
+            Object.keys(fn).forEach(function (key) { copy[key] = fn[key]; });
+            copy.priority = 40;
+            items.push(copy);
         });
-        return items.filter(function (item) {
-            return !q || (item.label + " " + item.kind).toLowerCase().indexOf(q) >= 0;
-        }).slice(0, 16);
+        (paletteDevices || []).forEach(function (device) {
+            items.push({ label: device.name || device.ieee, kind: "Device · " + paletteRoom(device), section: "devices", device: device, icon: "devices", priority: 20 });
+        });
+        (paletteCameras || []).forEach(function (camera) {
+            items.push({ label: camera.name || camera.id, kind: "Camera", section: "cameras", camera: camera, icon: "cctv", priority: 25 });
+        });
+        (paletteAutomations || []).forEach(function (rule) {
+            items.push({ label: rule.name, kind: "Automation", section: "automation", automation: rule, icon: "robot", priority: 25 });
+        });
+        (paletteScenes || []).forEach(function (scene) {
+            items.push({ label: scene.name || scene.id, kind: "Scene", section: "scenes", scene: scene, icon: "palette", priority: 25 });
+        });
+        (paletteConsoles || []).forEach(function (consoleRow) {
+            items.push({ label: consoleRow.name || consoleRow.id, kind: "Console", section: "consoles", consoleRow: consoleRow, icon: "monitor-dashboard", priority: 25 });
+        });
+        (paletteUsers || []).forEach(function (user) {
+            if (!user || !user.userName) { return; }
+            items.push({ label: user.userName, kind: "User", section: "security", user: user, icon: "account", priority: 20 });
+        });
+        items = items.filter(function (item) { return paletteItemMatches(item, tokens); });
+        items.forEach(function (item) {
+            var label = item.label.toLowerCase();
+            var score = item.priority || 0;
+            if (q && label === q) { score += 200; }
+            else if (q && label.indexOf(q) === 0) { score += 80; }
+            if (q) {
+                var pos = label.indexOf(q);
+                if (pos > 0) { score += Math.max(0, 30 - pos); }
+            }
+            item._score = score;
+        });
+        items.sort(function (a, b) { return b._score - a._score || a.label.length - b.label.length; });
+        return items.slice(0, 24);
     }
     function renderPalette(query) {
         var host = document.getElementById("atlasPaletteList");
         if (!host) { return; }
         var items = paletteItems(query);
+        paletteItemsCache = items;
+        if (paletteActiveIndex >= items.length) { paletteActiveIndex = 0; }
         host.innerHTML = items.length ? items.map(function (item, index) {
-            return '<button type="button" class="atlas-palette-item" data-atlas-pick="' + index + '">' + icon(item.icon, 16) + '<span>' + esc(item.label) + '</span><span class="kind">' + esc(item.kind) + '</span></button>';
+            return '<button type="button" class="atlas-palette-item' + (index === paletteActiveIndex ? " is-active" : "") + '" data-atlas-pick="' + index + '" role="option" aria-selected="' + (index === paletteActiveIndex) + '">' + icon(item.icon, 16) + '<span>' + esc(item.label) + '</span><span class="kind">' + esc(item.kind) + '</span></button>';
         }).join("") : '<div class="atlas-palette-empty">Nothing matches.</div>';
         host.querySelectorAll("[data-atlas-pick]").forEach(function (button) {
-            button.onclick = function () {
-                var item = items[Number(button.getAttribute("data-atlas-pick"))];
-                closePalette();
-                if (item.device) {
-                    showMainSection("devices");
-                    window.setTimeout(function () {
-                        var row = document.querySelector('#deviceTableBody tr[data-ieee="' + String(item.device.ieee || "").replace(/"/g, '\\"') + '"]');
-                        if (row) { row.click(); }
-                    }, 700);
-                    return;
-                }
-                if (item.section) { showMainSection(item.section); }
+            button.onclick = function () { activatePaletteItem(items[Number(button.getAttribute("data-atlas-pick"))]); };
+            button.onmouseenter = function () {
+                paletteActiveIndex = Number(button.getAttribute("data-atlas-pick"));
+                host.querySelectorAll("[data-atlas-pick]").forEach(function (other) {
+                    var on = other === button;
+                    other.classList.toggle("is-active", on);
+                    other.setAttribute("aria-selected", on ? "true" : "false");
+                });
             };
+        });
+    }
+    function movePaletteActive(delta) {
+        if (!paletteItemsCache.length) { return; }
+        paletteActiveIndex = (paletteActiveIndex + delta + paletteItemsCache.length) % paletteItemsCache.length;
+        var host = document.getElementById("atlasPaletteList");
+        if (!host) { return; }
+        host.querySelectorAll("[data-atlas-pick]").forEach(function (button, index) {
+            var on = index === paletteActiveIndex;
+            button.classList.toggle("is-active", on);
+            button.setAttribute("aria-selected", on ? "true" : "false");
+            if (on && button.scrollIntoView) { button.scrollIntoView({ block: "nearest" }); }
+        });
+    }
+    function activatePaletteItem(item) {
+        if (!item) { return; }
+        closePalette();
+        if (item.action === "add-device") { showMainSection("devices"); window.setTimeout(function () { if (typeof window.openSearchDialog === "function") { window.openSearchDialog(); } }, 350); return; }
+        if (item.action === "add-camera") { showMainSection("cameras"); window.setTimeout(function () { if (typeof window.openCameraDialog === "function") { window.openCameraDialog(); } }, 350); return; }
+        if (item.action === "add-automation") { showMainSection("automation"); window.setTimeout(function () { if (typeof window.openAutomationEditDialog === "function") { window.openAutomationEditDialog(null, true); } }, 350); return; }
+        if (item.action === "add-scene") { showMainSection("scenes"); window.setTimeout(function () { if (typeof window.openSceneDialog === "function") { window.openSceneDialog(); } }, 350); return; }
+        if (item.action === "add-console") { showMainSection("consoles"); window.setTimeout(function () { if (typeof window.openNewConsoleEditDialog === "function") { window.openNewConsoleEditDialog(); } }, 350); return; }
+        if (item.action === "add-user") { showMainSection("security"); window.setTimeout(function () { if (typeof window.openUserDialog === "function") { window.openUserDialog(); } }, 350); return; }
+        if (item.device) {
+            showMainSection("devices");
+            window.setTimeout(function () {
+                var row = document.querySelector('#deviceTableBody tr[data-ieee="' + String(item.device.ieee || "").replace(/"/g, '\\"') + '"]');
+                if (row) { row.click(); }
+            }, 700);
+            return;
+        }
+        if (item.camera) { showMainSection("cameras"); window.setTimeout(function () { if (typeof window.openCameraDialog === "function") { window.openCameraDialog(item.camera.id); } }, 500); return; }
+        if (item.automation) { showMainSection("automation"); window.setTimeout(function () { if (typeof window.openAutomationEditDialog === "function") { window.openAutomationEditDialog(item.automation.name); } }, 500); return; }
+        if (item.scene) { showMainSection("scenes"); window.setTimeout(function () { if (typeof window.openSceneDialog === "function") { window.openSceneDialog(item.scene.id); } }, 500); return; }
+        if (item.consoleRow) { showMainSection("consoles"); window.setTimeout(function () { if (typeof window.openConsoleEditDialog === "function") { window.openConsoleEditDialog(item.consoleRow.id); } }, 500); return; }
+        if (item.user) { showMainSection("security"); window.setTimeout(function () { if (typeof window.openUserDialog === "function") { window.openUserDialog(item.user); } }, 500); return; }
+        showMainSection(item.section);
+        if (item.systemTab) { window.setTimeout(function () { if (typeof window.showSystemTab === "function") { window.showSystemTab(item.systemTab); } }, 60); }
+        if (item.networkTab) { window.setTimeout(function () { if (typeof window.showNetworkTab === "function") { window.showNetworkTab(item.networkTab); } }, 60); }
+    }
+    function currentPaletteQuery() {
+        var input = document.getElementById("atlasPaletteInput");
+        return input ? input.value : "";
+    }
+    function loadPaletteData() {
+        var token = ++paletteLoadToken;
+        Promise.all([
+            getJSON("/api/devices"),
+            getJSON("/api/cameras"),
+            getJSON("/api/automations"),
+            getJSON("/api/scenes"),
+            getJSON("/api/consoles"),
+            getJSON("/api/users")
+        ]).then(function (rows) {
+            if (token !== paletteLoadToken) { return; }
+            paletteDevices = Array.isArray(rows[0]) ? rows[0] : [];
+            paletteCameras = Array.isArray(rows[1]) ? rows[1] : [];
+            paletteAutomations = Array.isArray(rows[2]) ? rows[2] : [];
+            paletteScenes = Array.isArray(rows[3]) ? rows[3] : [];
+            paletteConsoles = Array.isArray(rows[4]) ? rows[4] : [];
+            paletteUsers = Array.isArray(rows[5]) ? rows[5] : [];
+            var palette = document.getElementById("atlasPalette");
+            if (palette && !palette.hidden) { renderPalette(currentPaletteQuery()); }
         });
     }
     function openPalette() {
         var palette = document.getElementById("atlasPalette");
         var input = document.getElementById("atlasPaletteInput");
+        var search = document.getElementById("atlasSearchInput");
         if (!palette || !palette.hidden) { return; }
         paletteReturnFocus = document.activeElement;
         palette.hidden = false;
-        renderPalette("");
-        var moreButton = document.getElementById("atlasMoreBtn"); if (moreButton) { moreButton.setAttribute("aria-expanded", "true"); }
-        if (input) { input.value = ""; input.focus(); }
+        paletteActiveIndex = 0;
+        if (input && search) { input.value = search.value; }
+        renderPalette(input ? input.value : "");
+        loadPaletteData();
+        if (input) { input.focus(); }
     }
     function closePalette() {
         var palette = document.getElementById("atlasPalette");
+        var input = document.getElementById("atlasPaletteInput");
+        var search = document.getElementById("atlasSearchInput");
         if (!palette || palette.hidden) { return; }
         palette.hidden = true;
-        var moreButton = document.getElementById("atlasMoreBtn"); if (moreButton) { moreButton.setAttribute("aria-expanded", "false"); }
+        if (input) { input.value = ""; }
+        if (search) { search.value = ""; }
         if (paletteReturnFocus && typeof paletteReturnFocus.focus === "function" && paletteReturnFocus.offsetParent !== null) {
             paletteReturnFocus.focus();
         }
@@ -27537,9 +27645,15 @@
     function installEvents() {
         var search = document.getElementById("atlasSearchInput");
         if (search) {
-            search.addEventListener("focus", openPalette);
             search.addEventListener("click", openPalette);
-            search.addEventListener("input", function () { renderPalette(search.value); });
+            search.addEventListener("input", function () {
+                var palette = document.getElementById("atlasPalette");
+                if (palette && palette.hidden) { openPalette(); }
+                var paletteInput = document.getElementById("atlasPaletteInput");
+                if (paletteInput && paletteInput.value !== search.value) { paletteInput.value = search.value; }
+                paletteActiveIndex = 0;
+                renderPalette(search.value);
+            });
         }
         var palette = document.getElementById("atlasPalette");
         if (palette) {
@@ -27547,8 +27661,24 @@
         }
         var paletteInput = document.getElementById("atlasPaletteInput");
         if (paletteInput) {
-            paletteInput.addEventListener("input", function () { renderPalette(paletteInput.value); });
-            paletteInput.addEventListener("keydown", function (event) { if (event.key === "Enter") { var first = document.querySelector("[data-atlas-pick]"); if (first) { first.click(); } } });
+            paletteInput.addEventListener("input", function () {
+                var search = document.getElementById("atlasSearchInput");
+                if (search && search.value !== paletteInput.value) { search.value = paletteInput.value; }
+                paletteActiveIndex = 0;
+                renderPalette(paletteInput.value);
+            });
+            paletteInput.addEventListener("keydown", function (event) {
+                if (event.key === "Enter") {
+                    event.preventDefault();
+                    activatePaletteItem(paletteItemsCache[paletteActiveIndex] || paletteItemsCache[0]);
+                } else if (event.key === "ArrowDown") {
+                    event.preventDefault();
+                    movePaletteActive(1);
+                } else if (event.key === "ArrowUp") {
+                    event.preventDefault();
+                    movePaletteActive(-1);
+                }
+            });
         }
         document.addEventListener("keydown", function (event) {
             if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); openPalette(); return; }
@@ -27566,7 +27696,6 @@
         if (theme) { theme.addEventListener("click", toggleTheme); }
         var avatar = document.getElementById("atlasAvatar");
         if (avatar) { avatar.addEventListener("click", function () { showMainSection("account"); }); }
-        healthTimer = window.setInterval(function () { if (!document.hidden) { refreshHealth(); } }, 30000);
     }
 
     function labelFieldChecks(root) {
@@ -27584,27 +27713,12 @@
         });
     });
 
-    var languageRefreshPending = false;
-    document.addEventListener("miniha:language", function () {
-        if (languageRefreshPending) { return; }
-        languageRefreshPending = true;
-        window.setTimeout(function () {
-            languageRefreshPending = false;
-            if (document.body.getAttribute("data-section") === "overview") {
-                loadOverview();
-            } else {
-                refreshHealth();
-            }
-        }, 0);
-    });
-
     function boot() {
         installWrapper();
         installEvents();
         labelFieldChecks(document.body);
         syncThemeIcon();
-        refreshHealth();
-        var section = document.body.getAttribute("data-section") || "overview";
+        var section = document.body.getAttribute("data-section") || "status";
         syncShell(section);
         var observer = new MutationObserver(function () { if (document.documentElement.getAttribute("data-theme") !== (window.__atlasLastTheme || "")) { window.__atlasLastTheme = document.documentElement.getAttribute("data-theme"); syncThemeIcon(); } });
         observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
@@ -27612,7 +27726,7 @@
     }
     if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", boot); } else { boot(); }
 
-    window.atlasShell = { loadOverview: loadOverview, syncShell: syncShell, closePalette: closePalette, openPalette: openPalette };
+    window.atlasShell = { syncShell: syncShell, closePalette: closePalette, openPalette: openPalette };
 })();
 
 </script>
@@ -27669,129 +27783,7 @@
 })();
 
 </script>
-<script>
-/* MINI-HA STATUS HIERARCHY */
-(function () {
-    "use strict";
-    if (window.__minihaStatusHierarchy || window.location.pathname.indexOf("/user") >= 0) { return; }
-    window.__minihaStatusHierarchy = true;
-    function make(tag, cls, text) {
-        var el = document.createElement(tag);
-        if (cls) { el.className = cls; }
-        if (text != null) { el.textContent = text; }
-        return el;
-    }
-    function value(id) { var el = document.getElementById(id); return el ? el.textContent.trim() : "—"; }
-    function build() {
-        var section = document.getElementById("section-status");
-        var stack = section && section.querySelector(".status-stack");
-        if (!stack || section.querySelector(".status-summary")) { return; }
-        var summary = make("div", "status-summary");
-        summary.setAttribute("aria-label", "Gateway summary");
-        var cells = [
-            ["Gateway", "statusSummaryGateway", "Online"],
-            ["Zigbee", "statusSummaryZigbee", "—"],
-            ["MQTT", "statusSummaryMqtt", "—"],
-            ["Devices online", "statusSummaryDevices", "—"],
-            ["Free RAM", "statusSummaryMemory", "—"]
-        ];
-        cells.forEach(function (cell) {
-            var item = make("div", "status-summary-cell");
-            item.appendChild(make("span", "status-summary-label", cell[0]));
-            item.appendChild(make("strong", "status-summary-value", cell[2]));
-            item.lastChild.id = cell[1];
-            summary.appendChild(item);
-        });
-        var title = section.querySelector(".section-title");
-        (title || section.firstChild).insertAdjacentElement("afterend", summary);
 
-        var diagnostics = make("details", "status-diagnostics");
-        diagnostics.id = "statusDiagnostics";
-        var sum = make("summary", "status-diagnostics-summary");
-        sum.appendChild(make("span", "", "Diagnostics"));
-        sum.appendChild(make("small", "", "CPU, storage, packets, connections, e-mail and Wi-Fi"));
-        diagnostics.appendChild(sum);
-        var inner = make("div", "status-stack status-stack--diagnostics");
-        var left = make("div", "status-column");
-        var right = make("div", "status-column");
-        inner.appendChild(left); inner.appendChild(right);
-        var moved = 0;
-        Array.prototype.forEach.call(stack.querySelectorAll(".status-group"), function (group) {
-            var heading = group.querySelector(".group-title");
-            var name = heading ? heading.textContent.trim() : "";
-            if (["General", "Devices", "MQTT"].indexOf(name) !== -1) { return; }
-            if (group.hidden) { return; }
-            (moved % 2 === 0 ? left : right).appendChild(group);
-            moved += 1;
-        });
-        diagnostics.appendChild(inner);
-        stack.insertAdjacentElement("afterend", diagnostics);
-        function update() {
-            if (window.__statusSummaryFetched) { return; }
-            var zigbeeOnline = value("statusZigbeeOnline");
-            var zigbeeTotal = value("statusZigbeeDevices");
-            var mqtt = value("statusMqttStatus");
-            var memory = value("statusHeapUsage");
-            var devicesOnline = value("statusDevicesOnline");
-            var gateway = document.getElementById("statusSummaryGateway");
-            var z = document.getElementById("statusSummaryZigbee");
-            var m = document.getElementById("statusSummaryMqtt");
-            var d = document.getElementById("statusSummaryDevices");
-            var mem = document.getElementById("statusSummaryMemory");
-            function setText(el, text) { if (el && el.textContent !== text) { el.textContent = text; } }
-            setText(gateway, "Online");
-            setText(z, zigbeeOnline + " / " + zigbeeTotal);
-            setText(m, mqtt || "—");
-            setText(d, devicesOnline !== "—" ? devicesOnline : (zigbeeOnline + " / " + zigbeeTotal));
-            setText(mem, memory || "—");
-        }
-        var observer = new MutationObserver(update);
-        observer.observe(stack, { childList: true, subtree: true, characterData: true });
-        observer.observe(diagnostics, { childList: true, subtree: true, characterData: true });
-        update();
-        function fetchSummary() {
-            fetch("/api/status", { cache: "no-store" }).then(function (response) {
-                return response.ok ? response.json() : null;
-            }).then(function (status) {
-                if (!status) { return; }
-                window.__statusSummaryFetched = true;
-                function set(id, text) { var el = document.getElementById(id); if (el && el.textContent !== text) { el.textContent = text; } }
-                set("statusSummaryGateway", "Online");
-                set("statusSummaryZigbee", (status.zigbeeOnline || 0) + " / " + (status.zigbeeDevices || 0));
-                set("statusSummaryDevices", (status.devicesOnline || 0) + " / " + (status.totalDevices || 0));
-                var ramLang = window.atlasI18n && window.atlasI18n.getLang ? window.atlasI18n.getLang() : "en";
-                var ramKb = Number(status.heapFreeKb || 0).toLocaleString(ramLang === "ru" ? "ru-RU" : "en-US");
-                set("statusSummaryMemory", (status.heapFreePercent || 0) + "% free · " + ramKb + " kB");
-                var mqttStatus = document.getElementById("statusMqttStatus");
-                if (mqttStatus) {
-                    var next = String(mqttStatus.textContent || "").trim().toLowerCase();
-                    if (next === "off" || next === "on") {
-                        mqttStatus.textContent = next === "on" ? "Connected" : "Offline";
-                    }
-                    var mqttText = String(mqttStatus.textContent || "").trim();
-                    set("statusSummaryMqtt", mqttText === "on" || mqttText === "Connected" ? "Connected" : "Offline");
-                } else {
-                    set("statusSummaryMqtt", status.mqttConnected ? "Connected" : "Offline");
-                }
-                window.setTimeout(function () {
-                    var row = document.getElementById("statusMqttStatus");
-                    if (row) {
-                        var text = String(row.textContent || "").trim();
-                        if (text === "Connected" || text === "on") { set("statusSummaryMqtt", "Connected"); }
-                        else if (text === "Offline" || text === "off" || text) { set("statusSummaryMqtt", "Offline"); }
-                    }
-                }, 350);
-            }).catch(function () {});
-        }
-        fetchSummary();
-        window.setInterval(function () {
-            if (!document.hidden && section.classList.contains("active")) { fetchSummary(); }
-        }, 15000);
-    }
-    if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", build); } else { build(); }
-})();
-
-</script>
 <script>
 /* MINI-HA ADVANCED DEVICE FIELDS */
 (function () {
@@ -27886,165 +27878,6 @@
     window.__minihaAutomationUi = true;
     function ru() { return window.atlasI18n && window.atlasI18n.getLang && window.atlasI18n.getLang() === "ru"; }
     function t(en, rus) { return ru() ? rus : en; }
-    var deviceNameMap = {};
-    var deviceMapLoading = false;
-    function deviceName(ieee) {
-        var device = typeof findRegisteredDevice === "function" ? findRegisteredDevice(ieee) : null;
-        if (device) { deviceNameMap[ieee] = device.name || device.friendlyName || ieee; return deviceNameMap[ieee]; }
-        return deviceNameMap[ieee] || ieee || t("device", "устройство");
-    }
-    function loadDeviceNames() {
-        if (deviceMapLoading) { return; }
-        deviceMapLoading = true;
-        fetch("/api/devices", { cache: "no-store" }).then(function (response) {
-            return response.ok ? response.json() : [];
-        }).then(function (devices) {
-            (devices || []).forEach(function (device) { deviceNameMap[device.ieee] = device.name || device.friendlyName || device.ieee; });
-            var section = document.getElementById("section-automation");
-            if (section && section.classList.contains("active") && typeof loadAutomations === "function") { loadAutomations(); }
-        }).catch(function () {}).finally(function () { deviceMapLoading = false; });
-    }
-    function triggerText(trigger) {
-        if (!trigger) { return ""; }
-        if (trigger.kind === "device") {
-            var key = String(trigger.key || "state").toLowerCase();
-            var suffix = {
-                occupancy: t(" detects motion", " обнаруживает движение"),
-                contact: t(" opens", " открывается"),
-                state: t(" changes state", " меняет состояние"),
-                temperature: t(" temperature changes", " меняет температуру"),
-                humidity: t(" humidity changes", " меняет влажность"),
-                water_leak: t(" detects water", " обнаруживает воду"),
-                co2: t(" CO₂ level changes", " меняет уровень CO₂"),
-                illuminance: t(" light level changes", " меняет освещённость")
-            };
-            return deviceName(trigger.ieee) + (suffix[key] || " · " + key);
-        }
-        if (trigger.kind === "time") {
-            if (trigger.at) { return t("at ", "в ") + trigger.at; }
-            if (trigger.after || trigger.before) { return (trigger.after || "00:00") + "–" + (trigger.before || "24:00"); }
-            return t("time", "время");
-        }
-        if (trigger.kind === "manual") { return t("Manual", "Вручную"); }
-        if (trigger.kind === "sun") { return trigger.event === "sunrise" ? t("Sunrise", "Рассвет") : t("Sunset", "Закат"); }
-        return trigger.kind || "";
-    }
-    function conditionText(condition) {
-        if (!condition) { return ""; }
-        if (condition.kind === "time") {
-            return (condition.after || "00:00") + "–" + (condition.before || "24:00");
-        }
-        if (condition.kind === "weekday") { return t("weekdays", "будни"); }
-        if (condition.kind === "device") { return deviceName(condition.ieee); }
-        return condition.kind || "";
-    }
-    function actionText(action) {
-        if (!action) { return ""; }
-        if (action.kind === "command") {
-            var name = deviceName(action.ieee);
-            var command = String(action.command || "");
-            if (/^state=/i.test(command)) {
-                var state = String(command.split("=")[1] || "").toUpperCase();
-                return name + " → " + (state === "ON" ? t("On", "Включить") : state === "OFF" ? t("Off", "Выключить") : state);
-            }
-            if (/^position=/i.test(command)) {
-                var position = String(command.split("=")[1] || "");
-                if (position === "100") { return name + " → " + t("Open", "Открыть"); }
-                if (position === "0") { return name + " → " + t("Closed", "Закрыть"); }
-                return name + " → " + t("Position ", "Позиция ") + position + "%";
-            }
-            if (/^brightness=/i.test(command)) {
-                return name + " → " + t("Brightness ", "Яркость ") + command.split("=")[1];
-            }
-            return name + " → " + command;
-        }
-        if (action.kind === "scene") { return action.name || action.scene || t("scene", "сцену"); }
-        if (action.kind === "automation") { return action.name || t("automation", "автоматизацию"); }
-        return action.kind || "";
-    }
-    function summary(row) {
-        var trigger = (row.triggers || []).map(triggerText).filter(Boolean).join(" + ");
-        var condition = (row.conditions || []).map(conditionText).filter(Boolean).join(" + ");
-        var actions = (row.actions || []).map(actionText).filter(Boolean);
-        var action = actions.slice(0, 2).join(" + ");
-        if (actions.length > 2) { action += " +" + (actions.length - 2); }
-        var left = trigger ? t("When ", "Когда ") + trigger : t("Automation", "Автоматизация");
-        if (condition) { left += " · " + t("if ", "если ") + condition; }
-        return left + (action ? " → " + action : "");
-    }
-    function make(tag, cls, text) {
-        var el = document.createElement(tag);
-        if (cls) { el.className = cls; }
-        if (text != null) { el.textContent = text; }
-        return el;
-    }
-    function timeText(value) {
-        if (!value) { return t("Never", "Не запускалась"); }
-        var date = new Date(Number(value) * 1000);
-        if (isNaN(date.getTime())) { return "—"; }
-        try {
-            return date.toLocaleString(ru() ? "ru-RU" : "en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-        } catch (e) { return date.toISOString().slice(0, 16).replace("T", " "); }
-    }
-    function render(rows) {
-        var body = document.getElementById("automationTableBody");
-        if (!body) { return; }
-        body.innerHTML = "";
-        var table = body.closest("table");
-        var head = table && table.querySelector("thead");
-        if (head && !head.classList.contains("atlas-automation-head")) {
-            head.classList.add("atlas-automation-head");
-            head.innerHTML = "<tr><th>" + t("Automation", "Автоматизация") + "</th><th>" + t("Group", "Группа") + "</th><th>" + t("Status", "Статус") + "</th><th>" + t("Last run", "Последний запуск") + "</th><th>" + t("Runs", "Запусков") + "</th></tr>";
-        }
-        if (!rows || !rows.length) {
-            var empty = make("tr", "atlas-automation-empty");
-            var cell = make("td", "", t("No automations in this group.", "В этой группе нет автоматизаций."));
-            cell.colSpan = 5;
-            empty.appendChild(cell);
-            body.appendChild(empty);
-            return;
-        }
-        rows.forEach(function (row) {
-            var tr = make("tr", "atlas-automation-row");
-            var nameCell = make("td", "atlas-automation-name-cell");
-            var nameButton = make("button", "atlas-automation-name", row.name || "");
-            nameButton.type = "button";
-            nameButton.addEventListener("click", function () { openAutomationEditDialog(row.name); });
-            nameCell.appendChild(nameButton);
-            nameCell.appendChild(make("div", "atlas-automation-summary", summary(row)));
-            var groupCell = make("td", "atlas-automation-group", row.group || "—");
-            var statusCell = make("td", "atlas-automation-status");
-            var toggle = make("button", "atlas-automation-toggle" + (row.active ? " is-on" : ""));
-            toggle.type = "button";
-            toggle.setAttribute("aria-pressed", row.active ? "true" : "false");
-            toggle.setAttribute("aria-label", (row.name || "") + " " + t("active", "активна"));
-            toggle.disabled = !(typeof isAdminUser === "function" && isAdminUser());
-            toggle.appendChild(make("span", "atlas-automation-toggle-dot", ""));
-            toggle.appendChild(make("span", "", row.active ? t("Armed", "Включена") : t("Paused", "Пауза")));
-            toggle.addEventListener("click", function () {
-                if (toggle.disabled) { return; }
-                toggle.disabled = true;
-                setPlaceAutomationActive(row.name, !row.active).then(function () { loadAutomations(); }).catch(function () {
-                    toggle.disabled = false;
-                });
-            });
-            statusCell.appendChild(toggle);
-            var lastCell = make("td", "atlas-automation-last", timeText(row.lastRun || row.lastActivation));
-            var runsCell = make("td", "atlas-automation-runs", String(row.runCount != null ? row.runCount : "—"));
-            tr.appendChild(nameCell);
-            tr.appendChild(groupCell);
-            tr.appendChild(statusCell);
-            tr.appendChild(lastCell);
-            tr.appendChild(runsCell);
-            body.appendChild(tr);
-        });
-    }
-    var original = window.renderAutomationTable;
-    if (typeof original === "function") {
-        window.renderAutomationTable = function () {
-            return render(arguments[0] || []);
-        };
-    }
     function labelEditorSelects() {
         var dialog = document.getElementById("automationEditDialog");
         if (!dialog) { return; }
@@ -28072,7 +27905,6 @@
     var editorObserver = new MutationObserver(labelEditorSelects);
     var editorDialog = document.getElementById("automationEditDialog");
     if (editorDialog) { editorObserver.observe(editorDialog, { childList: true, subtree: true }); }
-    loadDeviceNames();
     document.addEventListener("miniha:language", function () {
         window.setTimeout(function () {
             if (typeof loadAutomations === "function" && document.getElementById("section-automation") && document.getElementById("section-automation").classList.contains("active")) {
@@ -28149,14 +27981,14 @@
             if (active && panel.contains(active) && active !== document.body) { return; }
             var title = (panel.getAttribute("aria-label") || panel.textContent || "").toLowerCase();
             var items = focusables(panel);
-            if (!items.length) { panel.setAttribute("tabindex", "-1"); panel.focus(); return; }
+            if (!items.length) { panel.setAttribute("tabindex", "-1"); panel.focus({ preventScroll: true }); return; }
             var target = items[0];
             if (/delete|unsaved|discard/.test(title)) {
                 target = items.filter(function (el) { return el.classList.contains("btn-secondary"); })[0] || items[items.length - 1];
             } else if (panel.querySelector("input:not([type=hidden]):not([disabled])")) {
                 target = panel.querySelector("input:not([type=hidden]):not([disabled])");
             }
-            target.focus();
+            target.focus({ preventScroll: true });
         }, 80);
     }
     var observer = new MutationObserver(function (mutations) {
@@ -28166,12 +27998,13 @@
                 if (!el.hidden && el.classList.contains("dialog-overlay")) {
                     lastFocus = document.activeElement;
                     enhance(el);
-                } else if (el.hidden && lastFocus && document.body.contains(lastFocus)) {
-                    window.setTimeout(function () { if (!visibleOverlay()) { lastFocus.focus(); } }, 30);
+                } else if (el.hidden && el.classList.contains("dialog-overlay") && lastFocus && document.body.contains(lastFocus)) {
+                    var restore = lastFocus;
+                    lastFocus = null;
+                    window.setTimeout(function () {
+                        if (!visibleOverlay() && document.body.contains(restore)) { restore.focus({ preventScroll: true }); }
+                    }, 30);
                 }
-            } else if (m.type === "childList") {
-                var overlay = m.target.closest && m.target.closest(".dialog-overlay:not([hidden])");
-                if (overlay) { enhance(overlay); }
             }
         });
     });
@@ -28188,8 +28021,8 @@
         var items = focusables(panel);
         if (!items.length) { return; }
         var first = items[0], last = items[items.length - 1];
-        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus({ preventScroll: true }); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus({ preventScroll: true }); }
     });
 })();
 
@@ -28233,19 +28066,13 @@
             if (!device) { return; }
             var typeCell = row.children[2];
             if (typeCell) { typeCell.textContent = typeLabel(typeCell.textContent); }
-            var pathCell = row.children[3];
-            if (pathCell) {
-                var path = String(pathCell.textContent || "").trim();
-                if (path === "local") { pathCell.textContent = "Direct"; }
-                else if (/^#\d+$/.test(path)) { pathCell.textContent = "Via " + path.slice(1); }
-            }
             var batteryCell = row.children[5];
             if (batteryCell) {
                 var batteryText = batteryCell.textContent.trim();
-                if (!batteryText) {
-                    batteryCell.textContent = device.battery == null && device.transport === "zigbee" ? "Mains" : "—";
-                } else if (/^\d+$/.test(batteryText)) {
-                    batteryCell.textContent = batteryText + "%";
+                if (/^\d+(?:\.\d+)?$/.test(batteryText)) {
+                    batteryCell.textContent = Math.round(parseFloat(batteryText)) + "%";
+                } else {
+                    batteryCell.textContent = "";
                 }
             }
             var rssiCell = row.children[6];
@@ -28279,7 +28106,7 @@
             if (show) { visible += 1; }
         });
         var oldEmpty = body.querySelector(".atlas-register-empty");
-        if (oldEmpty) { oldEmpty.parentNode.removeChild(oldEmpty); }
+        if (visible && oldEmpty) { oldEmpty.parentNode.removeChild(oldEmpty); }
         if (!visible && !oldEmpty) {
             var tr = make("tr", "atlas-register-empty");
             var td = make("td", "", "No devices match this view.");
@@ -28352,8 +28179,16 @@
         }
         title.insertAdjacentElement("afterend", tools);
 
-        searchEl.addEventListener("input", function () { state.query = searchEl.value; applyFilter(); });
-        var observer = new MutationObserver(function () { applyFilter(); });
+        var searchTimer = null;
+        searchEl.addEventListener("input", function () {
+            state.query = searchEl.value;
+            if (searchTimer) { window.clearTimeout(searchTimer); }
+            searchTimer = window.setTimeout(function () { searchTimer = null; applyFilter(); }, 120);
+        });
+        var observer = new MutationObserver(function () {
+            observer.takeRecords();
+            applyFilter();
+        });
         observer.observe(document.getElementById("deviceTableBody") || section, { childList: true });
     }
     function boot() {
@@ -28377,516 +28212,6 @@
 
 </script>
 <script>
-/* MINI-HA DOMAIN CONTROLS */
-(function () {
-    "use strict";
-    if (window.__minihaDomainInstalled) { return; }
-    window.__minihaDomainInstalled = true;
-
-    var isUserPage = window.location.pathname.indexOf("/user") >= 0;
-    var canH = {
-        find: function (ieee) { return typeof findRegisteredDevice === "function" ? findRegisteredDevice(ieee) : null; },
-        param: function (device, binding) { return typeof normalizeBindingParamForDevice === "function" ? normalizeBindingParamForDevice(device, binding) : "status"; },
-        channel: function (binding) { return isUserPage ? bindingChannel(binding) : placeBindingChannel(binding); },
-        resolved: function (device, binding) { return isUserPage ? bindingResolvedState(device, binding) : placeBindingResolvedState(device, binding); },
-        decimals: function (binding, typeId) { return isUserPage ? bindingDecimals(binding, typeId) : placeBindingDecimals(binding, typeId); },
-        measure: function (device, binding) { return isUserPage ? bindingMeasureKind(device, binding) : (typeof placeBindingMeasureKind === "function" ? placeBindingMeasureKind(device, binding) : ""); },
-        format: function (typeId, stateText, unit, decimals) { return isUserPage ? formatMeasurementDisplay(typeId, stateText, unit, decimals) : placeFormatMeasurement(typeId, stateText, unit, decimals); },
-        numeric: function (typeId, stateText, unit) { return isUserPage ? measurementNumericValue(typeId, stateText, unit) : placeMeasurementNumericValue(typeId, stateText, unit); },
-        send: function (ieee, payload, channel) { return isUserPage ? sendDeviceCommand(ieee, payload, channel) : placeSendCommand(ieee, payload, channel); },
-        refresh: function () { if (isUserPage && typeof refreshConsoleControls === "function") { refreshConsoleControls(); } else if (typeof refreshPlaceConsolesIfActive === "function") { refreshPlaceConsolesIfActive(); } },
-        statusEntries: function (device) { return statusEntriesForDevice(device); },
-        statusEntry: function (device, channel) { return findStatusEntry(statusEntriesForDevice(device), channel); },
-        optimize: function (ieee, channel, on) { if (typeof setActuatorOptimistic === "function") { setActuatorOptimistic(ieee, channel, on); } }
-    };
-    var ru = function () { return window.atlasI18n && window.atlasI18n.getLang && window.atlasI18n.getLang() === "ru"; };
-    var bi = function (en, rus) { return ru() ? rus : en; };
-    function pluralRu(n, one, few, many) {
-        var mod10 = n % 10, mod100 = n % 100;
-        if (mod10 === 1 && mod100 !== 11) { return n + " " + one; }
-        if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) { return n + " " + few; }
-        return n + " " + many;
-    }
-
-    function canControl() {
-        var user = window.signedInUser;
-        if (!user) { return false; }
-        if (user.isAdmin) { return true; }
-        if (typeof user.controlDevices === "boolean") { return user.controlDevices; }
-        return true;
-    }
-    function isOnState(value) {
-        var text = String(value || "").trim().toUpperCase();
-        return text === "ON" || text === "OPEN" || text === "1" || text === "TRUE";
-    }
-    function humanState(value) {
-        var text = String(value == null ? "" : value).trim();
-        var upper = text.toUpperCase();
-        var map = {
-            "ON": bi("On", "Включено"),
-            "OFF": bi("Off", "Выключено"),
-            "OPEN": bi("Open", "Открыто"),
-            "OPENING": bi("Opening", "Открывается"),
-            "CLOSED": bi("Closed", "Закрыто"),
-            "CLOSING": bi("Closing", "Закрывается"),
-            "STOPPED": bi("Stopped", "Остановлено"),
-            "MOVING": bi("Moving", "Движется"),
-            "LOCKED": bi("Locked", "Заблокировано"),
-            "UNLOCKED": bi("Unlocked", "Открыто"),
-            "DETECTED": bi("Detected", "Обнаружено"),
-            "CLEAR": bi("Clear", "Чисто"),
-            "TRUE": bi("Detected", "Обнаружено"),
-            "FALSE": bi("Clear", "Чисто"),
-            "UNAVAILABLE": bi("Unavailable", "Недоступно"),
-            "UNKNOWN": bi("Unknown", "Неизвестно")
-        };
-        return map[upper] || text;
-    }
-    function make(tag, className, text) {
-        var el = document.createElement(tag);
-        if (className) { el.className = className; }
-        if (text !== undefined && text !== null) { el.textContent = String(text); }
-        return el;
-    }
-    function isMeasurement(device, param, typeId) {
-        if (typeof isMeasurementDeviceType === "function" && isMeasurementDeviceType(typeId)) { return true; }
-        if (String(param || "").indexOf("reportable:") === 0) { return true; }
-        return typeof canH.measure(device, { param: param }) === "string" && canH.measure(device, { param: param }) !== "";
-    }
-    function scalarValue(raw) {
-        if (raw !== null && typeof raw === "object") {
-            if (raw.value !== undefined) { return raw.value; }
-            if (raw.state !== undefined) { return raw.state; }
-            if (raw.text !== undefined) { return raw.text; }
-            return "—";
-        }
-        return raw;
-    }
-    function unitOf(binding) {
-        var unit = binding && binding.unit;
-        if (unit && typeof unit === "object") { return unit.value || unit.unit || ""; }
-        return unit || "";
-    }
-    function valueWithUnit(device, binding, param, typeId) {
-        var raw = scalarValue(canH.resolved(device, binding));
-        var measureKind = canH.measure(device, binding);
-        if (measureKind && measureKind !== "battery" && typeof measureKind === "string") {
-            return canH.format(measureKind, raw, unitOf(binding), canH.decimals(binding, measureKind));
-        }
-        if (String(param).indexOf("reportable:") === 0) {
-            var parsed = typeof parseReportableParamId === "function" ? parseReportableParamId(param) : null;
-            var kind = parsed ? (typeof reportableFormatTypeId === "function" ? reportableFormatTypeId(param) : "") : "";
-            if (kind && typeof isMeasurementDeviceType === "function" && isMeasurementDeviceType(kind)) {
-                return canH.format(kind, raw, unitOf(binding), canH.decimals(binding, kind));
-            }
-            return (raw == null || raw === "" ? "—" : raw) + (unitOf(binding) ? " " + unitOf(binding) : "");
-        }
-        if (param === "battery") { return (raw == null || raw === "" ? "—" : raw + "%"); }
-        return humanState(raw) || "—";
-    }
-    function stateLabel(value) { return humanState(value); }
-    function pending(row, label, promise) {
-        row.classList.add("is-pending");
-        row.setAttribute("aria-busy", "true");
-        var note = row.querySelector(".domain-pending");
-        if (!note) {
-            note = make("span", "domain-pending", bi("Sending…", "Отправка…"));
-            var controls = row.querySelector(".domain-control");
-            if (controls) { controls.appendChild(note); }
-        }
-        var settle = function (ok) {
-            row.classList.remove("is-pending");
-            row.removeAttribute("aria-busy");
-            row.classList.toggle("is-failed", !ok);
-            if (note) {
-                note.textContent = ok ? bi("Sent", "Отправлено") : bi("Command failed", "Команда не выполнена");
-                note.classList.toggle("is-error", !ok);
-            }
-            window.setTimeout(function () {
-                row.classList.remove("is-failed");
-                if (note && note.parentNode) { note.parentNode.removeChild(note); }
-            }, 2200);
-        };
-        if (promise && typeof promise.then === "function") {
-            promise.then(settle).catch(function () { settle(false); });
-        } else {
-            window.setTimeout(function () { settle(true); }, 700);
-        }
-    }
-    function titleFor(binding, options) {
-        if (typeof applyBindingTitleLayout === "function") { applyBindingTitleLayout(rowForTitle, binding, options || null); }
-    }
-    var rowForTitle = null;
-    function buildRowShell(binding, options) {
-        var row = make("div", "console-device-row atlas-domain-row");
-        if (typeof applyBindingTitleLayout === "function") { applyBindingTitleLayout(row, binding, options || null); }
-        if (typeof appendBindingTitleElement === "function") {
-            try { appendBindingTitleElement(row, binding, "Device"); } catch (e) {
-                row.appendChild(make("span", "domain-title", binding.title || binding.ieee || "Device"));
-            }
-        } else {
-            row.appendChild(make("span", "domain-title", binding.title || binding.ieee || "Device"));
-        }
-        var control = make("div", "domain-control");
-        row.appendChild(control);
-        return { row: row, control: control };
-    }
-    function readOnlyValue(device, binding, param, typeId) {
-        var shell = buildRowShell(binding, null);
-        var reading = make("span", "domain-reading", valueWithUnit(device, binding, param, typeId));
-        if (device.online === false) {
-            reading.classList.add("is-stale");
-            reading.appendChild(make("span", "domain-stale", bi("Offline", "Не в сети")));
-        }
-        shell.control.appendChild(reading);
-        if (typeof wireBindingHistoryTargets === "function") {
-            try { wireBindingHistoryTargets(shell.row, shell.control, shell.row.firstChild, device, binding); } catch (e) {}
-        }
-        return shell.row;
-    }
-    function buildLight(device, binding, param, typeId) {
-        var shell = buildRowShell(binding, null);
-        var state = device.state || {};
-        var isOn = String(state.state || "").toUpperCase() === "ON" || Number(state.brightness) > 0;
-        var power = make("button", "domain-power" + (isOn ? " is-on" : ""), "");
-        power.type = "button";
-        power.setAttribute("aria-pressed", isOn ? "true" : "false");
-        power.setAttribute("aria-label", (binding.title || device.name || "Light") + " " + bi("power", "питание"));
-        power.appendChild(make("span", "domain-power-dot", ""));
-        power.appendChild(make("span", "domain-power-label", isOn ? bi("On", "Включено") : bi("Off", "Выключено")));
-        var can = canControl() && device.online !== false;
-        power.disabled = !can;
-        var channel = canH.channel(binding);
-        power.addEventListener("click", function () {
-            if (!can || power.getAttribute("aria-busy") === "true") { return; }
-            var next = !(String((device.state || {}).state || "").toUpperCase() === "ON");
-            power.setAttribute("aria-busy", "true");
-            var sent = canH.send(device.ieee, next ? "ON" : "OFF", channel);
-            pending(shell.row, "", sent);
-        });
-        shell.control.appendChild(power);
-        var brightness = Number(state.brightness);
-        var supportsBrightness = state.brightness !== undefined && state.brightness !== null
-            || (Array.isArray(device.endpoints) && device.endpoints.some(function (ep) {
-                return Array.isArray(ep.clusters) && ep.clusters.indexOf("0x0008") >= 0;
-            }));
-        if (supportsBrightness && !isNaN(brightness) && isOn) {
-            shell.row.classList.add("has-brightness");
-            var range = make("input", "domain-slider domain-brightness");
-            range.type = "range";
-            range.min = "1";
-            range.max = "100";
-            range.step = "1";
-            var pct = Math.max(1, Math.min(100, Math.round(brightness / 254 * 100)));
-            range.value = String(pct);
-            range.disabled = !can || !isOn;
-            range.setAttribute("aria-label", (binding.title || device.name || "Light") + " " + bi("brightness", "яркость"));
-            var out = make("output", "domain-slider-value", pct + "%");
-            range.addEventListener("input", function () { out.textContent = range.value + "%"; });
-            range.addEventListener("change", function () {
-                if (!can) { return; }
-                var sent = canH.send(device.ieee, "level=" + Math.round(Number(range.value) * 254 / 100), channel);
-                pending(shell.row, "", sent);
-            });
-            var wrapper = make("div", "domain-slider-row");
-            wrapper.appendChild(make("span", "domain-slider-label", bi("Brightness", "Яркость")));
-            wrapper.appendChild(range);
-            wrapper.appendChild(out);
-            shell.row.appendChild(wrapper);
-        }
-        if (device.online === false) {
-            power.disabled = true;
-            shell.row.classList.add("is-unavailable");
-            shell.control.appendChild(make("span", "domain-stale", bi("Offline", "Не в сети")));
-        }
-        return shell.row;
-    }
-    function buildCover(device, binding, param) {
-        var shell = buildRowShell(binding, null);
-        var channel = canH.channel(binding);
-        var entry = canH.statusEntry(device, channel);
-        var state = (device.state || {}).state;
-        var position = entry && entry.position != null ? Number(entry.position) : Number((device.state || {}).position);
-        if (isNaN(position)) { position = null; }
-        var can = canControl() && device.online !== false;
-        shell.row.classList.add("domain-cover-row");
-        var status = make("div", "domain-cover-status");
-        status.appendChild(make("span", "domain-cover-state", humanState(state || (position === 0 ? "CLOSED" : "OPEN"))));
-        status.appendChild(make("span", "domain-cover-position", position != null ? position + "%" : bi("position unknown", "позиция неизвестна")));
-        shell.control.appendChild(status);
-
-        var actions = make("div", "domain-cover-actions domain-cover-actions-row");
-        [["OPEN", bi("Open cover", "Открыть")], ["STOP", bi("Stop", "Стоп")], ["CLOSE", bi("Close cover", "Закрыть")]].forEach(function (item) {
-            var button = make("button", "domain-action", item[1]);
-            button.type = "button";
-            button.disabled = !can;
-            button.addEventListener("click", function () {
-                if (!can) { return; }
-                var sent = canH.send(device.ieee, item[0], channel);
-                pending(shell.row, "", sent);
-            });
-            actions.appendChild(button);
-        });
-        shell.row.appendChild(actions);
-
-        if (position != null) {
-            var range = make("input", "domain-slider domain-cover-slider");
-            range.type = "range";
-            range.min = "0";
-            range.max = "100";
-            range.step = "1";
-            range.value = String(position);
-            range.disabled = !can;
-            range.setAttribute("aria-label", (binding.title || device.name || "Cover") + " " + bi("position", "позиция"));
-            var out = make("output", "domain-slider-value", position + "%");
-            range.addEventListener("input", function () {
-                out.textContent = range.value + "%";
-                status.querySelector(".domain-cover-position").textContent = range.value + "%";
-            });
-            range.addEventListener("change", function () {
-                if (!can) { return; }
-                var sent = canH.send(device.ieee, "moveto=" + range.value, channel);
-                pending(shell.row, "", sent);
-            });
-            var wrapper = make("div", "domain-slider-row domain-cover-slider-row");
-            wrapper.appendChild(make("span", "domain-slider-label", bi("Position", "Позиция")));
-            wrapper.appendChild(range);
-            wrapper.appendChild(out);
-            shell.row.appendChild(wrapper);
-        }
-        if (device.online === false) {
-            shell.row.classList.add("is-unavailable");
-            shell.control.appendChild(make("span", "domain-stale", bi("Offline", "Не в сети")));
-        }
-        return shell.row;
-    }
-    function buildUnavailable(binding) {
-        var shell = buildRowShell(binding, null);
-        shell.row.classList.add("is-unavailable");
-        shell.control.appendChild(make("span", "domain-stale", bi("Unavailable", "Недоступно")));
-        return shell.row;
-    }
-    function buildDomainBindingRow(binding, options) {
-        if (!binding || binding.spacer || binding.automation || binding.spacer === true) { return null; }
-        if (typeof bindingHasAnyClickAction === "function" && bindingHasAnyClickAction(binding)) { return null; }
-        var device = canH.find(binding.ieee);
-        if (!device) { return buildUnavailable(binding); }
-        var param = canH.param(device, binding);
-        var typeId = device.type || "";
-        var value = String((device.state || {}).state || "").toUpperCase();
-        var isCover = param === "position"
-            || typeId === "windowCovering"
-            || ((device.state || {}).position !== undefined && (binding.viewStyle === "gauge" || param === "status" || param === ""));
-        if (isCover) { return buildCover(device, binding, param); }
-        var isBinary = value === "ON" || value === "OFF" || value === "OPEN" || value === "CLOSED";
-        var isLock = value === "LOCKED" || value === "UNLOCKED";
-        var lightType = typeId === "onOff" || (device.state && (device.state.brightness !== undefined || device.state.color_temp !== undefined)) || (Array.isArray(device.endpoints) && device.endpoints.some(function (ep) { return Array.isArray(ep.clusters) && ep.clusters.indexOf("0x0006") >= 0; }));
-        if (isBinary && lightType && !isLock && (param === "state" || param === "status" || param === "")) {
-            return buildLight(device, binding, param, typeId);
-        }
-        if (isLock || isMeasurement(device, param, typeId) || param === "battery" || String(param).indexOf("reportable:") === 0 || binding.viewStyle === "gauge") {
-            return readOnlyValue(device, binding, param, typeId);
-        }
-        return null;
-    }
-
-    /* Compact linear meter replaces the legacy arc/speedometer gauge. */
-    if (typeof window.buildConsoleGaugeElement === "function") {
-        window.buildConsoleGaugeElement = function (binding, numericValue, displayText) {
-            var gauge = binding && binding.gauge ? binding.gauge : {};
-            var min = gauge.min != null ? Number(gauge.min) : 0;
-            var max = gauge.max != null ? Number(gauge.max) : 100;
-            if (!(max > min)) { max = min + 1; }
-            var ratio = isNaN(numericValue) ? 0 : Math.max(0, Math.min(1, (Number(numericValue) - min) / (max - min)));
-            var wrap = make("div", "domain-gauge");
-            var head = make("div", "domain-gauge-head");
-            head.appendChild(make("span", "domain-gauge-label", humanState(binding && binding.title || "")));
-            head.appendChild(make("span", "domain-gauge-value", displayText || "—"));
-            var track = make("div", "domain-gauge-track");
-            var fill = make("span", "domain-gauge-fill");
-            fill.style.width = (ratio * 100).toFixed(1) + "%";
-            track.appendChild(fill);
-            wrap.appendChild(head);
-            wrap.appendChild(track);
-            return wrap;
-        };
-    }
-
-    function roomMeta(widget) {
-        var bindings = widget && widget.devices ? widget.devices : [];
-        var active = 0, total = 0, offline = 0;
-        bindings.forEach(function (binding) {
-            var device = canH.find(binding && binding.ieee);
-            if (!device) { return; }
-            total += 1;
-            if (device.online === false) { offline += 1; }
-            else {
-                var resolved = scalarValue(canH.resolved(device, binding));
-                var positionValue = Number((device.state || {}).position);
-                if (isOnState(resolved) || (!isNaN(positionValue) && positionValue > 0)) { active += 1; }
-            }
-        });
-        return { active: active, total: total, offline: offline };
-    }
-    function addRoomMeta(card, widget) {
-        if (!card || !widget || widget.spacer) { return; }
-        var header = card.querySelector(".console-widget-header");
-        if (!header || header.querySelector(".domain-room-meta")) { return; }
-        var rows = card.querySelectorAll(".console-device-row:not(.console-device-row--empty)");
-        var active = 0, offline = 0;
-        rows.forEach(function (row) {
-            if (row.querySelector(".domain-power.is-on")) { active += 1; }
-            if (row.querySelector(".domain-cover-slider") && Number(row.querySelector(".domain-cover-slider").value) > 0) { active += 1; }
-            var readings = row.querySelectorAll(".domain-reading, .console-sensor-value");
-            readings.forEach(function (reading) {
-                var text = reading.textContent.trim().toLowerCase();
-                if (text === "on" || text === "включено" || text === "open" || text === "открыто") { active += 1; }
-                if (text.indexOf("offline") >= 0 || text.indexOf("не в сети") >= 0) { offline += 1; }
-            });
-            var legacyPosition = row.querySelector(".console-cover-position");
-            if (legacyPosition && Number(String(legacyPosition.textContent).replace(/[^0-9]/g, "")) > 0) { active += 1; }
-            if (row.classList.contains("is-unavailable")) { offline += 1; }
-        });
-        if (widget.fullWidth || String(widget.title || "").toLowerCase() === "house") {
-            card.classList.add("is-whole-home");
-        }
-        var powerRows = card.querySelectorAll(".domain-power");
-        var powerOn = 0;
-        powerRows.forEach(function (power) { if (power.classList.contains("is-on")) { powerOn += 1; } });
-        var groupSwitch = header.querySelector(".console-switch");
-        if (groupSwitch) {
-            groupSwitch.setAttribute("role", "switch");
-            groupSwitch.setAttribute("aria-checked", powerRows.length && powerOn === powerRows.length ? "true" : (powerOn > 0 ? "mixed" : "false"));
-            groupSwitch.setAttribute("aria-label", "All devices in this room");
-        }
-        if (groupSwitch && powerRows.length > 1 && powerOn > 0 && powerOn < powerRows.length) {
-            groupSwitch.classList.add("is-mixed");
-        }
-        var meta = make("span", "domain-room-meta", active + " / " + rows.length + " " + bi("active", "активно") + (offline ? " · " + offline + " " + bi("offline", "не в сети") : ""));
-        var title = header.querySelector(".console-widget-title");
-        if (title && title.nextSibling) { header.insertBefore(meta, title.nextSibling); }
-        else { header.appendChild(meta); }
-    }
-    function enhanceRoomCards(host) {
-        var cards = host ? host.querySelectorAll(".console-widget") : [];
-        cards.forEach(function (card) { addRoomMeta(card, card.__domainWidget); });
-    }
-
-    function wrapRenderer(originalName, newName) {
-        var original = window[originalName];
-        if (typeof original !== "function" || original.__domainWrapped) { return; }
-        var wrapped = function () {
-            var result = original.apply(this, arguments);
-            try {
-                var host = arguments[0];
-                var layout = arguments[1];
-                if (host) {
-                    var cards = host.querySelectorAll(".console-widget");
-                    var widgetIndex = 0;
-                    cards.forEach(function (card) {
-                        var widget = layout && layout.widgets ? layout.widgets[widgetIndex] : null;
-                        while (widget && widget.spacer) { widgetIndex += 1; widget = layout.widgets[widgetIndex]; }
-                        card.__domainWidget = widget;
-                        addRoomMeta(card, widget);
-                        widgetIndex += 1;
-                    });
-                    if (isUserPage && layout) { addDashboardHead(host, layout); }
-                }
-            } catch (e) {}
-            return result;
-        };
-        wrapped.__domainWrapped = true;
-        window[newName || originalName] = wrapped;
-    }
-    function addDashboardHead(host, layout) {
-        if (!host || host.querySelector(".user-dashboard-head")) { return; }
-        var widgets = layout.widgets || [];
-        var active = 0, total = 0, offline = 0;
-        host.querySelectorAll(".console-widget .domain-room-meta").forEach(function (meta) {
-            var match = String(meta.textContent || "").match(/^(\d+)\s*\/\s*(\d+)/);
-            if (match) { active += Number(match[1]); total += Number(match[2]); }
-            var off = String(meta.textContent || "").match(/(\d+)\s+(?:не в сети|offline)/i);
-            if (off) { offline += Number(off[1]); }
-        });
-        var head = make("div", "user-dashboard-head");
-        var titles = make("div", "user-dashboard-titles");
-        titles.appendChild(make("h1", "user-dashboard-title", layout.name || "Home"));
-        var roomsText = ru() ? pluralRu(widgets.length, "зона", "зоны", "зон") : widgets.length + (widgets.length === 1 ? " area" : " areas");
-        titles.appendChild(make("p", "user-dashboard-sub", roomsText + " · " + active + " / " + total + " " + bi("active", "активно") + (offline ? " · " + offline + " " + bi("offline", "не в сети") : "")));
-        head.appendChild(titles);
-        var chip = make("span", "user-dashboard-chip" + (offline ? " is-warn" : ""), offline ? offline + " " + bi("offline", "не в сети") : bi("All online", "Все на связи"));
-        head.appendChild(chip);
-        host.insertBefore(head, host.firstChild);
-    }
-
-    /* Wrap the binding builders used by the operator Place and the simple dashboard. */
-    var legacyUserRow = window.buildBindingRow;
-    if (typeof legacyUserRow === "function" && !isUserPage) { /* no-op; operator uses place builder */ }
-    if (typeof legacyUserRow === "function") {
-        window.buildBindingRow = function (binding, layoutOptions) {
-            var custom = null;
-            try { custom = buildDomainBindingRow(binding, layoutOptions); } catch (e) { custom = null; }
-            if (custom) { return custom; }
-            var row = legacyUserRow.apply(this, arguments);
-            if (row) {
-                row.classList.add("atlas-domain-fallback");
-                var misses = row.querySelectorAll(".console-sensor-value, .console-cover-position");
-                misses.forEach(function (node) { if (node.childNodes.length === 1 && node.firstChild.nodeType === 3) { node.textContent = humanState(node.textContent); } });
-            }
-            return row;
-        };
-    }
-    if (typeof window.placeBuildDeviceRow === "function") {
-        var legacyPlaceRow = window.placeBuildDeviceRow;
-        window.placeBuildDeviceRow = function (binding, layoutOptions) {
-            var custom = null;
-            try { custom = buildDomainBindingRow(binding, layoutOptions); } catch (e) { custom = null; }
-            if (custom) { return custom; }
-            var row = legacyPlaceRow.apply(this, arguments);
-            if (row) {
-                row.classList.add("atlas-domain-fallback");
-                row.querySelectorAll(".console-sensor-value, .console-cover-position").forEach(function (node) {
-                    if (node.childNodes.length === 1 && node.firstChild.nodeType === 3) { node.textContent = humanState(node.textContent); }
-                });
-            }
-            return row;
-        };
-    }
-    wrapRenderer("renderConsoleGrid", "renderConsoleGrid");
-    wrapRenderer("placeRenderGrid", "placeRenderGrid");
-
-    /* Humanise raw state strings in the operator device register. */
-    if (typeof window.fillDeviceStatusCell === "function") {
-        var legacyFill = window.fillDeviceStatusCell;
-        window.fillDeviceStatusCell = function (cell, device) {
-            legacyFill(cell, device);
-            if (!cell) { return; }
-            if (device && device.online === false) {
-                cell.innerHTML = "";
-                cell.classList.add("is-unavailable");
-                cell.appendChild(make("span", "device-status-unavailable", bi("Offline", "Не в сети")));
-                if (device.lastSeenText) {
-                    cell.appendChild(make("span", "device-status-lastseen", bi("Last seen ", "Последняя связь ") + device.lastSeenText));
-                }
-                return;
-            }
-            cell.classList.remove("is-unavailable");
-            if (cell.childNodes.length === 1 && cell.firstChild.nodeType === 3) {
-                cell.textContent = humanState(cell.textContent);
-            }
-            cell.querySelectorAll("[title]").forEach(function (node) {
-                var title = node.getAttribute("title");
-                if (title) { node.setAttribute("title", humanState(title)); }
-            });
-        };
-    }
-    document.addEventListener("miniha:language", function () {
-        if (typeof canH.refresh === "function") { window.setTimeout(function () { canH.refresh(); }, 0); }
-    });
-})();
-
-</script>
-<script>
 /* MINI-HA I18N */
 (function () {
     "use strict";
@@ -28894,7 +28219,6 @@
     window.__minihaI18nInstalled = true;
 
     var DICT_RU = {
-        "Overview": "Обзор",
         "Rooms": "Комнаты",
         "Scenes": "Сцены",
         "Cameras": "Камеры",
@@ -29241,7 +28565,6 @@
         "Yes": "Да",
         "Atlas console": "Консоль Atlas",
         "Mini-HA router": "Mini-HA роутер",
-        "Estate overview": "Обзор дома",
         "Open devices": "Устройства",
         "Open register": "Открыть список",
         "Attention queue": "Требует внимания",
@@ -29664,16 +28987,23 @@
     function updateToggles() {
         var next = lang === "ru" ? "EN" : "RU";
         var label = lang === "ru" ? "Switch to English" : "Переключить на русский";
-        document.querySelectorAll("#atlasLangToggle, #loginLangToggle, #userLangToggle").forEach(function (button) {
+        document.querySelectorAll("#accountLangToggle, #loginLangToggle, #userLangToggle").forEach(function (button) {
             button.textContent = next;
             button.setAttribute("aria-label", label);
             button.setAttribute("title", label);
         });
     }
+    function readLangCookie() {
+        var match = document.cookie.match(/(?:^|;\s*)miniha\.lang=(en|ru)(?:;|$)/);
+        return match ? match[1] : null;
+    }
+    function writeLangCookie(value) {
+        document.cookie = "miniha.lang=" + value + "; path=/; max-age=31536000; SameSite=Lax";
+    }
     function apply(nextLang) {
         lang = nextLang === "ru" ? "ru" : "en";
         if (lang === "ru") { document.documentElement.lang = "ru"; } else { document.documentElement.lang = "en"; }
-        try { localStorage.setItem("miniha.lang", lang); } catch (e) {}
+        writeLangCookie(lang);
         applying = true;
         if (lang === "ru") { translateTree(document.body); } else { restoreTree(document.body); }
         var userPage = window.location.pathname.indexOf("/user") >= 0;
@@ -29687,10 +29017,15 @@
     function setLanguage(next) { apply(next); }
     function init() {
         var query = new URLSearchParams(window.location.search).get("lang");
-        var stored = null;
-        try { stored = localStorage.getItem("miniha.lang"); } catch (e) {}
+        var stored = readLangCookie();
+        if (!stored) {
+            try {
+                var legacy = localStorage.getItem("miniha.lang");
+                if (legacy === "ru" || legacy === "en") { stored = legacy; writeLangCookie(legacy); }
+            } catch (e) {}
+        }
         var initial = query === "ru" || query === "en" ? query : stored || ((navigator.language || "").toLowerCase().indexOf("ru") === 0 ? "ru" : "en");
-        document.querySelectorAll("#atlasLangToggle, #loginLangToggle, #userLangToggle").forEach(function (button) {
+        document.querySelectorAll("#accountLangToggle, #loginLangToggle, #userLangToggle").forEach(function (button) {
             button.addEventListener("click", function () { setLanguage(lang === "ru" ? "en" : "ru"); });
         });
         apply(initial);
@@ -29725,6 +29060,32 @@
     if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", init); } else { init(); }
 })();
 
+</script>
+<script>
+/* Sidebar collapse and icon tooltips. */
+(function () {
+    "use strict";
+    function labelOf(button) {
+        var span = button.querySelector("span");
+        return String(span ? span.textContent : button.textContent || "").trim();
+    }
+    function initTitles() {
+        document.querySelectorAll(".sidebar-btn").forEach(function (button) {
+            var label = labelOf(button);
+            if (label && !button.getAttribute("title")) { button.setAttribute("title", label); }
+        });
+    }
+    window.toggleSidebarCollapsed = function () {
+        var collapsed = document.body.classList.toggle("sidebar-collapsed");
+        var button = document.getElementById("sidebarCollapseBtn");
+        if (!button) { return; }
+        button.textContent = collapsed ? ">" : "<";
+        var label = collapsed ? "Expand navigation" : "Collapse navigation";
+        button.setAttribute("aria-label", label);
+        button.setAttribute("title", label);
+    };
+    if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", initTitles); } else { initTitles(); }
+})();
 </script>
 </body>
 </html>

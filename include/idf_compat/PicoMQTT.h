@@ -6,6 +6,7 @@
 
 #include "Arduino.h"
 #include "Defines.h"
+#include "HostCrashForensics.h"
 #include "WiFiClient.h"
 
 #include <errno.h>
@@ -71,6 +72,10 @@ public:
 
     // Called from hostMqttProductTick / MqttBroker::dispatch — same cadence as Arduino loop().
     void loop() {
+        HostForensicsScope forensics(
+            HOST_FORENSICS_BROKER_PUMP_START,
+            HOST_FORENSICS_BROKER_PUMP_END
+        );
         if (!running || listenFd < 0) {
             return;
         }

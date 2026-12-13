@@ -44,6 +44,7 @@ if(IDF_TARGET STREQUAL "esp32c6")
 else()
     set(HOST_IDF_SRCS
         "idf_host/app_main.cpp"
+        "idf_host/HostCrashForensics.cpp"
         "idf_host/HostSlaveReset.cpp"
         "idf_host/HostFs.cpp"
         "idf_host/HostAuth.cpp"
@@ -106,6 +107,9 @@ else()
         mqtt
         app_update
         spi_flash
+        esp_partition
+        espcoredump
+        esp_hw_support
         esp_timer
         mbedtls
         fatfs

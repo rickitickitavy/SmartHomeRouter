@@ -6,6 +6,7 @@
 #include "DeviceTopicMap.h"
 #include "Defines.h"
 #include "GlobalSettings.h"
+#include "HostCrashForensics.h"
 #include "HostDeviceCommand.h"
 #include "HostProductApi.h"
 #include "HostWifi.h"
@@ -62,6 +63,10 @@ static void persistHostDeviceList() {
 }
 
 static void hostCollectZigbeeStatuses() {
+    HostForensicsScope forensics(
+        HOST_FORENSICS_ZIGBEE_STATUS_START,
+        HOST_FORENSICS_ZIGBEE_STATUS_END
+    );
     if (topicMap() == nullptr) {
         return;
     }

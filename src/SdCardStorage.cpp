@@ -1,6 +1,7 @@
 #include "SdCardStorage.h"
 
 #include "Defines.h"
+#include "HostCrashForensics.h"
 #include "Logger.h"
 #include "pins.h"
 
@@ -11,6 +12,8 @@
 
 namespace {
 constexpr const char *kSdMountPoint = "/sdcard";
+// Marks the mounted I/O session (mount/remount to unmount) exactly once.
+bool s_sdTransactionOpen = false;
 }
 
 const char *SdCardStorage::statusText() const {
@@ -58,10 +61,18 @@ bool SdCardStorage::beginBootProbe() {
 }
 
 bool SdCardStorage::remount() {
+    HostForensicsScope forensics(
+        HOST_FORENSICS_SD_REMOUNT_START,
+        HOST_FORENSICS_SD_REMOUNT_END
+    );
     return false;
 }
 
 void SdCardStorage::unmount() {
+    HostForensicsScope forensics(
+        HOST_FORENSICS_SD_UNMOUNT_START,
+        HOST_FORENSICS_SD_UNMOUNT_END
+    );
     mounted = false;
 }
 
@@ -76,6 +87,10 @@ bool SdCardStorage::configurePins() {
 }
 
 bool SdCardStorage::mountInternal(bool formatIfNeeded) {
+    HostForensicsScope forensics(
+        HOST_FORENSICS_SD_MOUNT_START,
+        HOST_FORENSICS_SD_MOUNT_END
+    );
     (void)formatIfNeeded;
     return false;
 }
@@ -138,6 +153,10 @@ void SdCardStorage::refreshUserDataCache() {
 }
 
 bool SdCardStorage::mountInternal(bool formatIfNeeded) {
+    HostForensicsScope forensics(
+        HOST_FORENSICS_SD_MOUNT_START,
+        HOST_FORENSICS_SD_MOUNT_END
+    );
     ensurePowerOn();
     if (!configurePins()) {
         cardStatus = SdCardStatusError;
@@ -157,6 +176,10 @@ bool SdCardStorage::mountInternal(bool formatIfNeeded) {
         return false;
     }
     mounted = true;
+    if (!s_sdTransactionOpen) {
+        s_sdTransactionOpen = true;
+        hostForensicsMark(HOST_FORENSICS_SD_TRANSACTION_START);
+    }
     refreshSizeCache();
     LOGGER.info(
         "SD mounted capacityMb="
@@ -168,15 +191,27 @@ bool SdCardStorage::mountInternal(bool formatIfNeeded) {
 }
 
 void SdCardStorage::unmount() {
+    HostForensicsScope forensics(
+        HOST_FORENSICS_SD_UNMOUNT_START,
+        HOST_FORENSICS_SD_UNMOUNT_END
+    );
     if (!mounted) {
         return;
     }
     SD_MMC.end();
     mounted = false;
+    if (s_sdTransactionOpen) {
+        s_sdTransactionOpen = false;
+        hostForensicsMark(HOST_FORENSICS_SD_TRANSACTION_END);
+    }
     LOGGER.info("SD unmounted (mount RAM released)");
 }
 
 bool SdCardStorage::remount() {
+    HostForensicsScope forensics(
+        HOST_FORENSICS_SD_REMOUNT_START,
+        HOST_FORENSICS_SD_REMOUNT_END
+    );
     if (mounted) {
         refreshSizeCache();
         return true;
