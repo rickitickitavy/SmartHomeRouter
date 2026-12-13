@@ -1331,6 +1331,11 @@ static String hostGatewayStatusJson() {
         json += String((unsigned long)extenderPacketsTx);
         json += ",\"extenderPacketsRx\":";
         json += String((unsigned long)extenderPacketsRx);
+        // Legacy key names kept for consoles loaded before the rename.
+        json += ",\"repeaterPacketsTx\":";
+        json += String((unsigned long)extenderPacketsTx);
+        json += ",\"repeaterPacketsRx\":";
+        json += String((unsigned long)extenderPacketsRx);
     }
     json += ",\"version\":\"";
     json += FIRMWARE_VERSION;

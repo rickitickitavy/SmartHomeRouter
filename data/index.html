@@ -421,11 +421,19 @@
             );
             setStatusText(
                 "statusExtenderPacketsTx",
-                payload && payload.extenderPacketsTx != null ? String(payload.extenderPacketsTx) : "—"
+                payload && payload.extenderPacketsTx != null
+                    ? String(payload.extenderPacketsTx)
+                    : payload && payload.repeaterPacketsTx != null
+                      ? String(payload.repeaterPacketsTx)
+                      : "—"
             );
             setStatusText(
                 "statusExtenderPacketsRx",
-                payload && payload.extenderPacketsRx != null ? String(payload.extenderPacketsRx) : "—"
+                payload && payload.extenderPacketsRx != null
+                    ? String(payload.extenderPacketsRx)
+                    : payload && payload.repeaterPacketsRx != null
+                      ? String(payload.repeaterPacketsRx)
+                      : "—"
             );
             setStatusText(
                 "statusWebActiveConnections",
