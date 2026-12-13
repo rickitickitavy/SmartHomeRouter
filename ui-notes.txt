@@ -17,3 +17,7 @@
 16) return tab with name of logged in user
 17) remove any project label from top left corner
 18) move language switcher from top right corner into tab wis logged in user name
+19) All tables must contain exactly that columns what was in original UI. And all column widthes and names in them must be the same as in original UI. Except the noticed it this task.
+20) save selected language in cookies on client.
+21) remove grouping of main tabs. they are wrong.
+22) set the order of main tabs exactly like it was in the original UI.
