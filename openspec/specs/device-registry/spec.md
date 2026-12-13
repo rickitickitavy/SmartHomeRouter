@@ -357,7 +357,7 @@ Each registered Zigbee device record SHALL persist a 4-byte `router_id` (`0` = l
 - **THEN** the stored `router_id` is 0
 
 #### Scenario: Remote save keeps router id
-- **WHEN** the operator saves a found device that arrived from a paired Repeater with router id 7
+- **WHEN** the operator saves a found device that arrived from a paired Extender with router id 7
 - **THEN** the registered record stores `router_id` 7 and still shows 7 after reboot
 
 #### Scenario: List JSON includes router id
@@ -369,8 +369,8 @@ Each registered Zigbee device record SHALL persist a 4-byte `router_id` (`0` = l
 - **THEN** the stored `router_id` is 0
 
 ### Requirement: Found devices carry source router id
-While search is active, each found (not yet registered) Zigbee entry SHALL include the source `router_id` (`0` for local Main radio, non-zero for a Repeater). Registering that found entry SHALL copy its `router_id` into the new registered record.
+While search is active, each found (not yet registered) Zigbee entry SHALL include the source `router_id` (`0` for local Main radio, non-zero for an Extender). Registering that found entry SHALL copy its `router_id` into the new registered record.
 
-#### Scenario: Found from repeater
-- **WHEN** search is active and a Repeater reports a new IEEE to Main
-- **THEN** the found entry’s `router_id` is that Repeater’s id
+#### Scenario: Found from extender
+- **WHEN** search is active and an Extender reports a new IEEE to Main
+- **THEN** the found entry’s `router_id` is that Extender’s id

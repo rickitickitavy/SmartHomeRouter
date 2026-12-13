@@ -92,14 +92,14 @@ public:
     uint16_t scanPort() const { return scanPortValue; }
     uint8_t scanProgressPercent() const;
     const char *rePairStatus() const { return rePairStatusText; }
-    /** Main: rebind IEEE on a paired Repeater; wait for rebind_result. */
+    /** Main: rebind IEEE on a paired Extender; wait for rebind_result. */
     bool rebindRemote(
         uint32_t routerId,
         const uint8_t ieee[8],
         uint8_t *outcomeOut,
         uint32_t timeoutMs = INTERCONNECT_REBIND_WAIT_MS
     );
-    /** Repeater: forward a local SPI Zigbee event to Main when non-duplicate. */
+    /** Extender: forward a local SPI Zigbee event to Main when non-duplicate. */
     bool maybeForwardLocalSpiEvent(const SpiFrame &frame);
     void setZigbeeInjectHandler(ZigbeeInjectFn handler) { zigbeeInjectHandler = handler; }
     void setVariableApplyHandler(SettingsApplyFn handler) { variableApplyHandler = handler; }
@@ -116,8 +116,12 @@ public:
         applyZigbeeChannelHandler = handler;
     }
     void setLiveChangedHandler(LiveChangedFn handler) { liveChangedHandler = handler; }
-    /** Main: push checkAlive, Zigbee search window, peer channel, and UTC offset to every paired Repeater. */
+    /** Main: push checkAlive, Zigbee search window, peer channel, and UTC offset to every paired Extender. */
     void pushSharedVariablesToAllPeers();
+    /** Extender: send just_booted hello; force replays settings after a Main reconnect. */
+    void maybeSendJustBooted(bool force = false);
+    /** Main: send search_start (seconds) / search_stop to every paired Extender. */
+    void broadcastSearch(uint8_t seconds, bool start);
     int queueUsed() const { return jobCount; }
     int queueDepth() const { return INTERCONNECT_QUEUE_DEPTH; }
 
@@ -206,7 +210,6 @@ private:
     bool handshakeAsListener(WiFiClient &client);
     void handleExchangePayload(uint8_t type, const uint8_t *payload, uint16_t len, const uint8_t peerMac[6]);
     void maybeSendCheckAlive();
-    void maybeSendJustBooted();
     void maybeRefreshMainLiveness();
     void pushVariablesToPeer(const uint8_t peerMac[6], const char *peerIp, uint16_t peerPort);
     void onJustBootedFromPeer(const uint8_t peerMac[6], const uint8_t *payload, uint16_t len);

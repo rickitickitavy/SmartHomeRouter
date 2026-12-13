@@ -1432,12 +1432,12 @@
                 payload && payload.mqttPacketsRx != null ? String(payload.mqttPacketsRx) : "—"
             );
             setStatusText(
-                "statusRepeaterPacketsTx",
-                payload && payload.repeaterPacketsTx != null ? String(payload.repeaterPacketsTx) : "—"
+                "statusExtenderPacketsTx",
+                payload && payload.extenderPacketsTx != null ? String(payload.extenderPacketsTx) : "—"
             );
             setStatusText(
-                "statusRepeaterPacketsRx",
-                payload && payload.repeaterPacketsRx != null ? String(payload.repeaterPacketsRx) : "—"
+                "statusExtenderPacketsRx",
+                payload && payload.extenderPacketsRx != null ? String(payload.extenderPacketsRx) : "—"
             );
             setStatusText(
                 "statusWebActiveConnections",
@@ -1679,22 +1679,22 @@
                 payload && payload.emailQueue != null ? String(payload.emailQueue) : "—"
             );
             applyInterconnectStatusWidget(payload && payload.interconnect);
-            var isRepeaterRole = !!(
+            var isExtenderRole = !!(
                 payload
                 && payload.interconnect
-                && payload.interconnect.role === "Repeater"
+                && payload.interconnect.role === "Extender"
             );
             var emailGroup = document.getElementById("statusEmailGroup");
             if (emailGroup) {
-                emailGroup.hidden = isRepeaterRole;
+                emailGroup.hidden = isExtenderRole;
             }
             var mqttGroup = document.getElementById("statusMqttGroup");
             if (mqttGroup) {
-                mqttGroup.hidden = isRepeaterRole;
+                mqttGroup.hidden = isExtenderRole;
             }
             var historyGroup = document.getElementById("statusHistoryGroup");
             if (historyGroup) {
-                historyGroup.hidden = isRepeaterRole;
+                historyGroup.hidden = isExtenderRole;
             }
         }
 
@@ -1751,12 +1751,12 @@
                 null
             );
             var role = interconnect.role || "Main";
-            if (role === "Repeater") {
-                var localName = interconnect.routerName || "Repeater";
+            if (role === "Extender") {
+                var localName = interconnect.routerName || "Extender";
                 appendInterconnectStatusRow(
                     host,
                     "This router",
-                    localName + " (Repeater)",
+                    localName + " (Extender)",
                     null
                 );
                 var main = interconnect.main;
@@ -1949,8 +1949,8 @@
                 ["MQTT packets sent", "statusMqttPacketsTx"],
                 ["Zigbee packets received", "statusZigbeePacketsRx"],
                 ["MQTT packets received", "statusMqttPacketsRx"],
-                ["Repeater packets sent", "statusRepeaterPacketsTx"],
-                ["Repeater packets received", "statusRepeaterPacketsRx"]
+                ["Extender packets sent", "statusExtenderPacketsTx"],
+                ["Extender packets received", "statusExtenderPacketsRx"]
             ]);
             appendStatusGroup(stack, "Connections", [
                 ["Web active connections", "statusWebActiveConnections"],
@@ -5895,11 +5895,11 @@
         "Router name": "Имя роутера",
         "Network role": "Сетевая роль",
         "Main": "Основной",
-        "Repeater": "Ретранслятор",
+        "Extender": "Расширитель",
         "Interconnect port": "Порт связи",
         "checkAlive (sec)": "checkAlive (сек)",
         "Changing role clears paired routers after two confirms.": "Смена роли очищает привязанные роутеры после двух подтверждений.",
-        "Main owns this interval and pushes it to Repeaters. Repeater marks Main dead after checkAlive + 30 s without a check, then holds outbound traffic in the interconnect queue.": "Основной роутер задаёт интервал и передаёт его ретрансляторам. Ретранслятор считает основной недоступным после checkAlive + 30 с без проверки и удерживает исходящий трафик в очереди связи.",
+        "Main owns this interval and pushes it to extenders. Extender marks Main dead after checkAlive + 30 s without a check, then holds outbound traffic in the interconnect queue.": "Основной роутер задаёт интервал и передаёт его расширителям. Расширитель считает основной недоступным после checkAlive + 30 с без проверки и удерживает исходящий трафик в очереди связи.",
         "Paired routers": "Привязанные роутеры",
         "One network name for both modes: STA joins this name, AP advertises this name.": "Одно имя сети для обоих режимов: STA подключается к нему, AP раздаёт его.",
         "Wi-Fi hostname only. Not used as the AP or STA network name.": "Только hostname Wi-Fi. Не используется как имя сети AP или STA.",
@@ -6120,8 +6120,8 @@
         "MQTT packets sent": "Пакетов MQTT отправлено",
         "Zigbee packets received": "Пакетов Zigbee получено",
         "MQTT packets received": "Пакетов MQTT получено",
-        "Repeater packets sent": "Пакетов репитера отправлено",
-        "Repeater packets received": "Пакетов репитера получено",
+        "Extender packets sent": "Пакетов расширителя отправлено",
+        "Extender packets received": "Пакетов расширителя получено",
         "MQTT inbound connections": "Входящие MQTT",
         "MQTT outbound connections": "Исходящие MQTT",
         "Total inbound connections": "Всего входящих",

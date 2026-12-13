@@ -219,7 +219,7 @@ void hostDeviceRegistryPushAll(void) {
         slotIndex = topicMap->nextUsedIndex(slotIndex + 1);
     }
     if (pushed == 0) {
-        // Authoritative empty list (Repeater / no local Zigbee devices): clear leftover
+        // Authoritative empty list (Extender / no local Zigbee devices): clear leftover
         // slave rows; slave stays registry-not-ready so RX/TX work without a device list.
         const uint8_t resetFlags = SPI_DEVICE_SYNC_RESET;
         if (!INTER_CHIP_HOST.tryEnqueue(SpiCmdSetDevice, &resetFlags, 1)) {

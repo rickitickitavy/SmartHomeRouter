@@ -1067,9 +1067,9 @@ static bool persistHostDeviceList() {
         return false;
     }
 #if defined(BOARD_ROLE_HOST)
-    // Repeater must not rewrite devices.json (list stays unloaded in RAM).
+    // Extender must not rewrite devices.json (list stays unloaded in RAM).
     if (interconnectStore != nullptr
-        && interconnectStore->settings().role == InterconnectRoleRepeater) {
+        && interconnectStore->settings().role == InterconnectRoleExtender) {
         return true;
     }
 #endif
@@ -1314,8 +1314,8 @@ static String hostGatewayStatusJson() {
     json += ",\"mqttPacketsTx\":";
     json += String((unsigned long)mqttPacketsTx);
     {
-        uint32_t repeaterPacketsTx = 0;
-        uint32_t repeaterPacketsRx = 0;
+        uint32_t extenderPacketsTx = 0;
+        uint32_t extenderPacketsRx = 0;
         if (interconnectStore != nullptr
             && interconnectStore->settings().role == InterconnectRoleMain) {
             for (int peerIndex = 0; peerIndex < INTERCONNECT_MAX_REPEATERS; peerIndex++) {
@@ -1323,14 +1323,14 @@ static String hostGatewayStatusJson() {
                 if (peer == nullptr || !peer->used) {
                     continue;
                 }
-                repeaterPacketsTx += peer->packetsOut;
-                repeaterPacketsRx += peer->packetsIn;
+                extenderPacketsTx += peer->packetsOut;
+                extenderPacketsRx += peer->packetsIn;
             }
         }
-        json += ",\"repeaterPacketsTx\":";
-        json += String((unsigned long)repeaterPacketsTx);
-        json += ",\"repeaterPacketsRx\":";
-        json += String((unsigned long)repeaterPacketsRx);
+        json += ",\"extenderPacketsTx\":";
+        json += String((unsigned long)extenderPacketsTx);
+        json += ",\"extenderPacketsRx\":";
+        json += String((unsigned long)extenderPacketsRx);
     }
     json += ",\"version\":\"";
     json += FIRMWARE_VERSION;
@@ -2177,8 +2177,8 @@ static void onSlaveRebindResult(const uint8_t ieee[8], uint8_t outcome) {
 static void onSlaveDeviceSync(uint8_t flags, const DeviceTopicEntry *entry) {
     DeviceTopicMap *storeMap = deviceStore != nullptr ? deviceStore->deviceMap() : nullptr;
     if ((flags & SPI_DEVICE_SYNC_RESET) != 0) {
-        // Empty authoritative list (Repeater): clear leftovers and stay not-ready so
-        // bidirectional radio works with no device list (propose: no known-list on Repeater).
+        // Empty authoritative list (Extender): clear leftovers and stay not-ready so
+        // bidirectional radio works with no device list (propose: no known-list on Extender).
         if (zigbeeCoordinator != nullptr) {
             zigbeeCoordinator->clearRegisteredDevices();
         } else if (storeMap != nullptr) {
@@ -2534,16 +2534,16 @@ static void setupHost() {
         settingsManager->saveMain(false);
         LOGGER.info("History flash persist forced off because max size is above 4096 KiB");
     }
-    // Load interconnect early so Repeater can skip devices, history, and other configs.
+    // Load interconnect early so Extender can skip devices, history, and other configs.
     interconnectStore = new InterconnectStore();
     interconnectStore->begin(true);
     const bool loadOperatorFeatureStores =
-        interconnectStore->settings().role != InterconnectRoleRepeater;
+        interconnectStore->settings().role != InterconnectRoleExtender;
     if (loadOperatorFeatureStores) {
         settingsManager->loadDeviceFile();
     } else {
         settingsManager->deviceMap()->clearAll();
-        LOGGER.info("Device list skipped on Repeater");
+        LOGGER.info("Device list skipped on Extender");
     }
     sdCardStorage.beginBootProbe();
     if (sdCardStorage.usable() && settingsManager->historyPersistFlash()) {
@@ -2600,7 +2600,7 @@ static void setupHost() {
             );
         }
     } else {
-        LOGGER.info("History store skipped on Repeater");
+        LOGGER.info("History store skipped on Extender");
         ZIGBEE_SPI_PROXY.retainRegisteredTelemetry(settingsManager->deviceMap());
     }
     settingsManager->setPreRestartHandler([]() {
@@ -2730,7 +2730,7 @@ static void setupHost() {
                 return false;
             }
             if (!peer->online) {
-                LOGGER.warning("Remote command blocked: Repeater offline");
+                LOGGER.warning("Remote command blocked: Extender offline");
                 return false;
             }
             if (1u + payloadLen > INTERCONNECT_AEAD_MAX_PAYLOAD) {
@@ -3042,10 +3042,10 @@ void loop() {
     }
     wifiController->update();
     maybeStartNtp();
-    const bool hostIsRepeater =
+    const bool hostIsExtender =
         interconnectStore != nullptr
-        && interconnectStore->settings().role == InterconnectRoleRepeater;
-    if (!hostIsRepeater) {
+        && interconnectStore->settings().role == InterconnectRoleExtender;
+    if (!hostIsExtender) {
         if (mqttBroker != nullptr) {
             mqttBroker->dispatch(wifiController->hasUsableInterface());
         }
@@ -3057,15 +3057,15 @@ void loop() {
     pumpHostZigbeeStatusCollect();
     pumpWifiDeviceCommands();
     ZIGBEE_SPI_PROXY.pumpRegistrySync();
-    if (automationEngine != nullptr && !hostIsRepeater) {
+    if (automationEngine != nullptr && !hostIsExtender) {
         automationEngine->tick();
     }
     actionCommandQueue.tick();
-    if (!hostIsRepeater) {
+    if (!hostIsExtender) {
         historyStore.loop();
     }
     hostCpuUsageSampler.sample();
-    if (emailSender != nullptr && !hostIsRepeater) {
+    if (emailSender != nullptr && !hostIsExtender) {
         emailSender->tick();
     }
     if (webConsole != nullptr) {
@@ -3085,7 +3085,7 @@ void loop() {
         hostPreparationLatched = true;
         if (emailSender != nullptr
             && (interconnectStore == nullptr
-                || interconnectStore->settings().role != InterconnectRoleRepeater)) {
+                || interconnectStore->settings().role != InterconnectRoleExtender)) {
             emailSender->requestAccountCheck();
         }
     }

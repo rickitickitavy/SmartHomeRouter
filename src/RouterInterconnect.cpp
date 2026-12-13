@@ -139,7 +139,7 @@ void RouterInterconnect::begin() {
     LOGGER.info("Interconnect listening on " + String(port));
     justBootedSent = false;
     mainBootPushDone = false;
-    if (interconnectStore->settings().role == InterconnectRoleRepeater
+    if (interconnectStore->settings().role == InterconnectRoleExtender
         && interconnectStore->settings().hasMain
         && interconnectStore->settings().mainLastAliveMs == 0) {
         // Grace window after boot until Main's first checkAlive arrives.
@@ -293,7 +293,7 @@ bool RouterInterconnect::peerAllowsOutboundType(
     if (peer->online) {
         return true;
     }
-    // Offline Repeater: keep checkAlive/variable so recovery and settings can resume.
+    // Offline Extender: keep checkAlive/variable so recovery and settings can resume.
     return mainAllowsOutboundType(type);
 }
 
@@ -318,7 +318,7 @@ bool RouterInterconnect::enqueueExchange(
         && interconnectStore->settings().role == InterconnectRoleMain) {
         const InterconnectPeer *peer = interconnectStore->findByMac(peerMac);
         if (peer != nullptr && !peerAllowsOutboundType(peer, type)) {
-            LOGGER.warning("Interconnect ignore outbound to offline Repeater");
+            LOGGER.warning("Interconnect ignore outbound to offline Extender");
             return false;
         }
     }
@@ -1061,6 +1061,28 @@ void RouterInterconnect::pushSharedVariablesToAllPeers() {
     }
 }
 
+void RouterInterconnect::broadcastSearch(uint8_t seconds, bool start) {
+    if (interconnectStore == nullptr
+        || interconnectStore->settings().role != InterconnectRoleMain) {
+        return;
+    }
+    uint8_t payload[1] = {seconds};
+    for (int peerIndex = 0; peerIndex < INTERCONNECT_MAX_REPEATERS; peerIndex++) {
+        InterconnectPeer *peer = interconnectStore->peerAt(peerIndex);
+        if (peer == nullptr || !peer->used) {
+            continue;
+        }
+        enqueueExchange(
+            start ? InterconnectMsgSearchStart : InterconnectMsgSearchStop,
+            peer->mac,
+            peer->ip,
+            peer->port,
+            start ? payload : nullptr,
+            start ? (uint16_t)1 : (uint16_t)0
+        );
+    }
+}
+
 void RouterInterconnect::onJustBootedFromPeer(
     const uint8_t peerMac[6],
     const uint8_t *payload,
@@ -1087,7 +1109,7 @@ void RouterInterconnect::onJustBootedFromPeer(
     }
     noteLiveUiChanged();
     pushVariablesToPeer(peer->mac, peer->ip, peer->port);
-    // Request VERSION via ask after Repeater reboot (table column).
+    // Request VERSION via ask after Extender reboot (table column).
     if (peer->ip[0] != '\0' && peer->port != 0) {
         enqueueVersionProbe(peer->ip, peer->port, peer->mac);
     }
@@ -1128,7 +1150,7 @@ void RouterInterconnect::requestVersionsFromAllPeers() {
     }
     if (queued > 0) {
         LOGGER.info(
-            "Interconnect Main: requesting VERSION from " + String(queued) + " Repeater(s)"
+            "Interconnect Main: requesting VERSION from " + String(queued) + " Extender(s)"
         );
     }
 }
@@ -1200,7 +1222,7 @@ void RouterInterconnect::maybePushSharedOnMainBoot() {
     if (interconnectStore->peerCount() > 0) {
         pushSharedVariablesToAllPeers();
         requestVersionsFromAllPeers();
-        LOGGER.info("Interconnect Main boot: pushed shared settings to paired Repeaters");
+        LOGGER.info("Interconnect Main boot: pushed shared settings to paired Extenders");
     }
     mainBootPushDone = true;
 }
@@ -1278,7 +1300,7 @@ void RouterInterconnect::handleRebindRequest(const uint8_t *payload, uint16_t le
     if (payload == nullptr || len < 8 || interconnectStore == nullptr) {
         return;
     }
-    if (interconnectStore->settings().role != InterconnectRoleRepeater
+    if (interconnectStore->settings().role != InterconnectRoleExtender
         || !interconnectStore->settings().hasMain) {
         return;
     }
@@ -1323,7 +1345,7 @@ bool RouterInterconnect::rebindRemote(
         return false;
     }
     if (!peer->online) {
-        LOGGER.warning("Remote rebind blocked: Repeater offline");
+        LOGGER.warning("Remote rebind blocked: Extender offline");
         *outcomeOut = SPI_REBIND_OUTCOME_FAILED;
         return false;
     }
@@ -1396,13 +1418,13 @@ void RouterInterconnect::handleAcceptedClient(WiFiClient &client) {
             client.stop();
             return;
         }
-        // Try Main secret (we are Repeater) or each peer secret (we are Main).
+        // Try Main secret (we are Extender) or each peer secret (we are Main).
         uint8_t type = 0;
         uint8_t plain[INTERCONNECT_AEAD_MAX_PAYLOAD];
         uint16_t plainLen = 0;
         uint8_t matchedMac[6] = {0};
         bool opened = false;
-        if (interconnectStore->settings().role == InterconnectRoleRepeater
+        if (interconnectStore->settings().role == InterconnectRoleExtender
             && interconnectStore->settings().hasMain) {
             if (aeadOpen(
                     interconnectStore->settings().mainSecret,
@@ -1462,7 +1484,7 @@ void RouterInterconnect::handleAcceptedClient(WiFiClient &client) {
             client.stop();
             return;
         }
-        // Not pairing: answer ask so Main can refresh Repeater VERSION anytime.
+        // Not pairing: answer ask so Main can refresh Extender VERSION anytime.
         uint8_t askBuf[3];
         if (readExact(client, askBuf, 3, kIoTimeoutMs) && memcmp(askBuf, "ask", 3) == 0) {
             writeLocalIdentityReply(client);
@@ -1709,8 +1731,8 @@ bool RouterInterconnect::runPairingAsInitiator(
     interconnectStore->requestPersist();
     noteLiveUiChanged();
     const char *label = existing != nullptr
-        ? "Interconnect re-paired Repeater "
-        : (replacePeer != nullptr ? "Interconnect replaced Repeater " : "Interconnect paired Repeater ");
+        ? "Interconnect re-paired Extender "
+        : (replacePeer != nullptr ? "Interconnect replaced Extender " : "Interconnect paired Extender ");
     LOGGER.info(
         String(label)
         + peerName + " id=" + String((unsigned long)routerId)
@@ -1741,7 +1763,7 @@ void RouterInterconnect::maybeRefreshMainLiveness() {
     if (interconnectStore == nullptr) {
         return;
     }
-    if (interconnectStore->settings().role != InterconnectRoleRepeater
+    if (interconnectStore->settings().role != InterconnectRoleExtender
         || !interconnectStore->settings().hasMain) {
         return;
     }
@@ -1769,8 +1791,8 @@ void RouterInterconnect::pumpQueue() {
         && xSemaphoreTake(queueMutex, pdMS_TO_TICKS(50)) != pdTRUE) {
         return;
     }
-    const bool repeaterHoldForDeadMain =
-        interconnectStore->settings().role == InterconnectRoleRepeater
+    const bool extenderHoldForDeadMain =
+        interconnectStore->settings().role == InterconnectRoleExtender
         && interconnectStore->settings().hasMain
         && !interconnectStore->settings().mainOnline;
     int selected = -1;
@@ -1779,7 +1801,7 @@ void RouterInterconnect::pumpQueue() {
         if (!jobQueue[i].used) {
             continue;
         }
-        if (repeaterHoldForDeadMain && jobQueue[i].kind == InterconnectJobExchange) {
+        if (extenderHoldForDeadMain && jobQueue[i].kind == InterconnectJobExchange) {
             // Keep collecting/holding outbound traffic until Main checkAlive resumes.
             continue;
         }
@@ -1811,7 +1833,7 @@ void RouterInterconnect::pumpQueue() {
     if (job.kind == InterconnectJobExchange) {
         uint8_t secretCopy[INTERCONNECT_SECRET_LEN];
         const uint8_t *secret = nullptr;
-        if (interconnectStore->settings().role == InterconnectRoleRepeater) {
+        if (interconnectStore->settings().role == InterconnectRoleExtender) {
             if (!interconnectStore->settings().hasMain) {
                 return;
             }
@@ -1846,12 +1868,12 @@ void RouterInterconnect::pumpQueue() {
                 peer->lastAliveMs = millis();
                 peer->online = true;
                 noteLiveUiChanged();
-            } else if (interconnectStore->settings().role == InterconnectRoleRepeater) {
+            } else if (interconnectStore->settings().role == InterconnectRoleExtender) {
                 interconnectStore->settingsMutable().mainOnline = true;
                 interconnectStore->settingsMutable().mainLastAliveMs = millis();
                 noteLiveUiChanged();
             }
-        } else if (interconnectStore->settings().role == InterconnectRoleRepeater
+        } else if (interconnectStore->settings().role == InterconnectRoleExtender
                    && interconnectStore->settings().hasMain) {
             // Failed delivery while Main was thought online: keep the job for later.
             if (queueMutex == nullptr
@@ -1947,11 +1969,14 @@ void RouterInterconnect::maybeSendCheckAlive() {
     }
 }
 
-void RouterInterconnect::maybeSendJustBooted() {
-    if (justBootedSent || interconnectStore == nullptr) {
+void RouterInterconnect::maybeSendJustBooted(bool force) {
+    if (interconnectStore == nullptr) {
         return;
     }
-    if (interconnectStore->settings().role != InterconnectRoleRepeater
+    if (justBootedSent && !force) {
+        return;
+    }
+    if (interconnectStore->settings().role != InterconnectRoleExtender
         || !interconnectStore->settings().hasMain) {
         return;
     }
@@ -1959,7 +1984,7 @@ void RouterInterconnect::maybeSendJustBooted() {
         return;
     }
     const char *version = FIRMWARE_VERSION_HOST;
-    enqueueExchange(
+    const bool queued = enqueueExchange(
         InterconnectMsgJustBooted,
         interconnectStore->settings().mainMac,
         interconnectStore->settings().mainIp,
@@ -1967,14 +1992,19 @@ void RouterInterconnect::maybeSendJustBooted() {
         (const uint8_t *)version,
         (uint16_t)strlen(version)
     );
+    if (!queued) {
+        // Queue full: retry on the next loop instead of dropping the hello.
+        return;
+    }
     justBootedSent = true;
+    LOGGER.info("Interconnect hello just_booted sent to Main");
 }
 
 bool RouterInterconnect::maybeForwardLocalSpiEvent(const SpiFrame &frame) {
     if (interconnectStore == nullptr) {
         return false;
     }
-    if (interconnectStore->settings().role != InterconnectRoleRepeater
+    if (interconnectStore->settings().role != InterconnectRoleExtender
         || !interconnectStore->settings().hasMain) {
         return false;
     }

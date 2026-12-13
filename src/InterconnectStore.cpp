@@ -471,7 +471,7 @@ PsramJsonBuffer InterconnectStore::statusJson(uint32_t pairingWaitRemainingMs) c
     json += "{\"routerName\":\"";
     appendJsonEscaped(json, settingsState.routerName, strlen(settingsState.routerName) + 1);
     json += "\",\"role\":\"";
-    json += settingsState.role == InterconnectRoleRepeater ? "Repeater" : "Main";
+    json += settingsState.role == InterconnectRoleExtender ? "Extender" : "Main";
     json += "\",\"port\":";
     json += String(settingsState.port);
     json += ",\"checkAliveSec\":";
@@ -542,7 +542,7 @@ PsramJsonBuffer InterconnectStore::exportJson() const {
     json += "{\"routerName\":\"";
     appendJsonEscaped(json, settingsState.routerName, strlen(settingsState.routerName) + 1);
     json += "\",\"role\":\"";
-    json += settingsState.role == InterconnectRoleRepeater ? "Repeater" : "Main";
+    json += settingsState.role == InterconnectRoleExtender ? "Extender" : "Main";
     json += "\",\"port\":";
     json += String(settingsState.port);
     json += ",\"checkAliveSec\":";
@@ -621,8 +621,8 @@ bool InterconnectStore::importJson(const char *json, bool keepExistingMacAuthori
         return false;
     }
     InterconnectRole role = InterconnectRoleMain;
-    if (roleText.equalsIgnoreCase("Repeater")) {
-        role = InterconnectRoleRepeater;
+    if (roleText.equalsIgnoreCase("Extender") || roleText.equalsIgnoreCase("Repeater")) {
+        role = InterconnectRoleExtender;
     }
 
     InterconnectPeer keep[INTERCONNECT_MAX_REPEATERS];

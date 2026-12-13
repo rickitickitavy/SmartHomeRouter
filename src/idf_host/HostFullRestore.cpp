@@ -236,7 +236,7 @@ static bool isMainRoleForFullBackup() {
     if (store == nullptr) {
         return true;
     }
-    return store->settings().role != InterconnectRoleRepeater;
+    return store->settings().role != InterconnectRoleExtender;
 }
 
 static bool applyZigbeeJson(const char *json, String *errorText) {

@@ -726,6 +726,7 @@ void hostServicesUpdate(void) {
         s_pairingWaitActive = false;
         STATUS_RGB.setInterconnectPairingBlink(false);
     }
+    hostInterconnectMainPumpPending();
 }
 
 #endif

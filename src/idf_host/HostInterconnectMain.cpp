@@ -2,13 +2,97 @@
 
 #if defined(BOARD_ROLE_HOST)
 
+#include "Defines.h"
+#include "HostProductApi.h"
+#include "InterChipHost.h"
+#include "Logger.h"
 #include "RouterInterconnect.h"
+#include "SettingsManager.h"
+#include "StatusRgb.h"
+#include "ZigbeeSpiProxy.h"
 
+#include "freertos/FreeRTOS.h"
+
+#include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 namespace {
 
 RouterInterconnect *s_router = nullptr;
+
+// Arduino main.cpp loop parity: a zigbeeChannel applied from Main needs the slave
+// reconfigured (settings push + radio reset) before it uses the new channel.
+bool s_zigbeeApplyPending = false;
+
+// Same TZ application as the Hardware Save path on this host.
+void applyNtpTimeZoneFromSettings() {
+    SettingsManager *settings = hostProductSettingsManager();
+    if (settings == nullptr) {
+        return;
+    }
+    const long offsetSec = (long)settings->timeZoneUtcOffsetMin() * 60L;
+    char tz[32];
+    const long hours = offsetSec / 3600L;
+    const long mins = (offsetSec % 3600L) / 60L;
+    if (mins == 0) {
+        snprintf(tz, sizeof(tz), "UTC%+ld", -hours);
+    } else {
+        snprintf(tz, sizeof(tz), "UTC%+ld:%02ld", -hours, labs(mins));
+    }
+    setenv("TZ", tz, 1);
+    tzset();
+}
+
+// When the Extender sees Main go offline and then come back, Main may have
+// restarted and missed the shared-settings push; replay the hello so Main pushes
+// the Main-owned settings again (same `just_booted` / `variable` exchanges).
+uint32_t s_mainReconnectPendingSinceMs = 0;
+
+// Main-owned shared settings pushed by a paired Main through `variable` exchanges.
+void applyInterconnectVariable(const char *name, const char *value) {
+    SettingsManager *settings = hostProductSettingsManager();
+    if (name == nullptr || value == nullptr || settings == nullptr) {
+        return;
+    }
+    if (strcmp(name, "zigbeeChannel") == 0) {
+        const int channel = atoi(value);
+        if (channel >= 11 && channel <= 26) {
+            settings->getSettings()->zigbee.channel = (uint8_t)channel;
+            settings->saveMain(false);
+            s_zigbeeApplyPending = true;
+        }
+        return;
+    }
+    if (strcmp(name, "checkAliveSec") == 0 && s_router != nullptr && s_router->store() != nullptr) {
+        const int sec = atoi(value);
+        if (sec >= INTERCONNECT_CHECK_ALIVE_MIN_SEC && sec <= INTERCONNECT_CHECK_ALIVE_MAX_SEC) {
+            s_router->store()->settingsMutable().checkAliveSec = (uint16_t)sec;
+            s_router->store()->requestPersist();
+        }
+        return;
+    }
+    if (strcmp(name, "permitJoinOnBootSec") == 0) {
+        const int sec = atoi(value);
+        if (sec >= 0 && sec <= 254) {
+            settings->getSettings()->zigbee.permitJoinOnBootSec = (uint8_t)sec;
+            settings->saveMain(false);
+            // Keep the slave permit-join source in sync without a radio reset.
+            INTER_CHIP_HOST.setSettingsSource(
+                settings->getSettings()->zigbee.channel,
+                (uint8_t)sec
+            );
+        }
+        return;
+    }
+    if (strcmp(name, "timeZoneUtcOffsetMin") == 0) {
+        settings->setTimeZoneUtcOffsetMin(
+            SettingsManager::clampTimeZoneUtcOffsetMin(atoi(value))
+        );
+        settings->saveMain(false);
+        applyNtpTimeZoneFromSettings();
+    }
+}
 
 }  // namespace
 
@@ -24,6 +108,76 @@ void hostInterconnectMainBegin(void) {
     if (s_router == nullptr) {
         return;
     }
+    s_router->setVariableApplyHandler(applyInterconnectVariable);
+    s_router->setLocalZigbeeChannelProvider([]() -> uint8_t {
+        const GlobalSettings *settings = hostProductGlobalSettings();
+        return settings != nullptr ? settings->zigbee.channel : (uint8_t)DEFAULT_ZIGBEE_CHANNEL;
+    });
+    s_router->setLocalPermitJoinSecProvider([]() -> uint8_t {
+        const GlobalSettings *settings = hostProductGlobalSettings();
+        return settings != nullptr
+            ? settings->zigbee.permitJoinOnBootSec
+            : (uint8_t)DEFAULT_PERMIT_JOIN_SEC;
+    });
+    s_router->setLocalTimeZoneUtcOffsetMinProvider([]() -> int16_t {
+        const SettingsManager *settings = hostProductSettingsManager();
+        return settings != nullptr
+            ? settings->timeZoneUtcOffsetMin()
+            : (int16_t)DEFAULT_TIME_ZONE_UTC_OFFSET_MIN;
+    });
+    s_router->setApplyZigbeeChannelHandler([](uint8_t channel) {
+        if (channel < 11 || channel > 26) {
+            return;
+        }
+        // Same apply path as a zigbeeChannel `variable`: slave settings + radio reset.
+        s_zigbeeApplyPending = true;
+    });
+    // Remote (router-scoped) Zigbee commands and rebinds must reach the owning
+    // Extender through interconnect zigbee_packet / rebind exchanges.
+    ZIGBEE_SPI_PROXY.setRemoteSpiCommandHandler(
+        [](uint32_t routerId, uint8_t spiCmd, const uint8_t *payload, uint16_t payloadLen) -> bool {
+            if (s_router == nullptr || s_router->store() == nullptr) {
+                return false;
+            }
+            InterconnectStore *store = s_router->store();
+            InterconnectPeer *peer = store->findByRouterId(routerId);
+            if (peer == nullptr || !peer->used) {
+                LOGGER.warning("Remote command: unknown routerId");
+                return false;
+            }
+            if (!peer->online) {
+                LOGGER.warning("Remote command blocked: Extender offline");
+                return false;
+            }
+            if (1u + payloadLen > INTERCONNECT_AEAD_MAX_PAYLOAD) {
+                return false;
+            }
+            uint8_t body[INTERCONNECT_AEAD_MAX_PAYLOAD];
+            body[0] = spiCmd;
+            if (payloadLen > 0 && payload != nullptr) {
+                memcpy(body + 1, payload, payloadLen);
+            }
+            return s_router->enqueueExchange(
+                InterconnectMsgZigbeePacket,
+                peer->mac,
+                peer->ip,
+                peer->port,
+                body,
+                (uint16_t)(1u + payloadLen)
+            );
+        }
+    );
+    ZIGBEE_SPI_PROXY.setRemoteRebindHandler(
+        [](uint32_t routerId, const uint8_t ieee[8], uint8_t *outcomeOut, unsigned long timeoutMs) -> bool {
+            if (s_router == nullptr) {
+                if (outcomeOut != nullptr) {
+                    *outcomeOut = SPI_REBIND_OUTCOME_FAILED;
+                }
+                return false;
+            }
+            return s_router->rebindRemote(routerId, ieee, outcomeOut, (uint32_t)timeoutMs);
+        }
+    );
     s_router->begin();
 }
 
@@ -109,6 +263,48 @@ bool hostInterconnectAcceptScanCandidate(void) {
 void hostInterconnectRejectScanCandidate(void) {
     if (s_router != nullptr) {
         s_router->rejectScanCandidate();
+    }
+}
+
+uint32_t hostInterconnectNowMs(void) {
+    return (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+}
+
+void hostInterconnectMainPumpPending(void) {
+    if (s_router == nullptr || s_router->store() == nullptr) {
+        return;
+    }
+    if (s_router->store()->settings().role == InterconnectRoleExtender
+        && s_router->store()->settings().hasMain) {
+        if (s_router->store()->settings().mainOnline) {
+            s_mainReconnectPendingSinceMs = 0;
+        } else if (s_mainReconnectPendingSinceMs == 0) {
+            s_mainReconnectPendingSinceMs = hostInterconnectNowMs();
+        } else {
+            const uint32_t nowMs = hostInterconnectNowMs();
+            if ((uint32_t)(nowMs - s_mainReconnectPendingSinceMs) >= INTERCONNECT_MAIN_RECONNECT_PUSH_MS) {
+                // Main is alive again: replay Main-owned settings so a restarted Main
+                // re-applies them even if its own boot push was missed.
+                s_mainReconnectPendingSinceMs = 0;
+                s_router->maybeSendJustBooted(true);
+            }
+        }
+    }
+    if (!s_zigbeeApplyPending) {
+        return;
+    }
+    SettingsManager *settings = hostProductSettingsManager();
+    if (settings == nullptr) {
+        return;
+    }
+    s_zigbeeApplyPending = false;
+    INTER_CHIP_HOST.setSettingsSource(
+        settings->getSettings()->zigbee.channel,
+        settings->getSettings()->zigbee.permitJoinOnBootSec
+    );
+    INTER_CHIP_HOST.resetSlaveSynchronous();
+    if (s_router->store()->settings().role == InterconnectRoleMain) {
+        s_router->pushSharedVariablesToAllPeers();
     }
 }
 
