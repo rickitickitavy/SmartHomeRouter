@@ -21705,7 +21705,7 @@
             titleField.className = "field console-widget-title-field";
             var showWidgetTitleLabel = document.createElement("div");
             showWidgetTitleLabel.className = "field-check console-widget-show-title";
-            showWidgetTitleLabel.title = "Show widget name in Place";
+            showWidgetTitleLabel.title = "Show widget name in My home";
             var showWidgetTitleCheck = document.createElement("input");
             showWidgetTitleCheck.type = "checkbox";
             showWidgetTitleCheck.className = "console-widget-show-title-cb";
@@ -24969,7 +24969,7 @@
 <div id="appShell" class="app-shell" hidden>
     <nav class="sidebar-nav" role="navigation" aria-label="Main sections">
         <h1 class="sidebar-title"><span>Smart Home Router</span></h1>
-        <button type="button" class="sidebar-btn" data-section="place" onclick="showMainSection('place')"><i class="mdi mdi-floor-plan" aria-hidden="true"></i><span>Place</span></button>
+        <button type="button" class="sidebar-btn" data-section="place" onclick="showMainSection('place')"><i class="mdi mdi-floor-plan" aria-hidden="true"></i><span>My home</span></button>
         <button type="button" class="sidebar-btn active" data-section="status" onclick="showMainSection('status')"><i class="mdi mdi-chart-box-outline" aria-hidden="true"></i><span>Status</span></button>
         <button type="button" class="sidebar-btn" data-section="devices" onclick="showMainSection('devices')"><i class="mdi mdi-layers-plus" aria-hidden="true"></i><span>Devices</span></button>
         <button type="button" class="sidebar-btn" data-section="automation" onclick="showMainSection('automation')"><i class="mdi mdi-robot" aria-hidden="true"></i><span>Automation</span></button>
@@ -25612,8 +25612,8 @@
             </div>
         </section>
 
-        <section id="section-place" class="section-panel" aria-label="Place">
-            <h2 class="section-title">Place</h2>
+        <section id="section-place" class="section-panel" aria-label="My home">
+            <h2 class="section-title">My home</h2>
             <div class="place-console-shell">
                 <div id="placeConsoleTabChrome" class="place-console-tab-chrome" hidden>
                     <button type="button" id="placeTabsScrollPrev"
@@ -27361,7 +27361,7 @@
     window.__atlasShellInstalled = true;
 
     var SECTION_LABELS = {
-        place: "Place",
+        place: "My home",
         status: "Status",
         network: "Network",
         devices: "Devices",
@@ -28358,7 +28358,8 @@
         "Show all sections": "Все разделы",
         "Home": "Главная",
         "Estate /": "Дом /",
-        "Place": "Комнаты",
+        "My home": "Мой дом",
+        "Place": "Мой дом",
         "Evening": "Вечер",
         "Energy": "Энергия",
         "Date and Time": "Дата и время",
