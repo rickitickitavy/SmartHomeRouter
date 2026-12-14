@@ -18,6 +18,22 @@
 #include <string.h>
 
 static FoundDeviceList *s_foundDevices = nullptr;
+static bool s_extenderSearchActive = false;
+static uint32_t s_extenderSearchDeadlineMs = 0;
+
+static bool extenderSearchActiveNow(void) {
+    if (!s_extenderSearchActive) {
+        return false;
+    }
+    if ((int32_t)(millis() - s_extenderSearchDeadlineMs) >= 0) {
+        s_extenderSearchActive = false;
+        if (s_foundDevices != nullptr) {
+            s_foundDevices->setAcceptingJoins(false);
+        }
+        return false;
+    }
+    return true;
+}
 
 void hostDeviceSearchBegin(void) {
     if (s_foundDevices == nullptr) {
@@ -25,7 +41,7 @@ void hostDeviceSearchBegin(void) {
     }
 }
 
-void hostDeviceSearchOnSpiEvent(const SpiFrame &frame) {
+void hostDeviceSearchOnSpiEvent(const SpiFrame &frame, uint32_t routerId) {
     // ZigbeeSpiProxy::onSpiEvent is already invoked by app_main (live cache / WS).
     // Do not call it again here — duplicate processing breaks wait/pairing state.
 
@@ -43,7 +59,7 @@ void hostDeviceSearchOnSpiEvent(const SpiFrame &frame) {
     }
 
     if (frame.cmd == SpiEvtDeviceJoin) {
-        s_foundDevices->noteJoin(frame, topicMap, 0);
+        s_foundDevices->noteJoin(frame, topicMap, routerId);
         return;
     }
     if (frame.cmd == SpiEvtAttrReport && frame.length >= SPI_ATTR_REPORT_MESSAGE_OFFSET + 1) {
@@ -62,34 +78,50 @@ void hostDeviceSearchOnSpiEvent(const SpiFrame &frame) {
             "",
             topicMap,
             zigbeeDeviceTypeFromAttrMessage(reportMessage),
-            0
+            routerId
         );
     }
 }
 
-bool hostDeviceSearchStart(void) {
+bool hostDeviceSearchStart(bool extendersOnly) {
     SettingsManager *settings = hostProductSettingsManager();
     if (settings == nullptr) {
-        return false;
-    }
-    // Interconnect `search_start` fan-out is best effort; it must not depend on the
-    // local radio being ready (old Extender peers are driven by the same exchange).
-    RouterInterconnect *router = hostInterconnectMainRouter();
-    if (router != nullptr && router->store() != nullptr
-        && router->store()->settings().role == InterconnectRoleMain) {
-        uint8_t peerSeconds = settings->getSettings()->zigbee.permitJoinOnBootSec;
-        if (peerSeconds == 0) {
-            peerSeconds = DEFAULT_PERMIT_JOIN_SEC;
-        }
-        router->broadcastSearch(peerSeconds, true);
-    }
-    if (!INTER_CHIP_HOST.isNormal()) {
-        LOGGER.warning("Search skipped: slave SPI not ready");
         return false;
     }
     uint8_t seconds = settings->getSettings()->zigbee.permitJoinOnBootSec;
     if (seconds == 0) {
         seconds = DEFAULT_PERMIT_JOIN_SEC;
+    }
+    RouterInterconnect *router = hostInterconnectMainRouter();
+    InterconnectStore *store = router != nullptr ? router->store() : nullptr;
+    const bool isMain = store != nullptr && store->settings().role == InterconnectRoleMain;
+    if (extendersOnly) {
+        if (!isMain || store->peerCount() <= 0) {
+            LOGGER.warning("Extender search skipped: no paired Extenders");
+            return false;
+        }
+        if (s_foundDevices != nullptr) {
+            s_foundDevices->clear();
+            s_foundDevices->setAcceptingJoins(true);
+        }
+        LOGGER.info(String("Extender search window ") + String(seconds) + "s");
+        router->broadcastSearch(seconds, true);
+        s_extenderSearchActive = true;
+        s_extenderSearchDeadlineMs = millis() + (uint32_t)seconds * 1000UL;
+        if (ZIGBEE_SPI_PROXY.pairingActive()) {
+            (void)ZIGBEE_SPI_PROXY.closeJoin();
+        }
+        return true;
+    }
+    s_extenderSearchActive = false;
+    // Interconnect `search_start` fan-out is best effort; it must not depend on the
+    // local radio being ready (old Extender peers are driven by the same exchange).
+    if (isMain) {
+        router->broadcastSearch(seconds, true);
+    }
+    if (!INTER_CHIP_HOST.isNormal()) {
+        LOGGER.warning("Search skipped: slave SPI not ready");
+        return false;
     }
     if (s_foundDevices != nullptr) {
         s_foundDevices->clear();
@@ -111,6 +143,7 @@ bool hostDeviceSearchStart(void) {
 }
 
 void hostDeviceSearchStop(void) {
+    s_extenderSearchActive = false;
     RouterInterconnect *router = hostInterconnectMainRouter();
     if (router != nullptr && router->store() != nullptr
         && router->store()->settings().role == InterconnectRoleMain) {
@@ -124,7 +157,20 @@ void hostDeviceSearchStop(void) {
 }
 
 bool hostDeviceSearchPairingActive(void) {
-    return ZIGBEE_SPI_PROXY.pairingActive();
+    return ZIGBEE_SPI_PROXY.pairingActive() || extenderSearchActiveNow();
+}
+
+uint32_t hostDeviceSearchRouterIdForIeee(const uint8_t ieee[8]) {
+    if (s_foundDevices == nullptr) {
+        return 0;
+    }
+    return s_foundDevices->routerIdForIeee(ieee);
+}
+
+void hostDeviceSearchForgetIeee(const uint8_t ieee[8]) {
+    if (s_foundDevices != nullptr) {
+        s_foundDevices->removeIeee(ieee);
+    }
 }
 
 PsramJsonBuffer hostDeviceSearchFoundJson(void) {

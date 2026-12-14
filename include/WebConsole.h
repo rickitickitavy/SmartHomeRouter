@@ -21,7 +21,7 @@
 
 class WebConsole {
 public:
-    using SearchStartFn = bool (*)();
+    using SearchStartFn = bool (*)(bool extendersOnly);
     using SearchStopFn = void (*)();
     using DeviceUpsertedFn = bool (*)(const DeviceTopicEntry *entry);
     using DeviceRemovedFn = bool (*)(const uint8_t ieee[8], uint8_t transport);
@@ -211,6 +211,7 @@ private:
     void handleConsolesRunActionPost(AsyncWebServerRequest *request);
     void handleConsolesPost(AsyncWebServerRequest *request);
     void handleConsolesStoreGet(AsyncWebServerRequest *request);
+    void handleConsolesSearchGet(AsyncWebServerRequest *request);
     void handleConsolesRestorePost(AsyncWebServerRequest *request);
     void handleConsoleGet(AsyncWebServerRequest *request);
     void handleConsolePut(AsyncWebServerRequest *request);

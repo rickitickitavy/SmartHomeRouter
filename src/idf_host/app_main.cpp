@@ -55,7 +55,7 @@ static void onHostSpiEvent(const SpiFrame &frame) {
     // online/RSSI/reportables. Without this, consoles revert after actions and values
     // never push over /ws/devices.
     ZIGBEE_SPI_PROXY.onSpiEvent(frame);
-    hostDeviceSearchOnSpiEvent(frame);
+    hostDeviceSearchOnSpiEvent(frame, s_hostSpiInjectRouterId);
     if (frame.cmd == SpiEvtSettingsOk) {
         s_ledBrightnessPushed = false;
         s_deviceRegistryPushed = false;

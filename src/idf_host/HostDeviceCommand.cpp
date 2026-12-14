@@ -22,14 +22,7 @@ extern ActionCommandQueue actionCommandQueue;
 // Do not keep a second fat s_online[] in DIRAM .bss here.
 
 static bool enqueueOnOff(const uint8_t ieee[8], const char *command, uint8_t endpoint) {
-    const char *body = command != nullptr ? command : "";
-    uint8_t payload[9 + SPI_DEVICE_MESSAGE_MAX];
-    memcpy(payload, ieee, 8);
-    payload[8] = endpoint;
-    strncpy((char *)payload + 9, body, SPI_DEVICE_MESSAGE_MAX - 1);
-    payload[8 + SPI_DEVICE_MESSAGE_MAX] = 0;
-    const uint16_t length = (uint16_t)(9 + strlen((char *)payload + 9) + 1);
-    return INTER_CHIP_HOST.tryEnqueue(SpiCmdZclOnOff, payload, length);
+    return ZIGBEE_SPI_PROXY.controlOnOff(ieee, command, endpoint);
 }
 
 static bool enqueueWriteAttr(
@@ -40,20 +33,14 @@ static bool enqueueWriteAttr(
     uint8_t dataType,
     uint32_t attributeValue
 ) {
-    uint8_t payload[SPI_ZCL_WRITE_ATTR_LEN];
-    if (!spiPackZclWriteAttr(
-            payload,
-            sizeof(payload),
-            ieee,
-            endpoint,
-            clusterId,
-            attributeId,
-            dataType,
-            attributeValue
-        )) {
-        return false;
-    }
-    return INTER_CHIP_HOST.tryEnqueue(SpiCmdZclWriteAttr, payload, SPI_ZCL_WRITE_ATTR_LEN);
+    return ZIGBEE_SPI_PROXY.writeAttribute(
+        ieee,
+        endpoint,
+        clusterId,
+        attributeId,
+        dataType,
+        attributeValue
+    );
 }
 
 static bool enqueueClusterCommand(
@@ -64,21 +51,13 @@ static bool enqueueClusterCommand(
     const uint8_t *cmdPayload,
     uint8_t payloadLength
 ) {
-    uint8_t frame[SPI_MAX_PAYLOAD];
-    if (!spiPackZclCommand(
-            frame,
-            sizeof(frame),
-            ieee,
-            endpoint,
-            clusterId,
-            commandId,
-            cmdPayload,
-            payloadLength
-        )) {
-        return false;
-    }
-    return INTER_CHIP_HOST.tryEnqueue(
-        SpiCmdZclCommand, frame, spiZclCommandFrameLength(payloadLength)
+    return ZIGBEE_SPI_PROXY.sendClusterCommand(
+        ieee,
+        endpoint,
+        clusterId,
+        commandId,
+        cmdPayload,
+        payloadLength
     );
 }
 
@@ -86,7 +65,7 @@ void applyRegisteredDeviceCommand(DeviceTopicEntry *entry, const char *payload, 
     if (entry == nullptr || entry->transport == DeviceTransportMqtt) {
         return;
     }
-    if (!INTER_CHIP_HOST.isNormal()) {
+    if (entry->routerId == 0 && !INTER_CHIP_HOST.isNormal()) {
         LOGGER.warning("Device command skipped: SPI not ready");
         return;
     }
@@ -301,7 +280,7 @@ int hostDeviceApplyCommandImmediate(const char *ieeeText, const char *payload, i
     } else if (DeviceTopicMap::usesTopicSuffix(entry->channelCount) && topicEndpoint == 0) {
         topicEndpoint = 1;
     }
-    if (!INTER_CHIP_HOST.isNormal()) {
+    if (entry->routerId == 0 && !INTER_CHIP_HOST.isNormal()) {
         LOGGER.warning("Device command skipped: SPI not ready");
         return 503;
     }

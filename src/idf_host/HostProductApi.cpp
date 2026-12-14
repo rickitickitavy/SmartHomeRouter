@@ -3114,7 +3114,7 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
     *out += "\",\"slaveVersion\":\"";
     *out += INTER_CHIP_HOST.slaveFirmwareVersion();
     *out += "\",\"pairingActive\":";
-    *out += ZIGBEE_SPI_PROXY.pairingActive() ? "true" : "false";
+    *out += hostDeviceSearchPairingActive() ? "true" : "false";
     *out += ",\"spiHealthy\":";
     *out += INTER_CHIP_HOST.isLinkHealthy() ? "true" : "false";
     *out += ",\"spiBringup\":";
