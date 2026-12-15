@@ -3098,6 +3098,14 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
         *out += ",\"extenderPacketsRx\":";
         snprintf(digits, sizeof(digits), "%lu", (unsigned long)extenderPacketsRx);
         *out += digits;
+        // Legacy key names kept for consoles loaded before the Repeater->Extender
+        // rename; an already-open page keeps reading these until it reloads.
+        *out += ",\"repeaterPacketsTx\":";
+        snprintf(digits, sizeof(digits), "%lu", (unsigned long)extenderPacketsTx);
+        *out += digits;
+        *out += ",\"repeaterPacketsRx\":";
+        snprintf(digits, sizeof(digits), "%lu", (unsigned long)extenderPacketsRx);
+        *out += digits;
     }
     *out += ",\"version\":\"";
     *out += FIRMWARE_VERSION;
@@ -3106,7 +3114,7 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
     *out += "\",\"slaveVersion\":\"";
     *out += INTER_CHIP_HOST.slaveFirmwareVersion();
     *out += "\",\"pairingActive\":";
-    *out += ZIGBEE_SPI_PROXY.pairingActive() ? "true" : "false";
+    *out += hostDeviceSearchPairingActive() ? "true" : "false";
     *out += ",\"spiHealthy\":";
     *out += INTER_CHIP_HOST.isLinkHealthy() ? "true" : "false";
     *out += ",\"spiBringup\":";

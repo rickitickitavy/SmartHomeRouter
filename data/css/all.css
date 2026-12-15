@@ -1297,6 +1297,19 @@ html, body {
     font-weight: 700;
 }
 
+/* Keep column headers visible while scrolling the list sections. */
+#section-devices .data-table thead th,
+#section-cameras .data-table thead th,
+#section-scenes .data-table thead th,
+#section-consoles .data-table thead th,
+#section-automation .data-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--table-header);
+    box-shadow: inset 0 -1px 0 var(--border);
+}
+
 .data-table tbody tr {
     cursor: default;
 }
@@ -2120,6 +2133,11 @@ html, body {
 .user-console-toolbar .user-console-tabs .tab-btn {
     flex: 0 0 auto;
     white-space: nowrap;
+}
+
+/* Simple-user tab labels are 80% larger than the standard 12px Atlas tab size. */
+html[data-ui="atlas"] .user-console-toolbar .user-console-tabs .tab-btn {
+    font-size: 1.35rem;
 }
 
 .user-console-signout-tab {
@@ -3928,6 +3946,12 @@ html[data-theme="light"] .console-binary-icon.is-action-flash .mdi {
     gap: 0;
     flex: 0 0 auto;
     overflow: visible;
+}
+
+.console-search-target {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: var(--radius);
 }
 
 .console-device-row-title {
@@ -7849,16 +7873,12 @@ html[data-ui="atlas"] [hidden] {
     display: none !important;
 }
 /* Critique refinements: action hierarchy, status grid, room composition, forms, mobile targets */
-html[data-ui="atlas"] #parameterDeleteBtn,
-html[data-ui="atlas"] #userDeleteBtn,
 html[data-ui="atlas"] .btn-danger {
     color: #b5483c;
     border-color: color-mix(in srgb, #b5483c 36%, var(--border));
     background: var(--surface);
     margin-left: auto;
 }
-html[data-ui="atlas"] #parameterDeleteBtn:hover,
-html[data-ui="atlas"] #userDeleteBtn:hover,
 html[data-ui="atlas"] .btn-danger:hover {
     color: #fff;
     background: #b5483c;
@@ -7981,14 +8001,10 @@ html[data-ui="atlas"] .user-dialog-actions #userDeleteBtn {
 html[data-ui="atlas"] .atlas-register-tools .atlas-more-actions {
     margin-left: 0;
 }
-html[data-ui="atlas"][data-theme="dark"] #parameterDeleteBtn,
-html[data-ui="atlas"][data-theme="dark"] #userDeleteBtn,
 html[data-ui="atlas"][data-theme="dark"] .btn-danger {
     color: #f09184;
     border-color: color-mix(in srgb, #f09184 36%, var(--border));
 }
-html[data-ui="atlas"][data-theme="dark"] #parameterDeleteBtn:hover,
-html[data-ui="atlas"][data-theme="dark"] #userDeleteBtn:hover,
 html[data-ui="atlas"][data-theme="dark"] .btn-danger:hover {
     color: #1a0f0d;
     background: #f09184;
@@ -8052,10 +8068,6 @@ html[data-ui="atlas"] #sceneEditDialog .dialog-actions {
         max-height: 54vh;
     }
 }
-html[data-ui="atlas"] #cameraDeleteBtn {
-    color: #f09184;
-    margin-left: auto;
-}
 html[data-ui="atlas"] #sceneEditDialog .scene-bind-stage {
     position: relative;
 }
@@ -8083,6 +8095,9 @@ html[data-ui="atlas"] .scene-bind-pin:focus-visible {
     outline-offset: 2px;
 }
 @media (max-width: 900px) {
+    html[data-ui="atlas"] #section-automation.section-panel.active {
+        overflow: auto;
+    }
     html[data-ui="atlas"] .settings-scroll.automation-section-layout {
         display: block !important;
         overflow: visible;
@@ -8098,7 +8113,14 @@ html[data-ui="atlas"] .scene-bind-pin:focus-visible {
         overflow-y: hidden;
     }
     html[data-ui="atlas"] .automation-group-table thead {
-        display: none;
+        display: table-header-group;
+    }
+    html[data-ui="atlas"] .automation-group-table th {
+        display: block;
+        padding: 5px 9px;
+        border-bottom: 1px solid var(--border);
+        text-align: left;
+        font-size: 11px;
     }
     html[data-ui="atlas"] .automation-group-table tbody {
         display: flex;

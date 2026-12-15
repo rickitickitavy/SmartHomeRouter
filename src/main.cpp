@@ -1021,17 +1021,55 @@ static void interconnectBroadcastSearch(uint8_t seconds, bool start) {
 #endif
 }
 
-static bool startDeviceSearch() {
-    if (settingsManager == nullptr) {
+static bool extenderSearchActive = false;
+static uint32_t extenderSearchDeadlineMs = 0;
+
+static bool extenderSearchActiveNow() {
+    if (!extenderSearchActive) {
         return false;
     }
-    if (!ZIGBEE_SPI_PROXY.commandsAllowed()) {
-        LOGGER.warning("Search skipped: slave SPI not ready");
+    if ((int32_t)(millis() - extenderSearchDeadlineMs) >= 0) {
+        extenderSearchActive = false;
+        if (foundDevices != nullptr) {
+            foundDevices->setAcceptingJoins(false);
+        }
+        return false;
+    }
+    return true;
+}
+
+static bool startDeviceSearch(bool extendersOnly) {
+    if (settingsManager == nullptr) {
         return false;
     }
     uint8_t seconds = settingsManager->getSettings()->zigbee.permitJoinOnBootSec;
     if (seconds == 0) {
         seconds = DEFAULT_PERMIT_JOIN_SEC;
+    }
+    if (extendersOnly) {
+        if (interconnectStore == nullptr || routerInterconnect == nullptr
+            || interconnectStore->settings().role != InterconnectRoleMain
+            || interconnectStore->peerCount() <= 0) {
+            LOGGER.warning("Extender search skipped: no paired Extenders");
+            return false;
+        }
+        if (foundDevices != nullptr) {
+            foundDevices->clear();
+            foundDevices->setAcceptingJoins(true);
+        }
+        LOGGER.info("Extender search window " + String(seconds) + "s");
+        interconnectBroadcastSearch(seconds, true);
+        extenderSearchActive = true;
+        extenderSearchDeadlineMs = millis() + (uint32_t)seconds * 1000UL;
+        if (ZIGBEE_SPI_PROXY.pairingActive()) {
+            (void)ZIGBEE_SPI_PROXY.closeJoin();
+        }
+        return true;
+    }
+    extenderSearchActive = false;
+    if (!ZIGBEE_SPI_PROXY.commandsAllowed()) {
+        LOGGER.warning("Search skipped: slave SPI not ready");
+        return false;
     }
     if (foundDevices != nullptr) {
         foundDevices->clear();
@@ -1054,6 +1092,7 @@ static bool startDeviceSearch() {
 }
 
 static void stopDeviceSearch() {
+    extenderSearchActive = false;
     if (foundDevices != nullptr) {
         foundDevices->setAcceptingJoins(false);
         foundDevices->clear();
@@ -1331,6 +1370,11 @@ static String hostGatewayStatusJson() {
         json += String((unsigned long)extenderPacketsTx);
         json += ",\"extenderPacketsRx\":";
         json += String((unsigned long)extenderPacketsRx);
+        // Legacy key names kept for consoles loaded before the rename.
+        json += ",\"repeaterPacketsTx\":";
+        json += String((unsigned long)extenderPacketsTx);
+        json += ",\"repeaterPacketsRx\":";
+        json += String((unsigned long)extenderPacketsRx);
     }
     json += ",\"version\":\"";
     json += FIRMWARE_VERSION;
@@ -1339,7 +1383,7 @@ static String hostGatewayStatusJson() {
     json += "\",\"slaveVersion\":\"";
     json += INTER_CHIP_HOST.slaveFirmwareVersion();
     json += "\",\"pairingActive\":";
-    json += ZIGBEE_SPI_PROXY.pairingActive() ? "true" : "false";
+    json += (ZIGBEE_SPI_PROXY.pairingActive() || extenderSearchActiveNow()) ? "true" : "false";
     json += ",\"onlineSec\":";
     json += String((unsigned long)(millis() / 1000UL));
     json += ",\"routerDateTime\":\"";
