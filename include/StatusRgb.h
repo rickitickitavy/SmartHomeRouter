@@ -34,6 +34,9 @@ public:
     /** Host LED3: ON while any web HTTP/WebSocket request is in flight. */
     void beginWebRequest();
     void endWebRequest();
+    /** Host LED1: ON while any inbound MQTT packet is being processed. */
+    void beginMqttReceive();
+    void endMqttReceive();
     bool allowsPairingBlink() const;
     void writePairingPhase(bool ledOn);
     void service();
@@ -81,6 +84,8 @@ private:
     unsigned long manualUpdateLed6ToggleMs = 0;
     volatile uint16_t webRequestCount = 0;
     portMUX_TYPE webRequestMux = portMUX_INITIALIZER_UNLOCKED;
+    volatile uint16_t mqttReceiveCount = 0;
+    portMUX_TYPE mqttReceiveMux = portMUX_INITIALIZER_UNLOCKED;
     static constexpr int kLed3Index = 2;
 
     bool allowsActivityPulse() const;

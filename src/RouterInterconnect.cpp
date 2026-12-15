@@ -1969,19 +1969,19 @@ void RouterInterconnect::maybeSendCheckAlive() {
     }
 }
 
-void RouterInterconnect::maybeSendJustBooted(bool force) {
+bool RouterInterconnect::maybeSendJustBooted(bool force) {
     if (interconnectStore == nullptr) {
-        return;
+        return false;
     }
     if (justBootedSent && !force) {
-        return;
+        return true;
     }
     if (interconnectStore->settings().role != InterconnectRoleExtender
         || !interconnectStore->settings().hasMain) {
-        return;
+        return false;
     }
     if (WiFi.localIP() == IPAddress((uint32_t)0)) {
-        return;
+        return false;
     }
     const char *version = FIRMWARE_VERSION_HOST;
     const bool queued = enqueueExchange(
@@ -1994,10 +1994,11 @@ void RouterInterconnect::maybeSendJustBooted(bool force) {
     );
     if (!queued) {
         // Queue full: retry on the next loop instead of dropping the hello.
-        return;
+        return false;
     }
     justBootedSent = true;
     LOGGER.info("Interconnect hello just_booted sent to Main");
+    return true;
 }
 
 bool RouterInterconnect::maybeForwardLocalSpiEvent(const SpiFrame &frame) {

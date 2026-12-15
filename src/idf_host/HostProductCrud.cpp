@@ -1969,6 +1969,9 @@ static esp_err_t handleFullRestorePost(httpd_req_t *request) {
 
 static esp_err_t ledWrappedUriHandler(httpd_req_t *request) {
     auto *inner = reinterpret_cast<esp_err_t (*)(httpd_req_t *)>(request->user_ctx);
+    // Match the old AsyncWebServer response behavior: close each HTTP connection
+    // after its response instead of accumulating idle keep-alive sessions.
+    httpd_resp_set_hdr(request, "Connection", "close");
     STATUS_RGB.beginWebRequest();
     const esp_err_t err = inner != nullptr ? inner(request) : ESP_FAIL;
     STATUS_RGB.endWebRequest();

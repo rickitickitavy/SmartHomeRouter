@@ -285,6 +285,38 @@ html, body {
     color: var(--text);
 }
 
+.status-row-clickable {
+    cursor: pointer;
+    border-radius: 6px;
+}
+
+.status-row-clickable:hover {
+    background: var(--accent-soft);
+}
+
+.status-row-clickable:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.web-connections-dialog-panel {
+    width: min(42rem, 100%);
+}
+
+.web-connections-table {
+    width: 100%;
+}
+
+.web-connections-table[hidden] {
+    display: none !important;
+}
+
+.web-connections-table th,
+.web-connections-table td {
+    padding: 0.35rem 0.5rem;
+    text-align: left;
+}
+
 .status-row .status-value {
     text-align: right;
     font-size: 0.9375rem;
@@ -2133,11 +2165,12 @@ html, body {
 .user-console-toolbar .user-console-tabs .tab-btn {
     flex: 0 0 auto;
     white-space: nowrap;
+    font-size: 0.75rem;
 }
 
-/* Simple-user tab labels are 80% larger than the standard 12px Atlas tab size. */
+/* Simple-user tab labels are 80% larger than standard 12px Atlas tabs, now 20% smaller than prior 1.35rem. */
 html[data-ui="atlas"] .user-console-toolbar .user-console-tabs .tab-btn {
-    font-size: 1.35rem;
+    font-size: 1.08rem;
 }
 
 .user-console-signout-tab {
