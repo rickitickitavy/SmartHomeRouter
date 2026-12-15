@@ -5042,6 +5042,7 @@
         var registeredDeviceRows = [];
         var lastFoundRows = [];
         var searchRunning = false;
+        var activeSearchMode = "";
         var pairingSessionActive = false;
         var searchAwaitingClose = false;
         var searchStartInFlight = false;
@@ -7403,25 +7404,52 @@
             }
         }
 
-        function setSearchRunning(running) {
+        function setSearchRunning(running, mode) {
             searchRunning = running;
-            var searchButton = document.getElementById("searchStartBtn");
-            var label = document.getElementById("searchStartLabel");
-            var spinner = document.getElementById("searchStartSpinner");
-            if (!searchButton) {
-                return;
-            }
-            searchButton.disabled = running;
             if (running) {
-                searchButton.classList.add("is-busy");
+                if (mode) {
+                    activeSearchMode = mode;
+                } else if (!activeSearchMode) {
+                    activeSearchMode = "all";
+                }
             } else {
-                searchButton.classList.remove("is-busy");
+                activeSearchMode = "";
             }
-            if (label) {
-                label.textContent = running ? "Searching" : "Search";
-            }
-            if (spinner) {
-                spinner.hidden = !running;
+            var controls = [
+                {
+                    button: document.getElementById("searchStartBtn"),
+                    label: document.getElementById("searchStartLabel"),
+                    spinner: document.getElementById("searchStartSpinner"),
+                    mode: "all",
+                    idleLabel: "Search"
+                },
+                {
+                    button: document.getElementById("searchExtendersBtn"),
+                    label: document.getElementById("searchExtendersLabel"),
+                    spinner: document.getElementById("searchExtendersSpinner"),
+                    mode: "extenders",
+                    idleLabel: "Search on extenders"
+                }
+            ];
+            var index;
+            for (index = 0; index < controls.length; index++) {
+                var control = controls[index];
+                if (!control.button) {
+                    continue;
+                }
+                var busy = running && activeSearchMode === control.mode;
+                control.button.disabled = running;
+                if (busy) {
+                    control.button.classList.add("is-busy");
+                } else {
+                    control.button.classList.remove("is-busy");
+                }
+                if (control.label) {
+                    control.label.textContent = busy ? "Searching" : control.idleLabel;
+                }
+                if (control.spinner) {
+                    control.spinner.hidden = !busy;
+                }
             }
         }
 
@@ -7516,23 +7544,27 @@
             }
         }
 
-        function startSearch() {
+        function startSearch(extendersOnly) {
+            var isExtendersOnly = !!extendersOnly;
+            var mode = isExtendersOnly ? "extenders" : "all";
             var errorLine = document.getElementById("searchDialogError");
             var statusLine = document.getElementById("searchDialogStatus");
             errorLine.hidden = true;
             searchStartInFlight = true;
             searchAwaitingClose = true;
-            setSearchRunning(true);
+            setSearchRunning(true, mode);
             selectedFoundIeee = "";
             document.getElementById("foundAddBtn").disabled = true;
             renderFoundTable([]);
             if (statusLine) {
-                statusLine.textContent = "Searching… put the device in join mode.";
+                statusLine.textContent = isExtendersOnly
+                    ? "Searching on extenders… put the device in join mode."
+                    : "Searching… put the device in join mode.";
             }
             fetch("/api/devices/search", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: "{}"
+                body: JSON.stringify({ extendersOnly: isExtendersOnly })
             }).then(function (response) {
                 return response.text().then(function (text) {
                     if (!response.ok) {
@@ -7540,9 +7572,11 @@
                     }
                     searchStartInFlight = false;
                     searchAwaitingClose = true;
-                    setSearchRunning(true);
+                    setSearchRunning(true, mode);
                     if (statusLine) {
-                        statusLine.textContent = "Searching… put the device in join mode. Select a row to add.";
+                        statusLine.textContent = isExtendersOnly
+                            ? "Searching on extenders… put the device in join mode. Select a row to add."
+                            : "Searching… put the device in join mode. Select a row to add.";
                     }
                     startFoundPolling();
                     startPairingPolling();
@@ -9042,6 +9076,7 @@
                     nwk: found && found.nwk,
                     type: found && found.type,
                     manufacturer: found && found.manufacturer,
+                    routerId: found && found.routerId ? found.routerId : 0,
                     transport: "zigbee"
                 },
                 "Device parameters"
@@ -9098,6 +9133,9 @@
             titleEl.textContent = opts.title || "Confirm";
             detailEl.textContent = opts.message || "Are you sure?";
             confirmBtn.textContent = opts.confirmLabel || "OK";
+            confirmBtn.className = opts.danger
+                ? "btn btn-secondary btn-danger dialog-action-danger"
+                : "btn btn-primary";
             appConfirmOnConfirm = typeof opts.onConfirm === "function" ? opts.onConfirm : null;
             dialog.hidden = false;
         }
@@ -9346,6 +9384,7 @@
                 title: "Delete paired router",
                 message: "Remove this Extender from Interconnection? Bound devices keep their router id until you change them.",
                 confirmLabel: "Delete",
+                danger: true,
                 onConfirm: function () {
                     postInterconnectJson({ action: "deletePeer", mac: mac })
                         .then(function () {
@@ -10550,6 +10589,7 @@
         var placeActiveConsoleIndex = 0;
         var placeDisplayedConsoleIndex = -1;
         var placeConsoleScrollByIndex = {};
+        var placeConsolesLoadPromise = null;
         var placeAutomationStatusByName = {};
 
         function captureConsolePanelScroll(panelsHost) {
@@ -11959,6 +11999,7 @@
                 }
                 var card = document.createElement("div");
                 card.className = "console-widget" + (widget && widget.fullWidth ? " console-widget--full-width" : "");
+                card.setAttribute("data-console-widget-index", String(widgetIndex));
                 var header = document.createElement("div");
                 header.className = "console-widget-header";
                 var placeShowWidgetTitle = widgetShowsTitle(widget);
@@ -12023,7 +12064,10 @@
                         ? { alignHWithTitle: true }
                         : null;
                     for (bindingIndex = 0; bindingIndex < devices.length; bindingIndex++) {
-                        list.appendChild(placeBuildDeviceRow(devices[bindingIndex], placeLayoutOpts));
+                        var placeBindingRow = placeBuildDeviceRow(devices[bindingIndex], placeLayoutOpts);
+                        placeBindingRow.setAttribute("data-console-widget-index", String(widgetIndex));
+                        placeBindingRow.setAttribute("data-console-binding-index", String(bindingIndex));
+                        list.appendChild(placeBindingRow);
                     }
                     card.appendChild(list);
                 }
@@ -12142,7 +12186,10 @@
         }
 
         function loadPlaceConsoles() {
-            Promise.all([
+            if (placeConsolesLoadPromise) {
+                return placeConsolesLoadPromise;
+            }
+            var request = Promise.all([
                 fetch("/api/consoles/mine", { cache: "no-store" }).then(function (response) {
                     return response.text().then(function (text) {
                         if (!response.ok) {
@@ -12155,9 +12202,96 @@
             ]).then(function (parts) {
                 placeAssignedConsoles = Array.isArray(parts[0]) ? parts[0] : [];
                 renderPlaceConsoleTabs();
+                return true;
             }).catch(function () {
                 placeAssignedConsoles = [];
                 renderPlaceConsoleTabs();
+                return false;
+            });
+            placeConsolesLoadPromise = request;
+            request.then(function () {
+                if (placeConsolesLoadPromise === request) {
+                    placeConsolesLoadPromise = null;
+                }
+            });
+            return request;
+        }
+
+        function placeFindConsoleIndexById(consoleId) {
+            var wanted = String(consoleId == null ? "" : consoleId);
+            if (!wanted) {
+                return -1;
+            }
+            for (var index = 0; index < placeAssignedConsoles.length; index++) {
+                if (String((placeAssignedConsoles[index] && placeAssignedConsoles[index].id) || "") === wanted) {
+                    return index;
+                }
+            }
+            return -1;
+        }
+
+        function placeFindConsoleTargetElement(target) {
+            if (!target) {
+                return null;
+            }
+            var root = document.getElementById("placeConsolePanels");
+            if (!root) {
+                return null;
+            }
+            var widgetIndex = Number(target.widgetIndex);
+            if (!isFinite(widgetIndex) || widgetIndex < 0) {
+                return null;
+            }
+            var rowIndex = Number(target.rowIndex);
+            var cellIndex = Number(target.cellIndex);
+            if (target.rowIndex != null && target.cellIndex != null
+                && isFinite(rowIndex) && isFinite(cellIndex)) {
+                var cell = root.querySelector(
+                    '.console-composite [data-console-row-index="' + String(rowIndex)
+                    + '"][data-console-cell-index="' + String(cellIndex)
+                    + '"]'
+                );
+                if (cell) {
+                    return cell;
+                }
+            }
+            if (target.bindingIndex != null && isFinite(Number(target.bindingIndex))) {
+                var bindingRow = root.querySelector(
+                    '.console-widget[data-console-widget-index="' + String(widgetIndex)
+                    + '"] [data-console-binding-index="' + String(Number(target.bindingIndex)) + '"]'
+                );
+                if (bindingRow) {
+                    return bindingRow;
+                }
+            }
+            return root.querySelector('.console-widget[data-console-widget-index="' + String(widgetIndex) + '"]');
+        }
+
+        function placeNavigateToConsoleElement(consoleId, target) {
+            var wanted = String(consoleId == null ? "" : consoleId);
+            if (!wanted) {
+                return Promise.resolve(false);
+            }
+            showMainSection("place");
+            return loadPlaceConsoles().then(function () {
+                var index = placeFindConsoleIndexById(wanted);
+                if (index < 0) {
+                    return false;
+                }
+                placeActiveConsoleIndex = index;
+                renderPlaceConsoleTabs();
+                var targetEl = placeFindConsoleTargetElement(target);
+                if (!targetEl) {
+                    return true;
+                }
+                targetEl.scrollIntoView({ block: "center", inline: "nearest" });
+                targetEl.classList.add("console-search-target");
+                window.setTimeout(function () {
+                    targetEl.classList.remove("console-search-target");
+                }, 3500);
+                return true;
+            }).catch(function () {
+                return false;
             });
         }
 
@@ -14398,6 +14532,7 @@
                             title: "Remove action",
                             message: "Remove this action?",
                             confirmLabel: "Remove",
+                            danger: true,
                             onConfirm: function () {
                                 automationEditorDraft.actions.splice(actionIndex, 1);
                                 renderAutomationActionsEditor();
@@ -18242,6 +18377,7 @@
                 title: "Delete scene",
                 message: "Delete this scene permanently?",
                 confirmLabel: "Delete",
+                danger: true,
                 onConfirm: confirmDeleteScene
             });
         }
@@ -19794,6 +19930,7 @@
                 title: "Delete widget",
                 message: "Delete this widget?",
                 confirmLabel: "Delete",
+                danger: true,
                 onConfirm: function () {
                     removeConsoleWidget(widgetIndex);
                 }
@@ -20808,6 +20945,7 @@
                 var row = rows[rowIndex];
                 var rowEl = document.createElement("div");
                 rowEl.className = "console-composite-row";
+                rowEl.setAttribute("data-console-row-index", String(rowIndex));
                 if (isEdit) {
                     var heightCfg = document.createElement("label");
                     heightCfg.className = "console-composite-row-height console-composite-field-line";
@@ -20858,6 +20996,7 @@
                                 title: "Remove row",
                                 message: "Remove this row?",
                                 confirmLabel: "Remove",
+                                danger: true,
                                 onConfirm: function () {
                                     syncConsoleEditorDraftFromDom();
                                     var rowList = ensureCompositeRows(consoleEditorDraft.widgets[wIndex]);
@@ -21012,6 +21151,7 @@
                                     title: "Remove cell",
                                     message: "Remove this cell?",
                                     confirmLabel: "Remove",
+                                    danger: true,
                                     onConfirm: function () {
                                         syncConsoleEditorDraftFromDom();
                                         var rowList = ensureCompositeRows(consoleEditorDraft.widgets[wIndex]);
@@ -21164,6 +21304,8 @@
                     var cellEl = document.createElement("div");
                     cellEl.className = "console-composite-cell"
                         + (cell.contour ? " console-composite-cell--contour" : "");
+                    cellEl.setAttribute("data-console-row-index", String(rowIndex));
+                    cellEl.setAttribute("data-console-cell-index", String(cellIndex));
                     if (isEdit) {
                         contourCheck.onchange = (function (storedCellEl, wIndex, rIndex, cIndex, checkEl) {
                             return function () {
@@ -26067,6 +26209,10 @@
                         <span id="searchStartSpinner" class="btn-spinner" hidden></span>
                         <span id="searchStartLabel">Search</span>
                     </button>
+                    <button type="button" id="searchExtendersBtn" class="btn btn-secondary btn-with-spinner" onclick="startSearch(true)">
+                        <span id="searchExtendersSpinner" class="btn-spinner" hidden></span>
+                        <span id="searchExtendersLabel">Search on extenders</span>
+                    </button>
                     <button type="button" id="foundAddBtn" class="btn btn-primary" onclick="openParameterDialog()" disabled>Add</button>
                     <button type="button" id="mqttDeviceBtn" class="btn btn-secondary" onclick="openMqttDeviceDialog()">MQTT DEVICE</button>
                     <button type="button" class="btn btn-secondary" onclick="closeSearchDialog(true)">Close</button>
@@ -26280,7 +26426,7 @@
                     <button type="button" class="btn btn-secondary" onclick="requestCloseParameterDialog()">Cancel</button>
                     <button type="button" id="parameterRebindBtn" class="btn btn-secondary" hidden onclick="rebindParameterDialogDevice()">Rebind</button>
                     <button type="button" id="parameterExportBtn" class="btn btn-secondary" hidden onclick="exportParameterDialogDevice()">Export</button>
-                    <button type="button" id="parameterDeleteBtn" class="btn btn-secondary dialog-action-danger" hidden onclick="openDeleteConfirmDialog()">Delete</button>
+                    <button type="button" id="parameterDeleteBtn" class="btn btn-secondary btn-danger dialog-action-danger" hidden onclick="openDeleteConfirmDialog()">Delete</button>
                 </div>
             </div>
         </div>
@@ -26337,7 +26483,7 @@
                 <p id="deleteConfirmDetail" class="field-hint">Are you sure you want to delete this device?</p>
                 <div class="dialog-actions">
                     <button type="button" class="btn btn-secondary" onclick="closeDeleteConfirmDialog()">Cancel</button>
-                    <button type="button" class="btn btn-primary dialog-action-danger" onclick="confirmDeleteSelectedDevice()">Delete</button>
+                    <button type="button" class="btn btn-secondary btn-danger dialog-action-danger" onclick="confirmDeleteSelectedDevice()">Delete</button>
                 </div>
             </div>
         </div>
@@ -26347,8 +26493,8 @@
                 <h3 id="appConfirmTitle" class="upload-title">Confirm</h3>
                 <p id="appConfirmDetail" class="field-hint">Are you sure?</p>
                 <div class="dialog-actions">
-                    <button type="button" id="appConfirmOk" class="btn btn-primary" onclick="confirmAppConfirmDialog()">OK</button>
                     <button type="button" class="btn btn-secondary" onclick="closeAppConfirmDialog()">Cancel</button>
+                    <button type="button" id="appConfirmOk" class="btn btn-primary" onclick="confirmAppConfirmDialog()">OK</button>
                 </div>
             </div>
         </div>
@@ -26391,7 +26537,7 @@
                     <button type="button" id="interconnectPeerRePairBtn" class="btn btn-primary" onclick="rePairInterconnectPeerFromDialog()">Re pair</button>
                     <button type="button" id="interconnectPeerRePairNewBtn" class="btn btn-primary" onclick="rePairInterconnectPeerWithNewFromDialog()">Re-pair with new</button>
                     <button type="button" class="btn btn-secondary" onclick="closeInterconnectPeerDialog()">Close</button>
-                    <button type="button" id="interconnectPeerDeleteBtn" class="btn btn-secondary dialog-action-danger" onclick="deleteInterconnectPeerFromDialog()">Delete</button>
+                    <button type="button" id="interconnectPeerDeleteBtn" class="btn btn-secondary btn-danger dialog-action-danger" onclick="deleteInterconnectPeerFromDialog()">Delete</button>
                 </div>
             </div>
         </div>
@@ -26615,7 +26761,7 @@
         <p id="userDeleteConfirmDetail" class="field-hint"></p>
         <div class="dialog-actions">
             <button type="button" class="btn btn-secondary" onclick="closeUserDeleteConfirm()">Cancel</button>
-            <button type="button" class="btn btn-primary dialog-action-danger" onclick="confirmDeleteUser()">Delete</button>
+            <button type="button" class="btn btn-secondary btn-danger dialog-action-danger" onclick="confirmDeleteUser()">Delete</button>
         </div>
     </div>
 </div>
@@ -26727,7 +26873,7 @@
             <button type="button" id="cameraResolveBtn" class="btn btn-secondary" onclick="resolveCameraDialogOnvif()">Resolve</button>
             <button type="button" id="cameraTestBtn" class="btn btn-secondary" onclick="testCameraDialogSnapshots()">Test</button>
             <button type="button" class="btn btn-secondary" onclick="requestCloseCameraDialog()">Cancel</button>
-            <button type="button" id="cameraDeleteBtn" class="btn btn-secondary dialog-action-danger" hidden onclick="openCameraDeleteConfirm()">Delete</button>
+            <button type="button" id="cameraDeleteBtn" class="btn btn-secondary btn-danger dialog-action-danger" hidden onclick="openCameraDeleteConfirm()">Delete</button>
         </div>
     </div>
 </div>
@@ -26737,7 +26883,7 @@
         <p id="cameraDeleteConfirmDetail" class="field-hint"></p>
         <div class="dialog-actions">
             <button type="button" class="btn btn-secondary" onclick="closeCameraDeleteConfirm()">Cancel</button>
-            <button type="button" class="btn btn-primary dialog-action-danger" onclick="confirmDeleteCamera()">Delete</button>
+            <button type="button" class="btn btn-secondary btn-danger dialog-action-danger" onclick="confirmDeleteCamera()">Delete</button>
         </div>
     </div>
 </div>
@@ -26834,7 +26980,7 @@
         <p class="field-hint">Delete this automation permanently?</p>
         <div class="dialog-actions">
             <button type="button" class="btn btn-secondary" onclick="closeAutomationDeleteConfirm()">Cancel</button>
-            <button type="button" class="btn btn-primary dialog-action-danger" onclick="confirmDeleteAutomation()">Delete</button>
+            <button type="button" class="btn btn-secondary btn-danger dialog-action-danger" onclick="confirmDeleteAutomation()">Delete</button>
         </div>
     </div>
 </div>
@@ -26925,7 +27071,7 @@
                     onclick="chooseSceneGeometryImportFile()">Import</button>
             <button type="button" class="btn btn-primary" onclick="saveSceneDialog()">Save</button>
             <button type="button" class="btn btn-secondary" onclick="requestCloseSceneDialog()">Cancel</button>
-            <button type="button" id="sceneDeleteBtn" class="btn btn-secondary dialog-action-danger" hidden onclick="deleteSceneDialog()">Delete</button>
+            <button type="button" id="sceneDeleteBtn" class="btn btn-secondary btn-danger dialog-action-danger" hidden onclick="deleteSceneDialog()">Delete</button>
         </div>
     </div>
 </div>
@@ -27066,7 +27212,7 @@
             <button type="button" id="consoleImportBtn" class="btn btn-secondary btn-inline" onclick="chooseConsoleImportFile()">Import JSON</button>
             <button type="button" class="btn btn-primary" onclick="saveConsoleEditDialog()">Save</button>
             <button type="button" class="btn btn-secondary" onclick="requestCloseConsoleEditDialog()">Cancel</button>
-            <button type="button" class="btn btn-secondary dialog-action-danger" onclick="openConsoleDeleteConfirm()">Delete</button>
+            <button type="button" class="btn btn-secondary btn-danger dialog-action-danger" onclick="openConsoleDeleteConfirm()">Delete</button>
         </div>
     </div>
 </div>
@@ -27076,7 +27222,7 @@
         <p class="field-hint">Delete this console permanently?</p>
         <div class="dialog-actions">
             <button type="button" class="btn btn-secondary" onclick="closeConsoleDeleteConfirm()">Cancel</button>
-            <button type="button" class="btn btn-primary dialog-action-danger" onclick="confirmDeleteConsole()">Delete</button>
+            <button type="button" class="btn btn-secondary btn-danger dialog-action-danger" onclick="confirmDeleteConsole()">Delete</button>
         </div>
     </div>
 </div>
@@ -27256,7 +27402,7 @@
         <div class="dialog-actions">
             <button type="button" class="btn btn-primary" onclick="saveConsoleDeviceDialog()">Save</button>
             <button type="button" class="btn btn-secondary" onclick="requestCloseConsoleDeviceDialog()">Cancel</button>
-            <button type="button" id="consoleDeviceRemoveBtn" class="btn btn-secondary dialog-action-danger"
+            <button type="button" id="consoleDeviceRemoveBtn" class="btn btn-secondary btn-danger dialog-action-danger"
                     onclick="removeConsoleDeviceBinding()">Remove</button>
         </div>
     </div>
@@ -27297,7 +27443,7 @@
         <div class="dialog-actions">
             <button type="button" class="btn btn-primary" onclick="saveConsoleSpacerDialog()">Save</button>
             <button type="button" class="btn btn-secondary" onclick="requestCloseConsoleSpacerDialog()">Cancel</button>
-            <button type="button" class="btn btn-secondary dialog-action-danger" onclick="removeConsoleSpacerBinding()">Remove</button>
+            <button type="button" class="btn btn-secondary btn-danger dialog-action-danger" onclick="removeConsoleSpacerBinding()">Remove</button>
         </div>
     </div>
 </div>
@@ -27453,6 +27599,8 @@
     var paletteAutomations = [];
     var paletteScenes = [];
     var paletteConsoles = [];
+    var paletteConsoleDetails = [];
+    var palettePlaceConsoles = [];
     var paletteUsers = [];
     var paletteItemsCache = [];
     var paletteActiveIndex = 0;
@@ -27492,6 +27640,203 @@
         var hay = (item.label + " " + item.kind + " " + (item.keywords || "")).toLowerCase();
         return tokens.every(function (token) { return hay.indexOf(token) >= 0; });
     }
+    function paletteTrim(value) {
+        return value == null ? "" : String(value).trim();
+    }
+    function paletteJoinKeywords(parts) {
+        var seen = {};
+        var values = [];
+        (parts || []).forEach(function (part) {
+            var text = paletteTrim(part);
+            if (!text) { return; }
+            var key = text.toLowerCase();
+            if (seen[key]) { return; }
+            seen[key] = true;
+            values.push(text);
+        });
+        return values.join(" ");
+    }
+    function paletteIeeeKey(value) {
+        return String(value || "").toLowerCase().replace(/[^0-9a-f]/g, "");
+    }
+    function paletteFindDeviceByIeee(ieee) {
+        var wanted = paletteIeeeKey(ieee);
+        if (!wanted) { return null; }
+        for (var index = 0; index < paletteDevices.length; index++) {
+            var device = paletteDevices[index];
+            if (paletteIeeeKey(device && device.ieee) === wanted) { return device; }
+        }
+        return null;
+    }
+    function paletteFindById(list, key, value) {
+        var wanted = paletteTrim(value).toLowerCase();
+        if (!wanted) { return null; }
+        for (var index = 0; index < (list || []).length; index++) {
+            var row = list[index] || {};
+            if (paletteTrim(row[key]).toLowerCase() === wanted) { return row; }
+        }
+        return null;
+    }
+    function paletteConsoleIsInPlace(consoleId) {
+        var wanted = paletteTrim(consoleId);
+        if (!wanted) { return false; }
+        for (var index = 0; index < palettePlaceConsoles.length; index++) {
+            var row = palettePlaceConsoles[index] || {};
+            if (paletteTrim(row.id) === wanted) { return true; }
+        }
+        return false;
+    }
+    function paletteConsoleBindingItem(consoleRow, widgetTitle, binding, consoleTarget) {
+        if (!binding) { return null; }
+        var consoleName = paletteTrim(consoleRow.name || consoleRow.id);
+        var title = paletteTrim(binding.title);
+        var targetName = "";
+        var kind = "Console content";
+        if (binding.spacer) {
+            targetName = paletteTrim(binding.text || binding.title);
+            title = "";
+            kind = "Console text";
+        } else if (paletteTrim(binding.automation)) {
+            targetName = paletteTrim(binding.automation);
+            kind = "Console automation";
+        } else {
+            var device = paletteFindDeviceByIeee(binding.ieee);
+            var deviceName = device ? paletteTrim(device.name || device.friendlyName) : "";
+            targetName = deviceName || paletteTrim(binding.ieee);
+            kind = "Console device";
+        }
+        var label = title && targetName && title.toLowerCase() !== targetName.toLowerCase()
+            ? (title + " · " + targetName)
+            : (title || targetName);
+        if (!label || !consoleName) { return null; }
+        return {
+            label: label,
+            kind: kind + " · " + consoleName,
+            keywords: paletteJoinKeywords([
+                consoleName,
+                widgetTitle,
+                title,
+                targetName,
+                binding.automation,
+                binding.ieee
+            ]),
+            section: "consoles",
+            consoleRow: consoleRow,
+            consoleTarget: consoleTarget || null,
+            icon: "monitor-dashboard",
+            priority: 300
+        };
+    }
+    function paletteConsoleContentItems() {
+        var items = [];
+        if (!paletteSectionVisible("consoles")) { return items; }
+        var seen = {};
+        function pushItem(item) {
+            if (!item) { return; }
+            var key = String(item.kind || "") + "|" + String(item.label || "") + "|" + String(item.keywords || "");
+            if (seen[key]) { return; }
+            seen[key] = true;
+            items.push(item);
+        }
+        (paletteConsoleDetails || []).forEach(function (consoleRow) {
+            if (!consoleRow || typeof consoleRow !== "object") { return; }
+            var consoleName = paletteTrim(consoleRow.name || consoleRow.id);
+            if (!consoleName) { return; }
+            var widgets = Array.isArray(consoleRow.widgets) ? consoleRow.widgets : [];
+            widgets.forEach(function (widget, widgetIndex) {
+                if (!widget || widget.spacer) { return; }
+                var widgetTitle = paletteTrim(widget.title);
+                if (widgetTitle) {
+                    pushItem({
+                        label: widgetTitle,
+                        kind: "Console widget · " + consoleName,
+                        keywords: paletteJoinKeywords([consoleName, widgetTitle, "widget"]),
+                        section: "consoles",
+                        consoleRow: consoleRow,
+                        consoleTarget: { widgetIndex: widgetIndex },
+                        icon: "monitor-dashboard",
+                        priority: 300
+                    });
+                }
+                var bindings = Array.isArray(widget.devices) ? widget.devices : [];
+                bindings.forEach(function (binding, bindingIndex) {
+                    pushItem(paletteConsoleBindingItem(
+                        consoleRow,
+                        widgetTitle,
+                        binding,
+                        { widgetIndex: widgetIndex, bindingIndex: bindingIndex }
+                    ));
+                });
+                var rows = Array.isArray(widget.compositeRows) ? widget.compositeRows : [];
+                rows.forEach(function (row, rowIndex) {
+                    var cells = row && Array.isArray(row.cells) ? row.cells : [];
+                    cells.forEach(function (cell, cellIndex) {
+                        if (!cell) { return; }
+                        var cellTarget = {
+                            widgetIndex: widgetIndex,
+                            rowIndex: rowIndex,
+                            cellIndex: cellIndex
+                        };
+                        if (cell.content === "text") {
+                            var text = paletteTrim(cell.text);
+                            if (text) {
+                                pushItem({
+                                    label: text,
+                                    kind: "Console text · " + consoleName,
+                                    keywords: paletteJoinKeywords([consoleName, widgetTitle, text]),
+                                    section: "consoles",
+                                    consoleRow: consoleRow,
+                                    consoleTarget: cellTarget,
+                                    icon: "text-box-outline",
+                                    priority: 300
+                                });
+                            }
+                        } else if (cell.content === "device") {
+                            pushItem(paletteConsoleBindingItem(
+                                consoleRow,
+                                widgetTitle,
+                                cell.binding,
+                                cellTarget
+                            ));
+                        } else if (cell.content === "camera") {
+                            var camera = paletteFindById(paletteCameras, "id", cell.cameraId);
+                            var cameraName = camera ? paletteTrim(camera.name) : "";
+                            var cameraLabel = cameraName || paletteTrim(cell.cameraId);
+                            if (cameraLabel) {
+                                pushItem({
+                                    label: cameraLabel,
+                                    kind: "Console camera · " + consoleName,
+                                    keywords: paletteJoinKeywords([consoleName, widgetTitle, cameraName, cell.cameraId]),
+                                    section: "consoles",
+                                    consoleRow: consoleRow,
+                                    consoleTarget: cellTarget,
+                                    icon: "cctv",
+                                    priority: 300
+                                });
+                            }
+                        } else if (cell.content === "scene") {
+                            var scene = paletteFindById(paletteScenes, "id", cell.sceneId);
+                            var sceneName = scene ? paletteTrim(scene.name) : "";
+                            var sceneLabel = sceneName || paletteTrim(cell.sceneId);
+                            if (sceneLabel) {
+                                pushItem({
+                                    label: sceneLabel,
+                                    kind: "Console scene · " + consoleName,
+                                    keywords: paletteJoinKeywords([consoleName, widgetTitle, sceneName, cell.sceneId]),
+                                    section: "consoles",
+                                    consoleRow: consoleRow,
+                                    consoleTarget: cellTarget,
+                                    icon: "palette",
+                                    priority: 300
+                                });
+                            }
+                        }
+                    });
+                });
+            });
+        });
+        return items;
+    }
     function paletteItems(query) {
         var tokens = paletteTokens(query);
         var q = String(query || "").trim().toLowerCase();
@@ -27518,8 +27863,11 @@
             items.push({ label: scene.name || scene.id, kind: "Scene", section: "scenes", scene: scene, icon: "palette", priority: 25 });
         });
         (paletteConsoles || []).forEach(function (consoleRow) {
-            items.push({ label: consoleRow.name || consoleRow.id, kind: "Console", section: "consoles", consoleRow: consoleRow, icon: "monitor-dashboard", priority: 25 });
+            items.push({ label: consoleRow.name || consoleRow.id, kind: "Console", section: "consoles", consoleRow: consoleRow, icon: "monitor-dashboard", priority: 300 });
         });
+        if (tokens.length > 0) {
+            paletteConsoleContentItems().forEach(function (item) { items.push(item); });
+        }
         (paletteUsers || []).forEach(function (user) {
             if (!user || !user.userName) { return; }
             items.push({ label: user.userName, kind: "User", section: "security", user: user, icon: "account", priority: 20 });
@@ -27592,7 +27940,26 @@
         if (item.camera) { showMainSection("cameras"); window.setTimeout(function () { if (typeof window.openCameraDialog === "function") { window.openCameraDialog(item.camera.id); } }, 500); return; }
         if (item.automation) { showMainSection("automation"); window.setTimeout(function () { if (typeof window.openAutomationEditDialog === "function") { window.openAutomationEditDialog(item.automation.name); } }, 500); return; }
         if (item.scene) { showMainSection("scenes"); window.setTimeout(function () { if (typeof window.openSceneDialog === "function") { window.openSceneDialog(item.scene.id); } }, 500); return; }
-        if (item.consoleRow) { showMainSection("consoles"); window.setTimeout(function () { if (typeof window.openConsoleEditDialog === "function") { window.openConsoleEditDialog(item.consoleRow.id); } }, 500); return; }
+        if (item.consoleRow) {
+            var consoleId = item.consoleRow.id;
+            if (paletteConsoleIsInPlace(consoleId)
+                && typeof placeNavigateToConsoleElement === "function") {
+                placeNavigateToConsoleElement(consoleId, item.consoleTarget || null).then(function (navigated) {
+                    if (!navigated) {
+                        showMainSection("consoles");
+                        window.setTimeout(function () {
+                            if (typeof window.openConsoleEditDialog === "function") {
+                                window.openConsoleEditDialog(consoleId);
+                            }
+                        }, 500);
+                    }
+                });
+                return;
+            }
+            showMainSection("consoles");
+            window.setTimeout(function () { if (typeof window.openConsoleEditDialog === "function") { window.openConsoleEditDialog(consoleId); } }, 500);
+            return;
+        }
         if (item.user) { showMainSection("security"); window.setTimeout(function () { if (typeof window.openUserDialog === "function") { window.openUserDialog(item.user); } }, 500); return; }
         showMainSection(item.section);
         if (item.systemTab) { window.setTimeout(function () { if (typeof window.showSystemTab === "function") { window.showSystemTab(item.systemTab); } }, 60); }
@@ -27610,7 +27977,9 @@
             getJSON("/api/automations"),
             getJSON("/api/scenes"),
             getJSON("/api/consoles"),
-            getJSON("/api/users")
+            getJSON("/api/users"),
+            getJSON("/api/consoles/search"),
+            getJSON("/api/consoles/mine")
         ]).then(function (rows) {
             if (token !== paletteLoadToken) { return; }
             paletteDevices = Array.isArray(rows[0]) ? rows[0] : [];
@@ -27619,6 +27988,8 @@
             paletteScenes = Array.isArray(rows[3]) ? rows[3] : [];
             paletteConsoles = Array.isArray(rows[4]) ? rows[4] : [];
             paletteUsers = Array.isArray(rows[5]) ? rows[5] : [];
+            paletteConsoleDetails = Array.isArray(rows[6]) ? rows[6] : [];
+            palettePlaceConsoles = Array.isArray(rows[7]) ? rows[7] : [];
             var palette = document.getElementById("atlasPalette");
             if (palette && !palette.hidden) { renderPalette(currentPaletteQuery()); }
         });
@@ -28292,6 +28663,10 @@
         "More actions": "Ещё действия",
         "Device status filter": "Фильтр состояния устройств",
         "Search devices": "Поиск устройств",
+        "Search on extenders": "Поиск на расширителях",
+        "Searching on extenders… put the device in join mode.": "Поиск на расширителях… переведите устройство в режим подключения.",
+        "Searching on extenders… put the device in join mode. Select a row to add.": "Поиск на расширителях… переведите устройство в режим подключения. Выберите строку и нажмите «Добавить».",
+        "No paired Extenders": "Нет привязанных расширителей",
         "No devices match this view.": "Нет устройств по этому фильтру.",
         "Path": "Путь",
         "Direct": "Напрямую",

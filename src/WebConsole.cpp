@@ -425,6 +425,7 @@ void WebConsole::begin() {
     );
     server.on("/api/consoles/item", HTTP_GET, [this](AsyncWebServerRequest *request) { handleConsoleGet(request); });
     server.on("/api/consoles/store", HTTP_GET, [this](AsyncWebServerRequest *request) { handleConsolesStoreGet(request); });
+    server.on("/api/consoles/search", HTTP_GET, [this](AsyncWebServerRequest *request) { handleConsolesSearchGet(request); });
     server.on(
         "/api/consoles/restore",
         HTTP_POST,
@@ -1654,6 +1655,17 @@ void WebConsole::handleConsolesGet(AsyncWebServerRequest *request) {
 }
 
 void WebConsole::handleConsolesStoreGet(AsyncWebServerRequest *request) {
+    if (!requireEditConsoles(request, nullptr)) {
+        return;
+    }
+    if (consoleStore == nullptr) {
+        request->send(500, "text/plain", "Consoles unavailable");
+        return;
+    }
+    sendJsonDocument(request, consoleStore->listFullJson());
+}
+
+void WebConsole::handleConsolesSearchGet(AsyncWebServerRequest *request) {
     if (!requireEditConsoles(request, nullptr)) {
         return;
     }
@@ -6214,13 +6226,19 @@ void WebConsole::handleDevicesSearchPost(AsyncWebServerRequest *request) {
         request->send(403, "text/plain", "Forbidden");
         return;
     }
-    if (startSearch == nullptr || !startSearch()) {
-        LOGGER.warning("Device search did not start");
+    bool extendersOnly = false;
+    extractJsonBool(body.c_str(), "extendersOnly", extendersOnly);
+    if (startSearch == nullptr || !startSearch(extendersOnly)) {
+        LOGGER.warning(extendersOnly ? "Extender search did not start" : "Device search did not start");
+        if (extendersOnly) {
+            request->send(400, "text/plain", "No paired Extenders");
+            return;
+        }
         request->send(500, "text/plain", "Slave is not ready for pairing");
         return;
     }
-    LOGGER.info("Device search started");
-    request->send(200, "text/plain", "Search started");
+    LOGGER.info(extendersOnly ? "Extender search started" : "Device search started");
+    request->send(200, "text/plain", extendersOnly ? "Extender search started" : "Search started");
 }
 
 void WebConsole::handleDevicesStoreGet(AsyncWebServerRequest *request) {

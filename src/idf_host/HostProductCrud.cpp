@@ -365,6 +365,17 @@ static esp_err_t handleConsoleGet(httpd_req_t *request) {
     return sendJsonBuffer(request, store->consoleFullJson(console));
 }
 
+static esp_err_t handleConsolesSearchGet(httpd_req_t *request) {
+    const UserRecord *user = nullptr;
+    if (!requireUser(request, &user, false)) return ESP_OK;
+    if (user == nullptr || (!user->isAdmin && !user->editConsoles)) {
+        return sendText(request, "403 Forbidden", "text/plain", "Forbidden");
+    }
+    ConsoleStore *store = hostProductConsoleStore();
+    if (store == nullptr) return sendText(request, "500 Internal Server Error", "text/plain", "Consoles unavailable");
+    return sendJsonBuffer(request, store->listFullJson());
+}
+
 static esp_err_t handleConsolePut(httpd_req_t *request) {
     PsramJsonBuffer body;
     if (!readBodyPsram(request, &body)) return ESP_OK;
@@ -1153,6 +1164,8 @@ static esp_err_t handleDevicesPost(httpd_req_t *request) {
     int parsedRouterId = 0;
     if (extractJsonInt(body.c_str(), "routerId", parsedRouterId) && parsedRouterId >= 0) {
         entry->routerId = (uint32_t)parsedRouterId;
+    } else if (!isEdit && transport != DeviceTransportMqtt) {
+        entry->routerId = hostDeviceSearchRouterIdForIeee(ieee);
     } else if (isEdit && existing != nullptr) {
         entry->routerId = existing->routerId;
     } else {
@@ -1175,6 +1188,7 @@ static esp_err_t handleDevicesPost(httpd_req_t *request) {
     if (historyStore != nullptr) {
         historyStore->syncSeriesFromDevices(deviceMap);
     }
+    hostDeviceSearchForgetIeee(ieee);
     hostHttpNotifyDeviceLiveChanged(ieee);
     return sendText(request, "200 OK", "text/plain", "Saved");
 }
@@ -1501,12 +1515,17 @@ static esp_err_t handleDevicesSearchPost(httpd_req_t *request) {
     if (user != nullptr && !user->isAdmin && !user->addDevices) {
         return sendText(request, "403 Forbidden", "text/plain", "Forbidden");
     }
-    if (!hostDeviceSearchStart()) {
-        LOGGER.warning("Device search did not start");
+    bool extendersOnly = false;
+    extractJsonBool(body.c_str(), "extendersOnly", extendersOnly);
+    if (!hostDeviceSearchStart(extendersOnly)) {
+        LOGGER.warning(extendersOnly ? "Extender search did not start" : "Device search did not start");
+        if (extendersOnly) {
+            return sendText(request, "400 Bad Request", "text/plain", "No paired Extenders");
+        }
         return sendText(request, "500 Internal Server Error", "text/plain", "Slave is not ready for pairing");
     }
-    LOGGER.info("Device search started");
-    return sendText(request, "200 OK", "text/plain", "Search started");
+    LOGGER.info(extendersOnly ? "Extender search started" : "Device search started");
+    return sendText(request, "200 OK", "text/plain", extendersOnly ? "Extender search started" : "Search started");
 }
 
 static esp_err_t handleDevicesSearchStopPost(httpd_req_t *request) {
@@ -1972,6 +1991,7 @@ void hostProductRegisterCrudRoutes(httpd_handle_t server) {
     registerUri(server, "/api/consoles", HTTP_POST, handleConsolesPost);
     registerUri(server, "/api/consoles", HTTP_DELETE, handleConsoleDelete);
     registerUri(server, "/api/consoles/item", HTTP_GET, handleConsoleGet);
+    registerUri(server, "/api/consoles/search", HTTP_GET, handleConsolesSearchGet);
     registerUri(server, "/api/consoles/update", HTTP_POST, handleConsolePut);
     registerUri(server, "/api/consoles/run-action", HTTP_POST, handleConsolesRunActionPost);
 
