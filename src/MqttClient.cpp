@@ -9,6 +9,13 @@
 #include <stdio.h>
 #include <string.h>
 
+namespace {
+struct MqttReceiveLedGuard {
+    MqttReceiveLedGuard() { STATUS_RGB.beginMqttReceive(); }
+    ~MqttReceiveLedGuard() { STATUS_RGB.endMqttReceive(); }
+};
+}
+
 MqttClient::MqttClient(SettingsManager *settingsManager, DeviceTopicMap *topicMap)
     : settingsManager(settingsManager), topicMap(topicMap), client(nullptr) {
     client = new PubSubClient(wifiClient);
@@ -87,6 +94,7 @@ void MqttClient::reloadFromSettings() {
 }
 
 void MqttClient::onMessage(char *topic, byte *payload, unsigned int length) {
+    MqttReceiveLedGuard receiveLedGuard;
     // PubSubClient can underflow the payload length on a truncated PUBLISH after a
     // TCP reset; walking that length into ROM (e.g. 0x40000000) panics the host.
     static constexpr unsigned int kMaxPayloadBytes = 386;
@@ -110,7 +118,6 @@ void MqttClient::onMessage(char *topic, byte *payload, unsigned int length) {
         body.concat(reinterpret_cast<const char *>(payload), length);
     }
     LOGGER.debug("MQTT " + String(topic) + " = " + body);
-    STATUS_RGB.pulseMqttCommandReceived();
     if (messageHandler != nullptr) {
         messageHandler(topic, body.c_str());
     }

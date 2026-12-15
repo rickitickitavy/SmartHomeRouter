@@ -1112,6 +1112,7 @@
             stopSessionWatch();
             stopDevicesLive();
             stopConsolesLive();
+            closeWebConnectionsDialog();
             stopStatusPolling();
             applyThemeToDocument("dark");
             document.getElementById("userShell").hidden = true;
@@ -1280,6 +1281,7 @@
                     captureConsolePanelScroll(panelsHost);
             }
             showingAccountTab = false;
+            closeWebConnectionsDialog();
             stopStatusPolling();
             activeConsoleIndex = index;
             renderConsoleTabs();
@@ -1836,6 +1838,114 @@
             statusPollTimer = window.setInterval(refreshGatewayStatus, 2000);
         }
 
+        var webConnectionsPollTimer = null;
+        var webConnectionsFetchInFlight = false;
+
+        function setWebConnectionsError(message) {
+            var error = document.getElementById("webConnectionsError");
+            if (!error) {
+                return;
+            }
+            if (message) {
+                error.hidden = false;
+                error.textContent = message;
+            } else {
+                error.hidden = true;
+                error.textContent = "";
+            }
+        }
+
+        function renderWebConnections(connections) {
+            var body = document.getElementById("webConnectionsTableBody");
+            var table = document.getElementById("webConnectionsTable");
+            var empty = document.getElementById("webConnectionsEmpty");
+            if (!body) {
+                return;
+            }
+            body.textContent = "";
+            var list = Array.isArray(connections) ? connections : [];
+            if (!list.length) {
+                if (table) {
+                    table.hidden = true;
+                }
+                if (empty) {
+                    empty.hidden = false;
+                }
+                return;
+            }
+            if (table) {
+                table.hidden = false;
+            }
+            if (empty) {
+                empty.hidden = true;
+            }
+            for (var index = 0; index < list.length; index++) {
+                var item = list[index] || {};
+                var row = document.createElement("tr");
+                var cells = [
+                    item.ip != null && item.ip !== "" ? String(item.ip) : "—",
+                    item.port != null ? String(item.port) : "—",
+                    item.kind === "websocket" ? "WebSocket" : "HTTP",
+                    item.route != null && item.route !== "" ? String(item.route) : "/"
+                ];
+                for (var cellIndex = 0; cellIndex < cells.length; cellIndex++) {
+                    var cell = document.createElement("td");
+                    cell.textContent = cells[cellIndex];
+                    row.appendChild(cell);
+                }
+                body.appendChild(row);
+            }
+        }
+
+        function loadWebConnections() {
+            if (webConnectionsFetchInFlight) {
+                return;
+            }
+            webConnectionsFetchInFlight = true;
+            fetch("/api/web-connections", { cache: "no-store" }).then(function (response) {
+                if (!response.ok) {
+                    throw new Error("HTTP " + response.status);
+                }
+                return response.json();
+            }).then(function (data) {
+                setWebConnectionsError("");
+                renderWebConnections(data && data.connections);
+            }).catch(function (error) {
+                setWebConnectionsError(
+                    "Could not load active web connections"
+                    + (error && error.message ? ": " + error.message : "")
+                );
+            }).then(function () {
+                webConnectionsFetchInFlight = false;
+            });
+        }
+
+        function openWebConnectionsDialog() {
+            var dialog = document.getElementById("webConnectionsDialog");
+            if (!dialog) {
+                return;
+            }
+            setWebConnectionsError("");
+            dialog.hidden = false;
+            loadWebConnections();
+            if (webConnectionsPollTimer == null) {
+                webConnectionsPollTimer = window.setInterval(loadWebConnections, 2000);
+            }
+        }
+
+        function closeWebConnectionsDialog() {
+            var dialog = document.getElementById("webConnectionsDialog");
+            if (dialog) {
+                dialog.hidden = true;
+            }
+            if (webConnectionsPollTimer != null) {
+                window.clearInterval(webConnectionsPollTimer);
+                webConnectionsPollTimer = null;
+            }
+            webConnectionsFetchInFlight = false;
+            setWebConnectionsError("");
+        }
+
         function appendStatusRow(group, labelText, valueId, rowId) {
             var row = document.createElement("div");
             row.className = "status-row";
@@ -1967,6 +2077,25 @@
                 ["Total inbound connections", "statusTotalInboundConnections"],
                 ["Total outbound connections", "statusTotalOutboundConnections"]
             ]);
+            var webConnectionsValue = stack.querySelector("#statusWebActiveConnections");
+            var webConnectionsRow = webConnectionsValue && webConnectionsValue.closest
+                ? webConnectionsValue.closest(".status-row")
+                : null;
+            if (webConnectionsRow) {
+                webConnectionsRow.classList.add("status-row-clickable");
+                webConnectionsRow.setAttribute("role", "button");
+                webConnectionsRow.setAttribute("tabindex", "0");
+                webConnectionsRow.setAttribute("aria-label", "Web active connections");
+                webConnectionsRow.addEventListener("click", function () {
+                    openWebConnectionsDialog();
+                });
+                webConnectionsRow.addEventListener("keydown", function (event) {
+                    if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        openWebConnectionsDialog();
+                    }
+                });
+            }
             appendStatusGroup(stack, "E-mail", [
                 ["Status", "statusEmailStatus"],
                 ["Time from last check", "statusEmailLastCheck"],
@@ -5281,20 +5410,36 @@
                     || devicesLiveSocket.readyState === WebSocket.CONNECTING)) {
                 return;
             }
+            if (devicesLiveSocket != null) {
+                var staleSocket = devicesLiveSocket;
+                staleSocket.onopen = null;
+                staleSocket.onmessage = null;
+                staleSocket.onclose = null;
+                try { staleSocket.close(); } catch (closeError) {}
+                devicesLiveSocket = null;
+            }
             var protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
             var socket = new WebSocket(protocol + "//" + window.location.host + "/ws/devices");
             devicesLiveSocket = socket;
             refreshConnectionOverlay();
             socket.onopen = function () {
-                if (devicesLiveSocket === socket) {
-                    devicesLiveLiveness.bind(socket);
+                if (devicesLiveSocket !== socket) {
+                    socket.close();
+                    return;
                 }
+                devicesLiveLiveness.bind(socket);
                 refreshConnectionOverlay();
             };
             socket.onmessage = function (event) {
+                if (devicesLiveSocket !== socket) {
+                    return;
+                }
                 applyDevicesLiveMessage(event.data);
             };
             socket.onclose = function () {
+                if (devicesLiveSocket !== socket) {
+                    return;
+                }
                 devicesLiveLiveness.stop();
                 devicesLiveSocket = null;
                 if (!devicesLiveWanted || firmwareRebootWaitActive) {
@@ -5359,20 +5504,36 @@
                     || consolesLiveSocket.readyState === WebSocket.CONNECTING)) {
                 return;
             }
+            if (consolesLiveSocket != null) {
+                var staleSocket = consolesLiveSocket;
+                staleSocket.onopen = null;
+                staleSocket.onmessage = null;
+                staleSocket.onclose = null;
+                try { staleSocket.close(); } catch (closeError) {}
+                consolesLiveSocket = null;
+            }
             var protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
             var socket = new WebSocket(protocol + "//" + window.location.host + "/ws/consoles");
             consolesLiveSocket = socket;
             refreshConnectionOverlay();
             socket.onopen = function () {
-                if (consolesLiveSocket === socket) {
-                    consolesLiveLiveness.bind(socket);
+                if (consolesLiveSocket !== socket) {
+                    socket.close();
+                    return;
                 }
+                consolesLiveLiveness.bind(socket);
                 refreshConnectionOverlay();
             };
             socket.onmessage = function (event) {
+                if (consolesLiveSocket !== socket) {
+                    return;
+                }
                 applyConsolesLiveMessage(event.data);
             };
             socket.onclose = function () {
+                if (consolesLiveSocket !== socket) {
+                    return;
+                }
                 consolesLiveLiveness.stop();
                 consolesLiveSocket = null;
                 if (!consolesLiveWanted || firmwareRebootWaitActive) {
@@ -5479,6 +5640,10 @@
                 return;
             }
             var overlayId = event.currentTarget && event.currentTarget.id;
+            if (overlayId === "webConnectionsDialog") {
+                closeWebConnectionsDialog();
+                return;
+            }
             if (overlayId === "historyChartOverlay") {
                 closeHistoryChart();
                 return;
@@ -5501,6 +5666,16 @@
             for (overlayIndex = 0; overlayIndex < overlays.length; overlayIndex++) {
                 overlays[overlayIndex].addEventListener("mousedown", onDialogOverlayPointerDown);
             }
+            document.addEventListener("keydown", function (event) {
+                if (event.key !== "Escape" && event.key !== "Esc") {
+                    return;
+                }
+                var dialog = document.getElementById("webConnectionsDialog");
+                if (dialog && !dialog.hidden) {
+                    event.preventDefault();
+                    closeWebConnectionsDialog();
+                }
+            });
             applyThemeToDocument("dark");
             document.addEventListener("visibilitychange", function () {
                 if (document.visibilityState === "visible") {
@@ -5573,6 +5748,30 @@
     </div>
 </div>
 
+        <div id="webConnectionsDialog" class="dialog-overlay" hidden>
+            <div class="dialog-panel web-connections-dialog-panel" role="dialog" aria-label="Web active connections">
+                <h3 class="upload-title">Web active connections</h3>
+                <p class="field-hint">Remote endpoints currently connected to the web console.</p>
+                <div class="dialog-scroll">
+                    <table id="webConnectionsTable" class="data-table web-connections-table">
+                        <thead>
+                            <tr>
+                                <th>Remote IP</th>
+                                <th>Port</th>
+                                <th>Type</th>
+                                <th>Route</th>
+                            </tr>
+                        </thead>
+                        <tbody id="webConnectionsTableBody"></tbody>
+                    </table>
+                </div>
+                <p id="webConnectionsEmpty" class="field-hint" hidden>No active web connections.</p>
+                <p id="webConnectionsError" class="save-error" hidden></p>
+                <div class="dialog-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeWebConnectionsDialog()">Close</button>
+                </div>
+            </div>
+        </div>
     <div id="historyChartOverlay" class="dialog-overlay dialog-overlay-front" hidden>
         <div class="dialog-panel" role="dialog" aria-label="History">
             <h2 id="historyChartTitle">History</h2>
@@ -6125,6 +6324,11 @@
         "Current mode": "Текущий режим",
         "Active topics": "Активные топики",
         "Web active connections": "Активные веб-подключения",
+        "Remote IP": "Удалённый IP",
+        "Route": "Маршрут",
+        "Remote endpoints currently connected to the web console.": "Удалённые устройства, подключённые к веб-консоли.",
+        "No active web connections.": "Нет активных веб-подключений.",
+        "Could not load active web connections": "Не удалось загрузить активные веб-подключения",
         "Zigbee packets sent": "Пакетов Zigbee отправлено",
         "MQTT packets sent": "Пакетов MQTT отправлено",
         "Zigbee packets received": "Пакетов Zigbee получено",

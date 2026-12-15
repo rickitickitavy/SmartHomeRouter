@@ -1,4 +1,5 @@
 #include "Defines.h"
+#include "Arduino.h"
 #include "FirmwareOta.h"
 #include "HostDeviceCommand.h"
 #include "HostDeviceSearch.h"
@@ -204,6 +205,14 @@ static void hostServiceTask(void * /*argument*/) {
 }
 
 extern "C" void app_main(void) {
+    // Port initialization in code: same shared console speed as the C6 slave and
+    // Arduino reference entry (P4 has both USB Serial and CH343 UART0 paths).
+    Serial.begin(SERIAL_CONSOLE_BAUD);
+    Serial.setTxTimeoutMs(20);
+#if defined(BOARD_HOST_P4)
+    Serial0.begin(SERIAL_CONSOLE_BAUD);
+#endif
+
     // Must run before slave reset and filesystem bring-up so slow/failing init
     // cannot destroy the retained record.
     hostForensicsEarlyInit();

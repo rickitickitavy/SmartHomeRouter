@@ -48,6 +48,7 @@ void applyNtpTimeZoneFromSettings() {
 // restarted and missed the shared-settings push; replay the hello so Main pushes
 // the Main-owned settings again (same `just_booted` / `variable` exchanges).
 uint32_t s_mainReconnectPendingSinceMs = 0;
+bool s_mainReconnectHelloQueued = false;
 
 // Main-owned shared settings pushed by a paired Main through `variable` exchanges.
 void applyInterconnectVariable(const char *name, const char *value) {
@@ -58,7 +59,12 @@ void applyInterconnectVariable(const char *name, const char *value) {
     if (strcmp(name, "zigbeeChannel") == 0) {
         const int channel = atoi(value);
         if (channel >= 11 && channel <= 26) {
-            settings->getSettings()->zigbee.channel = (uint8_t)channel;
+            GlobalSettings *global = settings->getSettings();
+            const uint8_t next = (uint8_t)channel;
+            if (global->zigbee.channel == next) {
+                return;
+            }
+            global->zigbee.channel = next;
             settings->saveMain(false);
             s_zigbeeApplyPending = true;
         }
@@ -67,7 +73,11 @@ void applyInterconnectVariable(const char *name, const char *value) {
     if (strcmp(name, "checkAliveSec") == 0 && s_router != nullptr && s_router->store() != nullptr) {
         const int sec = atoi(value);
         if (sec >= INTERCONNECT_CHECK_ALIVE_MIN_SEC && sec <= INTERCONNECT_CHECK_ALIVE_MAX_SEC) {
-            s_router->store()->settingsMutable().checkAliveSec = (uint16_t)sec;
+            const uint16_t next = (uint16_t)sec;
+            if (s_router->store()->settings().checkAliveSec == next) {
+                return;
+            }
+            s_router->store()->settingsMutable().checkAliveSec = next;
             s_router->store()->requestPersist();
         }
         return;
@@ -75,20 +85,23 @@ void applyInterconnectVariable(const char *name, const char *value) {
     if (strcmp(name, "permitJoinOnBootSec") == 0) {
         const int sec = atoi(value);
         if (sec >= 0 && sec <= 254) {
-            settings->getSettings()->zigbee.permitJoinOnBootSec = (uint8_t)sec;
-            settings->saveMain(false);
+            GlobalSettings *global = settings->getSettings();
+            const uint8_t next = (uint8_t)sec;
+            if (global->zigbee.permitJoinOnBootSec != next) {
+                global->zigbee.permitJoinOnBootSec = next;
+                settings->saveMain(false);
+            }
             // Keep the slave permit-join source in sync without a radio reset.
-            INTER_CHIP_HOST.setSettingsSource(
-                settings->getSettings()->zigbee.channel,
-                (uint8_t)sec
-            );
+            INTER_CHIP_HOST.setSettingsSource(global->zigbee.channel, next);
         }
         return;
     }
     if (strcmp(name, "timeZoneUtcOffsetMin") == 0) {
-        settings->setTimeZoneUtcOffsetMin(
-            SettingsManager::clampTimeZoneUtcOffsetMin(atoi(value))
-        );
+        const int16_t next = SettingsManager::clampTimeZoneUtcOffsetMin(atoi(value));
+        if (settings->timeZoneUtcOffsetMin() == next) {
+            return;
+        }
+        settings->setTimeZoneUtcOffsetMin(next);
         settings->saveMain(false);
         applyNtpTimeZoneFromSettings();
     }
@@ -127,6 +140,10 @@ void hostInterconnectMainBegin(void) {
     });
     s_router->setApplyZigbeeChannelHandler([](uint8_t channel) {
         if (channel < 11 || channel > 26) {
+            return;
+        }
+        SettingsManager *settings = hostProductSettingsManager();
+        if (settings != nullptr && settings->getSettings()->zigbee.channel == channel) {
             return;
         }
         // Same apply path as a zigbeeChannel `variable`: slave settings + radio reset.
@@ -278,15 +295,20 @@ void hostInterconnectMainPumpPending(void) {
         && s_router->store()->settings().hasMain) {
         if (s_router->store()->settings().mainOnline) {
             s_mainReconnectPendingSinceMs = 0;
-        } else if (s_mainReconnectPendingSinceMs == 0) {
-            s_mainReconnectPendingSinceMs = hostInterconnectNowMs();
-        } else {
-            const uint32_t nowMs = hostInterconnectNowMs();
-            if ((uint32_t)(nowMs - s_mainReconnectPendingSinceMs) >= INTERCONNECT_MAIN_RECONNECT_PUSH_MS) {
-                // Main is alive again: replay Main-owned settings so a restarted Main
-                // re-applies them even if its own boot push was missed.
-                s_mainReconnectPendingSinceMs = 0;
-                s_router->maybeSendJustBooted(true);
+            s_mainReconnectHelloQueued = false;
+        } else if (!s_mainReconnectHelloQueued) {
+            if (s_mainReconnectPendingSinceMs == 0) {
+                s_mainReconnectPendingSinceMs = hostInterconnectNowMs();
+            } else {
+                const uint32_t nowMs = hostInterconnectNowMs();
+                if ((uint32_t)(nowMs - s_mainReconnectPendingSinceMs) >= INTERCONNECT_MAIN_RECONNECT_PUSH_MS) {
+                    // Main is alive again: replay Main-owned settings so a restarted Main
+                    // re-applies them even if its own boot push was missed.
+                    s_mainReconnectPendingSinceMs = 0;
+                    if (s_router->maybeSendJustBooted(true)) {
+                        s_mainReconnectHelloQueued = true;
+                    }
+                }
             }
         }
     }
