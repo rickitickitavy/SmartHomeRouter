@@ -1113,6 +1113,7 @@
             stopDevicesLive();
             stopConsolesLive();
             closeWebConnectionsDialog();
+            resetUserSearchForLogin();
             stopStatusPolling();
             applyThemeToDocument("dark");
             document.getElementById("userShell").hidden = true;
@@ -1163,10 +1164,12 @@
                 return;
             }
             signedInUser = user;
+            userSearchVisible = readUserSearchPreference(user);
             connectionHttpOk = true;
             hideConnectionOverlay();
             document.getElementById("loginOverlay").hidden = true;
             document.getElementById("userShell").hidden = false;
+            updateUserSearchVisibility();
             applyThemeToDocument(user && user.theme);
             startSessionWatch();
             loadUserConsoles();
@@ -1264,6 +1267,7 @@
                 } else {
                     renderConsoleTabs();
                 }
+                refreshUserSearchIfOpen();
             }).catch(function () {
                 assignedConsoles = [];
                 if (showingAccountTab) {
@@ -1271,6 +1275,7 @@
                 } else {
                     renderConsoleTabs();
                 }
+                refreshUserSearchIfOpen();
             });
         }
 
@@ -2151,6 +2156,23 @@
             langRow.appendChild(langBtn);
             langField.appendChild(langRow);
             panel.appendChild(langField);
+            var searchField = document.createElement("div");
+            searchField.className = "field";
+            var searchCheck = document.createElement("div");
+            searchCheck.className = "field-check";
+            var searchBox = document.createElement("input");
+            searchBox.type = "checkbox";
+            searchBox.id = "userShowSearch";
+            searchBox.checked = !!userSearchVisible;
+            searchBox.onchange = function () {
+                setUserSearchVisible(searchBox.checked, true);
+            };
+            searchCheck.appendChild(searchBox);
+            var searchCaption = document.createElement("span");
+            searchCaption.textContent = "Show search";
+            searchCheck.appendChild(searchCaption);
+            searchField.appendChild(searchCheck);
+            panel.appendChild(searchField);
             var field = document.createElement("div");
             field.className = "field";
             var label = document.createElement("label");
@@ -2292,6 +2314,614 @@
                 panelsHost,
                 consoleScrollByIndex[activeConsoleIndex]
             );
+        }
+
+        var userSearchVisible = true;
+        var userSearchItemsCache = [];
+        var userSearchActiveIndex = 0;
+        var userSearchPopupOpen = false;
+        var userSearchCameraNames = {};
+        var userSearchSceneNames = {};
+        var userSearchRefsLoaded = false;
+        var userSearchRefsLoading = null;
+        var USER_SEARCH_COOKIE_PREFIX = "miniha.search.show.";
+
+        function userSearchTrim(value) {
+            return value == null ? "" : String(value).trim();
+        }
+
+        function userSearchUserName(user) {
+            if (!user) {
+                return "";
+            }
+            return userSearchTrim(user.userName || user.name || user.username || "");
+        }
+
+        function userSearchCookieName(user) {
+            var name = userSearchUserName(user);
+            return name ? (USER_SEARCH_COOKIE_PREFIX + encodeURIComponent(name)) : "";
+        }
+
+        function readUserSearchCookie(name) {
+            if (!name || !document.cookie) {
+                return null;
+            }
+            var parts = document.cookie.split(";");
+            var index;
+            for (index = 0; index < parts.length; index++) {
+                var part = parts[index].replace(/^\s+/, "");
+                var eq = part.indexOf("=");
+                if (eq < 0) {
+                    continue;
+                }
+                if (part.slice(0, eq) === name) {
+                    try {
+                        return decodeURIComponent(part.slice(eq + 1));
+                    } catch (error) {
+                        return part.slice(eq + 1);
+                    }
+                }
+            }
+            return null;
+        }
+
+        function readUserSearchPreference(user) {
+            var value = readUserSearchCookie(userSearchCookieName(user));
+            if (value === "0") {
+                return false;
+            }
+            return true;
+        }
+
+        function writeUserSearchPreference(user, visible) {
+            var name = userSearchCookieName(user);
+            if (!name) {
+                return;
+            }
+            document.cookie = name + "=" + (visible ? "1" : "0")
+                + "; path=/; max-age=31536000; SameSite=Lax";
+        }
+
+        function updateUserSearchVisibility() {
+            var shell = document.getElementById("userShell");
+            var bar = document.getElementById("userSearchBar");
+            var shellHidden = !shell || shell.hidden;
+            if (bar) {
+                bar.hidden = !userSearchVisible || shellHidden;
+            }
+            if (shell) {
+                shell.classList.toggle(
+                    "user-search-visible",
+                    !!userSearchVisible && !shellHidden
+                );
+            }
+            if (!userSearchVisible) {
+                closeUserSearchPopup();
+            }
+            var checkbox = document.getElementById("userShowSearch");
+            if (checkbox) {
+                checkbox.checked = !!userSearchVisible;
+            }
+        }
+
+        function setUserSearchVisible(visible, persist) {
+            userSearchVisible = !!visible;
+            if (persist && signedInUser) {
+                writeUserSearchPreference(signedInUser, userSearchVisible);
+            }
+            updateUserSearchVisibility();
+        }
+
+        function resetUserSearchForLogin() {
+            closeUserSearchPopup();
+            var input = document.getElementById("userSearchInput");
+            if (input) {
+                input.value = "";
+            }
+            var bar = document.getElementById("userSearchBar");
+            if (bar) {
+                bar.hidden = true;
+            }
+            var shell = document.getElementById("userShell");
+            if (shell) {
+                shell.classList.remove("user-search-visible");
+            }
+        }
+
+        function userSearchJoinKeywords(parts) {
+            var seen = {};
+            var values = [];
+            (parts || []).forEach(function (part) {
+                var text = userSearchTrim(part);
+                if (!text) {
+                    return;
+                }
+                var key = text.toLowerCase();
+                if (seen[key]) {
+                    return;
+                }
+                seen[key] = true;
+                values.push(text);
+            });
+            return values.join(" ");
+        }
+
+        function userSearchTokens(query) {
+            return String(query || "").toLowerCase().split(/\s+/).filter(function (token) {
+                return token.length > 0;
+            });
+        }
+
+        function userSearchBindingItem(consoleIndex, consoleName, widgetIndex, widgetTitle, binding, target) {
+            if (!binding) {
+                return null;
+            }
+            var title = userSearchTrim(binding.title);
+            var targetName = "";
+            var kindLabel = "Console device";
+            if (binding.spacer) {
+                targetName = userSearchTrim(binding.text || binding.title);
+                title = "";
+                kindLabel = "Console text";
+            } else if (userSearchTrim(binding.automation)) {
+                targetName = userSearchTrim(binding.automation);
+                kindLabel = "Console automation";
+            } else {
+                var device = findRegisteredDevice(binding.ieee);
+                var deviceName = device ? userSearchTrim(registeredDeviceDisplayName(device)) : "";
+                targetName = deviceName || userSearchTrim(binding.ieee);
+                kindLabel = "Console device";
+            }
+            var label = title && targetName && title.toLowerCase() !== targetName.toLowerCase()
+                ? (title + " · " + targetName)
+                : (title || targetName);
+            if (!label) {
+                return null;
+            }
+            return {
+                label: label,
+                kindLabel: kindLabel,
+                consoleIndex: consoleIndex,
+                consoleName: consoleName,
+                consoleTarget: target || null,
+                keywords: userSearchJoinKeywords([
+                    consoleName,
+                    widgetTitle,
+                    title,
+                    targetName,
+                    binding.automation,
+                    binding.ieee
+                ])
+            };
+        }
+
+        function buildUserSearchItems() {
+            var items = [];
+            var seen = {};
+            function pushItem(item) {
+                if (!item) {
+                    return;
+                }
+                var key = item.label + "|" + item.kindLabel + "|" + item.consoleIndex
+                    + "|" + String(item.consoleTarget ? JSON.stringify(item.consoleTarget) : "");
+                if (seen[key]) {
+                    return;
+                }
+                seen[key] = true;
+                item.haystack = userSearchJoinKeywords([
+                    item.label,
+                    item.kindLabel,
+                    item.consoleName,
+                    item.keywords
+                ]).toLowerCase();
+                items.push(item);
+            }
+            (assignedConsoles || []).forEach(function (consoleRow, consoleIndex) {
+                if (!consoleRow || typeof consoleRow !== "object") {
+                    return;
+                }
+                var consoleName = userSearchTrim(consoleRow.name || consoleRow.id);
+                if (!consoleName) {
+                    return;
+                }
+                pushItem({
+                    label: consoleName,
+                    kindLabel: "Console",
+                    consoleIndex: consoleIndex,
+                    consoleName: consoleName,
+                    consoleTarget: null,
+                    keywords: consoleName
+                });
+                var widgets = Array.isArray(consoleRow.widgets) ? consoleRow.widgets : [];
+                widgets.forEach(function (widget, widgetIndex) {
+                    if (!widget || widget.spacer) {
+                        return;
+                    }
+                    var widgetTitle = userSearchTrim(widget.title);
+                    if (widgetTitle) {
+                        pushItem({
+                            label: widgetTitle,
+                            kindLabel: "Console widget",
+                            consoleIndex: consoleIndex,
+                            consoleName: consoleName,
+                            consoleTarget: { widgetIndex: widgetIndex },
+                            keywords: userSearchJoinKeywords([widgetTitle, "widget"])
+                        });
+                    }
+                    var bindings = Array.isArray(widget.devices) ? widget.devices : [];
+                    bindings.forEach(function (binding, bindingIndex) {
+                        pushItem(userSearchBindingItem(
+                            consoleIndex,
+                            consoleName,
+                            widgetIndex,
+                            widgetTitle,
+                            binding,
+                            { widgetIndex: widgetIndex, bindingIndex: bindingIndex }
+                        ));
+                    });
+                    var rows = Array.isArray(widget.compositeRows) ? widget.compositeRows : [];
+                    rows.forEach(function (row, rowIndex) {
+                        var cells = row && Array.isArray(row.cells) ? row.cells : [];
+                        cells.forEach(function (cell, cellIndex) {
+                            if (!cell) {
+                                return;
+                            }
+                            var target = {
+                                widgetIndex: widgetIndex,
+                                rowIndex: rowIndex,
+                                cellIndex: cellIndex
+                            };
+                            if (cell.content === "text") {
+                                var text = userSearchTrim(cell.text);
+                                if (text) {
+                                    pushItem({
+                                        label: text,
+                                        kindLabel: "Console text",
+                                        consoleIndex: consoleIndex,
+                                        consoleName: consoleName,
+                                        consoleTarget: target,
+                                        keywords: userSearchJoinKeywords([widgetTitle, text])
+                                    });
+                                }
+                            } else if (cell.content === "device" && cell.binding) {
+                                pushItem(userSearchBindingItem(
+                                    consoleIndex,
+                                    consoleName,
+                                    widgetIndex,
+                                    widgetTitle,
+                                    cell.binding,
+                                    target
+                                ));
+                            } else if (cell.content === "camera") {
+                                var cameraId = userSearchTrim(cell.cameraId);
+                                var cameraName = userSearchTrim(userSearchCameraNames[cameraId] || "");
+                                var cameraLabel = cameraName || cameraId;
+                                if (cameraLabel) {
+                                    pushItem({
+                                        label: cameraLabel,
+                                        kindLabel: "Console camera",
+                                        consoleIndex: consoleIndex,
+                                        consoleName: consoleName,
+                                        consoleTarget: target,
+                                        keywords: userSearchJoinKeywords([
+                                            widgetTitle,
+                                            cameraName,
+                                            cameraId
+                                        ])
+                                    });
+                                }
+                            } else if (cell.content === "scene") {
+                                var sceneId = userSearchTrim(cell.sceneId);
+                                var sceneName = userSearchTrim(userSearchSceneNames[sceneId] || "");
+                                var sceneLabel = sceneName || sceneId;
+                                if (sceneLabel) {
+                                    pushItem({
+                                        label: sceneLabel,
+                                        kindLabel: "Console scene",
+                                        consoleIndex: consoleIndex,
+                                        consoleName: consoleName,
+                                        consoleTarget: target,
+                                        keywords: userSearchJoinKeywords([
+                                            widgetTitle,
+                                            sceneName,
+                                            sceneId
+                                        ])
+                                    });
+                                }
+                            }
+                        });
+                    });
+                });
+            });
+            return items;
+        }
+
+        function filterUserSearchItems(items, query) {
+            var tokens = userSearchTokens(query);
+            if (!tokens.length) {
+                return [];
+            }
+            var q = String(query || "").trim().toLowerCase();
+            var matched = [];
+            (items || []).forEach(function (item, order) {
+                var ok = tokens.every(function (token) {
+                    return item.haystack.indexOf(token) >= 0;
+                });
+                if (!ok) {
+                    return;
+                }
+                var label = item.label.toLowerCase();
+                var score = item.kindLabel === "Console" ? 40 : 20;
+                if (q && label === q) {
+                    score += 200;
+                } else if (q && label.indexOf(q) === 0) {
+                    score += 80;
+                } else if (q) {
+                    var pos = label.indexOf(q);
+                    if (pos > 0) {
+                        score += Math.max(0, 30 - pos);
+                    }
+                }
+                item._score = score;
+                item._order = order;
+                matched.push(item);
+            });
+            matched.sort(function (left, right) {
+                return right._score - left._score || left._order - right._order;
+            });
+            return matched;
+        }
+
+        function closeUserSearchPopup() {
+            var popup = document.getElementById("userSearchPopup");
+            if (popup) {
+                popup.hidden = true;
+                popup.innerHTML = "";
+            }
+            userSearchPopupOpen = false;
+            userSearchItemsCache = [];
+            userSearchActiveIndex = 0;
+        }
+
+        function userSearchSetActive(index) {
+            if (!userSearchItemsCache.length) {
+                return;
+            }
+            var count = userSearchItemsCache.length;
+            var next = ((index % count) + count) % count;
+            userSearchActiveIndex = next;
+            var popup = document.getElementById("userSearchPopup");
+            if (!popup) {
+                return;
+            }
+            var buttons = popup.querySelectorAll(".user-search-result");
+            var buttonIndex;
+            for (buttonIndex = 0; buttonIndex < buttons.length; buttonIndex++) {
+                var on = buttonIndex === userSearchActiveIndex;
+                buttons[buttonIndex].classList.toggle("is-active", on);
+                buttons[buttonIndex].setAttribute("aria-selected", on ? "true" : "false");
+                if (on && buttons[buttonIndex].scrollIntoView) {
+                    buttons[buttonIndex].scrollIntoView({ block: "nearest" });
+                }
+            }
+        }
+
+        function userSearchMoveActive(delta) {
+            if (!userSearchItemsCache.length) {
+                return;
+            }
+            userSearchSetActive(userSearchActiveIndex + delta);
+        }
+
+        function userSearchRender() {
+            var popup = document.getElementById("userSearchPopup");
+            var input = document.getElementById("userSearchInput");
+            if (!popup || !input) {
+                return;
+            }
+            var query = input.value.trim();
+            if (!query || !userSearchVisible) {
+                closeUserSearchPopup();
+                return;
+            }
+            var items = filterUserSearchItems(buildUserSearchItems(), query);
+            userSearchItemsCache = items;
+            if (userSearchActiveIndex >= items.length) {
+                userSearchActiveIndex = 0;
+            }
+            if (userSearchActiveIndex < 0) {
+                userSearchActiveIndex = 0;
+            }
+            popup.innerHTML = "";
+            if (!items.length) {
+                var empty = document.createElement("div");
+                empty.className = "user-search-empty";
+                empty.textContent = "Nothing matches.";
+                popup.appendChild(empty);
+            } else {
+                items.forEach(function (item, index) {
+                    var button = document.createElement("button");
+                    button.type = "button";
+                    button.className = "user-search-result"
+                        + (index === userSearchActiveIndex ? " is-active" : "");
+                    button.setAttribute("role", "option");
+                    button.setAttribute("aria-selected", index === userSearchActiveIndex ? "true" : "false");
+                    var labelSpan = document.createElement("span");
+                    labelSpan.className = "user-search-result-label";
+                    labelSpan.textContent = item.label;
+                    var metaSpan = document.createElement("span");
+                    metaSpan.className = "user-search-result-meta";
+                    var kindSpan = document.createElement("span");
+                    kindSpan.textContent = item.kindLabel;
+                    metaSpan.appendChild(kindSpan);
+                    if (item.kindLabel !== "Console" && item.consoleName) {
+                        metaSpan.appendChild(document.createTextNode(" · " + item.consoleName));
+                    }
+                    button.appendChild(labelSpan);
+                    button.appendChild(metaSpan);
+                    button.onclick = (function (storedItem) {
+                        return function (event) {
+                            if (event) {
+                                event.preventDefault();
+                            }
+                            activateUserSearchItem(storedItem);
+                        };
+                    })(item);
+                    button.onmouseenter = (function (storedIndex) {
+                        return function () {
+                            userSearchSetActive(storedIndex);
+                        };
+                    })(index);
+                    popup.appendChild(button);
+                });
+            }
+            popup.hidden = false;
+            userSearchPopupOpen = true;
+        }
+
+        function refreshUserSearchIfOpen() {
+            if (!userSearchPopupOpen) {
+                return;
+            }
+            userSearchRender();
+        }
+
+        function findUserSearchTargetElement(target) {
+            var root = document.getElementById("consolePanels");
+            if (!root || !target) {
+                return null;
+            }
+            var widgetIndex = Number(target.widgetIndex);
+            if (!isFinite(widgetIndex) || widgetIndex < 0) {
+                return null;
+            }
+            if (target.rowIndex != null && target.cellIndex != null) {
+                var rowIndex = Number(target.rowIndex);
+                var cellIndex = Number(target.cellIndex);
+                if (isFinite(rowIndex) && isFinite(cellIndex)) {
+                    var cell = root.querySelector(
+                        '.console-widget[data-console-widget-index="' + String(widgetIndex)
+                        + '"] .console-composite [data-console-row-index="' + String(rowIndex)
+                        + '"][data-console-cell-index="' + String(cellIndex) + '"]'
+                    );
+                    if (cell) {
+                        return cell;
+                    }
+                }
+            }
+            if (target.bindingIndex != null && isFinite(Number(target.bindingIndex))) {
+                var bindingRow = root.querySelector(
+                    '.console-widget[data-console-widget-index="' + String(widgetIndex)
+                    + '"] [data-console-binding-index="' + String(Number(target.bindingIndex)) + '"]'
+                );
+                if (bindingRow) {
+                    return bindingRow;
+                }
+            }
+            return root.querySelector(
+                '.console-widget[data-console-widget-index="' + String(widgetIndex) + '"]'
+            );
+        }
+
+        function activateUserSearchItem(item) {
+            if (!item) {
+                return;
+            }
+            closeUserSearchPopup();
+            var input = document.getElementById("userSearchInput");
+            if (input) {
+                input.value = "";
+            }
+            var consoleIndex = Number(item.consoleIndex);
+            if (!isFinite(consoleIndex) || consoleIndex < 0
+                || consoleIndex >= assignedConsoles.length) {
+                return;
+            }
+            consoleScrollByIndex[consoleIndex] = { top: 0, left: 0 };
+            selectConsoleTab(consoleIndex);
+            var panelsHost = document.getElementById("consolePanels");
+            var target = item.consoleTarget || null;
+            function applyTarget() {
+                if (!panelsHost) {
+                    return;
+                }
+                if (!target) {
+                    panelsHost.scrollTop = 0;
+                    panelsHost.scrollLeft = 0;
+                    return;
+                }
+                var targetEl = findUserSearchTargetElement(target);
+                if (!targetEl) {
+                    return;
+                }
+                targetEl.scrollIntoView({ block: "center", inline: "nearest" });
+                targetEl.classList.add("console-search-target");
+                window.setTimeout(function () {
+                    targetEl.classList.remove("console-search-target");
+                }, 3500);
+            }
+            var targetApplied = false;
+            function applyTargetOnce() {
+                if (targetApplied) {
+                    return;
+                }
+                targetApplied = true;
+                applyTarget();
+            }
+            if (typeof window.requestAnimationFrame === "function") {
+                window.requestAnimationFrame(function () {
+                    window.requestAnimationFrame(applyTargetOnce);
+                });
+            }
+            window.setTimeout(applyTargetOnce, 50);
+        }
+
+        function loadUserSearchReferenceData() {
+            if (userSearchRefsLoaded) {
+                return Promise.resolve(true);
+            }
+            if (userSearchRefsLoading) {
+                return userSearchRefsLoading;
+            }
+            var request = Promise.all([
+                fetch("/api/cameras", { cache: "no-store" }).then(function (response) {
+                    return response.ok ? response.json() : [];
+                }).catch(function () {
+                    return [];
+                }),
+                fetch("/api/scenes", { cache: "no-store" }).then(function (response) {
+                    return response.ok ? response.json() : [];
+                }).catch(function () {
+                    return [];
+                })
+            ]).then(function (results) {
+                var cameras = Array.isArray(results[0]) ? results[0] : [];
+                var scenes = Array.isArray(results[1]) ? results[1] : [];
+                var cameraIndex;
+                for (cameraIndex = 0; cameraIndex < cameras.length; cameraIndex++) {
+                    var camera = cameras[cameraIndex];
+                    if (camera && camera.id) {
+                        userSearchCameraNames[String(camera.id)] = String(camera.name || camera.id);
+                    }
+                }
+                var sceneIndex;
+                for (sceneIndex = 0; sceneIndex < scenes.length; sceneIndex++) {
+                    var scene = scenes[sceneIndex];
+                    if (scene && scene.id) {
+                        userSearchSceneNames[String(scene.id)] = String(scene.name || scene.id);
+                    }
+                }
+                userSearchRefsLoaded = true;
+                userSearchRefsLoading = null;
+                refreshUserSearchIfOpen();
+                return true;
+            }).catch(function () {
+                userSearchRefsLoaded = true;
+                userSearchRefsLoading = null;
+                return false;
+            });
+            userSearchRefsLoading = request;
+            return request;
         }
 
         function loadAutomationStatuses() {
@@ -3411,6 +4041,7 @@
             }
             var card = document.createElement("article");
             card.className = "console-widget" + (widget && widget.fullWidth ? " console-widget--full-width" : "");
+            card.setAttribute("data-console-widget-index", String(widgetIndex));
             var header = document.createElement("div");
             header.className = "console-widget-header";
             if (widgetShowsTitle(widget)) {
@@ -3457,7 +4088,9 @@
                     ? { alignHWithTitle: true }
                     : null;
                 for (bindingIndex = 0; bindingIndex < bindings.length; bindingIndex++) {
-                    list.appendChild(buildBindingRow(bindings[bindingIndex], userLayoutOpts));
+                    var bindingRow = buildBindingRow(bindings[bindingIndex], userLayoutOpts);
+                    bindingRow.setAttribute("data-console-binding-index", String(bindingIndex));
+                    list.appendChild(bindingRow);
                 }
                 card.appendChild(list);
             }
@@ -4111,6 +4744,7 @@
             var live = !!options.live;
             var root = document.createElement("div");
             root.className = "console-composite" + (isEdit ? " console-composite--edit" : "");
+            root.setAttribute("data-console-widget-index", String(widgetIndex));
             if (isEdit) {
                 root.setAttribute("data-widget-index", String(widgetIndex));
             }
@@ -4214,6 +4848,8 @@
                     var cellEl = document.createElement("div");
                     cellEl.className = "console-composite-cell"
                         + (cell.contour ? " console-composite-cell--contour" : "");
+                    cellEl.setAttribute("data-console-row-index", String(rowIndex));
+                    cellEl.setAttribute("data-console-cell-index", String(cellIndex));
                     if (isEdit) {
                         contourCheck.onchange = (function (storedCellEl, wIndex, rIndex, cIndex) {
                             return function () {
@@ -5351,6 +5987,7 @@
                 }
                 registeredDeviceRows = keptRows;
                 refreshConsoleControls();
+                refreshUserSearchIfOpen();
                 return;
             }
             if (message.op === "upsert") {
@@ -5384,6 +6021,7 @@
                     reconcileActuatorOptimisticFromDevice(nextDevice);
                 }
                 refreshConsoleControls();
+                refreshUserSearchIfOpen();
             }
         }
 
@@ -5631,6 +6269,7 @@
             }).then(function (rows) {
                 registeredDeviceRows = Array.isArray(rows) ? rows : [];
                 refreshConsoleControls();
+                refreshUserSearchIfOpen();
             }).catch(function () {
             });
         }
@@ -5670,11 +6309,84 @@
                 if (event.key !== "Escape" && event.key !== "Esc") {
                     return;
                 }
+                if (userSearchPopupOpen) {
+                    event.preventDefault();
+                    closeUserSearchPopup();
+                    return;
+                }
                 var dialog = document.getElementById("webConnectionsDialog");
                 if (dialog && !dialog.hidden) {
                     event.preventDefault();
                     closeWebConnectionsDialog();
                 }
+            });
+            var userSearchInput = document.getElementById("userSearchInput");
+            if (userSearchInput) {
+                userSearchInput.addEventListener("input", function () {
+                    userSearchActiveIndex = 0;
+                    if (!userSearchInput.value.trim()) {
+                        closeUserSearchPopup();
+                        return;
+                    }
+                    loadUserSearchReferenceData();
+                    userSearchRender();
+                });
+                userSearchInput.addEventListener("focus", function () {
+                    if (userSearchInput.value.trim()) {
+                        loadUserSearchReferenceData();
+                        userSearchRender();
+                    }
+                });
+                userSearchInput.addEventListener("click", function () {
+                    if (!userSearchPopupOpen && userSearchInput.value.trim()) {
+                        loadUserSearchReferenceData();
+                        userSearchRender();
+                    }
+                });
+                userSearchInput.addEventListener("keydown", function (event) {
+                    if (event.key === "ArrowDown") {
+                        if (userSearchPopupOpen && userSearchItemsCache.length) {
+                            event.preventDefault();
+                            userSearchMoveActive(1);
+                        }
+                    } else if (event.key === "ArrowUp") {
+                        if (userSearchPopupOpen && userSearchItemsCache.length) {
+                            event.preventDefault();
+                            userSearchMoveActive(-1);
+                        }
+                    } else if (event.key === "Enter") {
+                        if (userSearchPopupOpen && userSearchItemsCache.length) {
+                            event.preventDefault();
+                            activateUserSearchItem(
+                                userSearchItemsCache[userSearchActiveIndex]
+                                || userSearchItemsCache[0]
+                            );
+                        }
+                    } else if (event.key === "Escape" || event.key === "Esc") {
+                        if (userSearchPopupOpen) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            closeUserSearchPopup();
+                        }
+                    }
+                });
+            }
+            document.addEventListener("pointerdown", function (event) {
+                if (!userSearchPopupOpen) {
+                    return;
+                }
+                var popup = document.getElementById("userSearchPopup");
+                var bar = document.getElementById("userSearchBar");
+                if (popup && popup.contains(event.target)) {
+                    return;
+                }
+                if (bar && bar.contains(event.target)) {
+                    return;
+                }
+                closeUserSearchPopup();
+            });
+            document.addEventListener("miniha:language", function () {
+                refreshUserSearchIfOpen();
             });
             applyThemeToDocument("dark");
             document.addEventListener("visibilitychange", function () {
@@ -5736,6 +6448,12 @@
     </div>
     <div id="consolePanels" class="user-console-panels" hidden></div>
     <p id="emptyState" class="field-hint user-console-empty" hidden>No consoles are assigned to your account.</p>
+    <div id="userSearchBar" class="user-search-bar" hidden>
+        <input id="userSearchInput" class="user-search-input" type="search"
+               placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false">
+    </div>
+    <div id="userSearchPopup" class="user-search-popup" role="listbox"
+         aria-label="Search results" hidden></div>
 </div>
 <div id="signOutConfirmDialog" class="dialog-overlay dialog-overlay-front" hidden>
     <div class="dialog-panel" role="dialog" aria-label="Sign out">
@@ -6474,7 +7192,17 @@
         "Unknown": "Неизвестно",
         "Error": "Ошибка",
         "Warning": "Предупреждение",
-        "Success": "Готово"
+        "Success": "Готово",
+        "Search": "Поиск",
+        "Search results": "Результаты поиска",
+        "Show search": "Показать поиск",
+        "Console": "Консоль",
+        "Console widget": "Виджет консоли",
+        "Console device": "Устройство консоли",
+        "Console automation": "Автоматизация консоли",
+        "Console camera": "Камера консоли",
+        "Console scene": "Сцена консоли",
+        "Console text": "Текст консоли"
     };
 
     function ruPlural(n, one, few, many) {
