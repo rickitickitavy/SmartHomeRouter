@@ -750,7 +750,8 @@
         var connectionHttpOk = true;
         var connectionOverlayGraceTimer = null;
         var connectionOverlayMode = "";
-        var CONNECTION_OVERLAY_GRACE_MS = 400;
+        var simpleUserHealthProbeTimer = null;
+        var CONNECTION_OVERLAY_GRACE_MS = 5000;
         var CONNECTION_DISCONNECTED_ICON_SVG = ""
             + "<svg viewBox=\"0 0 64 64\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\">"
             + "<path fill=\"none\" stroke=\"currentColor\" stroke-width=\"4\" stroke-linecap=\"round\" "
@@ -777,16 +778,38 @@
             });
         };
 
+        function hideConnectionInlineIcon() {
+            var icon = document.getElementById("connectionInlineIcon");
+            if (icon) {
+                icon.hidden = true;
+                icon.innerHTML = "";
+            }
+        }
+
+        function showConnectionInlineIcon() {
+            var icon = document.getElementById("connectionInlineIcon");
+            if (!icon) {
+                return;
+            }
+            icon.innerHTML = CONNECTION_RECONNECT_ICON_SVG;
+            icon.hidden = false;
+        }
+
         function hideConnectionOverlay() {
             if (connectionOverlayGraceTimer != null) {
                 window.clearTimeout(connectionOverlayGraceTimer);
                 connectionOverlayGraceTimer = null;
+            }
+            if (simpleUserHealthProbeTimer != null) {
+                window.clearTimeout(simpleUserHealthProbeTimer);
+                simpleUserHealthProbeTimer = null;
             }
             connectionOverlayMode = "";
             var overlay = document.getElementById("connectionOverlay");
             if (overlay) {
                 overlay.hidden = true;
             }
+            hideConnectionInlineIcon();
         }
 
         function renderConnectionOverlay(mode) {
@@ -799,6 +822,7 @@
             }
             connectionOverlayMode = mode;
             overlay.hidden = false;
+            hideConnectionInlineIcon();
             if (mode === "reconnecting") {
                 icon.className = "connection-overlay-icon connection-overlay-icon--reconnect";
                 icon.innerHTML = CONNECTION_RECONNECT_ICON_SVG;
@@ -826,13 +850,7 @@
             return "down";
         }
 
-        function refreshConnectionOverlay() {
-            if (!signedInUser
-                || firmwareRebootWaitActive
-                || document.visibilityState === "hidden") {
-                hideConnectionOverlay();
-                return;
-            }
+        function simpleUserConnectionState() {
             var httpDown = !connectionHttpOk || navigator.onLine === false;
             var devicesState = wantedLiveSocketState(
                 devicesLiveWanted,
@@ -849,23 +867,66 @@
             var anyDown = httpDown
                 || devicesState === "down"
                 || consolesState === "down";
-            if (!anyDown && !anyConnecting) {
+            return {
+                anyDown: anyDown,
+                anyConnecting: anyConnecting,
+                healthy: !anyDown && !anyConnecting,
+                reconnecting: anyConnecting
+            };
+        }
+
+        function scheduleSimpleUserHealthProbe() {
+            if (simpleUserHealthProbeTimer != null) {
+                return;
+            }
+            simpleUserHealthProbeTimer = window.setTimeout(function () {
+                simpleUserHealthProbeTimer = null;
+                if (!signedInUser
+                    || firmwareRebootWaitActive
+                    || document.visibilityState === "hidden") {
+                    return;
+                }
+                nativeFetch("/api/auth/me", { cache: "no-store", credentials: "same-origin" })
+                    .then(function (response) {
+                        if (response && response.status === 401) {
+                            showLoginForm();
+                            return;
+                        }
+                        if (response && response.ok) {
+                            noteConnectionHttpOk(true);
+                        } else {
+                            noteConnectionHttpOk(false);
+                        }
+                    })
+                    .catch(function () {
+                        noteConnectionHttpOk(false);
+                    });
+            }, 1000);
+        }
+
+        function refreshConnectionOverlay() {
+            if (!signedInUser
+                || firmwareRebootWaitActive
+                || document.visibilityState === "hidden") {
                 hideConnectionOverlay();
                 return;
             }
-            if (anyConnecting) {
-                if (connectionOverlayGraceTimer != null) {
-                    window.clearTimeout(connectionOverlayGraceTimer);
-                    connectionOverlayGraceTimer = null;
-                }
-                renderConnectionOverlay("reconnecting");
+            var state = simpleUserConnectionState();
+            if (state.healthy) {
+                hideConnectionOverlay();
+                flushSimpleUserPendingIntents();
                 return;
+            }
+            if (!connectionHttpOk || state.anyDown || state.anyConnecting) {
+                scheduleSimpleUserHealthProbe();
             }
             if (connectionOverlayMode === "disconnected"
                 || connectionOverlayMode === "reconnecting") {
-                renderConnectionOverlay("disconnected");
+                hideConnectionInlineIcon();
+                renderConnectionOverlay(state.reconnecting ? "reconnecting" : "disconnected");
                 return;
             }
+            showConnectionInlineIcon();
             if (connectionOverlayGraceTimer != null) {
                 return;
             }
@@ -877,7 +938,13 @@
                     hideConnectionOverlay();
                     return;
                 }
-                renderConnectionOverlay("disconnected");
+                var nowState = simpleUserConnectionState();
+                if (nowState.healthy) {
+                    hideConnectionOverlay();
+                    flushSimpleUserPendingIntents();
+                    return;
+                }
+                renderConnectionOverlay(nowState.reconnecting ? "reconnecting" : "disconnected");
             }, CONNECTION_OVERLAY_GRACE_MS);
         }
 
@@ -895,6 +962,107 @@
             }
             connectionHttpOk = !!ok;
             refreshConnectionOverlay();
+        }
+
+        function simpleUserConnectionDown() {
+            if (!signedInUser || firmwareRebootWaitActive) {
+                return false;
+            }
+            return !simpleUserConnectionState().healthy;
+        }
+
+        var SIMPLE_USER_PENDING_INTENTS_MAX = 64;
+        var simpleUserPendingIntents = {};
+        var simpleUserPendingOrder = [];
+        var simpleUserPendingFlushActive = false;
+
+        function simpleUserPendingCount() {
+            return simpleUserPendingOrder.length;
+        }
+
+        function clearSimpleUserPendingIntents() {
+            simpleUserPendingIntents = {};
+            simpleUserPendingOrder = [];
+            simpleUserPendingFlushActive = false;
+        }
+
+        function queueSimpleUserIntent(key, runner) {
+            if (!key || typeof runner !== "function") {
+                return false;
+            }
+            if (Object.prototype.hasOwnProperty.call(simpleUserPendingIntents, key)) {
+                var existingIndex = simpleUserPendingOrder.indexOf(key);
+                if (existingIndex >= 0) {
+                    simpleUserPendingOrder.splice(existingIndex, 1);
+                }
+            } else if (simpleUserPendingOrder.length >= SIMPLE_USER_PENDING_INTENTS_MAX) {
+                return false;
+            }
+            simpleUserPendingIntents[key] = { key: key, runner: runner };
+            simpleUserPendingOrder.push(key);
+            return true;
+        }
+
+        function flushSimpleUserPendingIntents() {
+            if (simpleUserPendingFlushActive || !signedInUser || simpleUserConnectionDown()) {
+                return;
+            }
+            if (!simpleUserPendingOrder.length) {
+                return;
+            }
+            simpleUserPendingFlushActive = true;
+            var key = simpleUserPendingOrder[0];
+            var entry = simpleUserPendingIntents[key];
+            delete simpleUserPendingIntents[key];
+            simpleUserPendingOrder.shift();
+            if (!entry) {
+                simpleUserPendingFlushActive = false;
+                flushSimpleUserPendingIntents();
+                return;
+            }
+            Promise.resolve()
+                .then(function () {
+                    return entry.runner();
+                })
+                .then(function (ok) {
+                    simpleUserPendingFlushActive = false;
+                    if (ok === false) {
+                        refreshConsoleControls();
+                    }
+                    flushSimpleUserPendingIntents();
+                })
+                .catch(function () {
+                    if (!Object.prototype.hasOwnProperty.call(simpleUserPendingIntents, key)) {
+                        simpleUserPendingIntents[key] = entry;
+                        simpleUserPendingOrder.unshift(key);
+                    }
+                    simpleUserPendingFlushActive = false;
+                    noteConnectionHttpOk(false);
+                });
+        }
+
+        function noteSimpleUserControlNetworkError() {
+            if (!signedInUser || firmwareRebootWaitActive) {
+                return;
+            }
+            noteConnectionHttpOk(false);
+        }
+
+        function simpleUserDeviceIntentKey(ieee, channel) {
+            var channelValue = channel === undefined || channel === null || channel === ""
+                ? 1
+                : channel;
+            return "device:" + normalizeIeeeText(ieee) + "#" + String(channelValue);
+        }
+
+        function simpleUserConsoleActionIntentKey(action) {
+            if (action && action.target === "device" && action.ieee != null) {
+                return simpleUserDeviceIntentKey(action.ieee, action.channel);
+            }
+            if (action && action.target === "automation" && action.name) {
+                return "automation:" + String(action.name);
+            }
+            return "console-action:" + JSON.stringify(action || {});
         }
 
         var assignedConsoles = [];
@@ -1108,6 +1276,7 @@
             signedInUser = null;
             showingAccountTab = false;
             connectionHttpOk = true;
+            clearSimpleUserPendingIntents();
             hideConnectionOverlay();
             stopSessionWatch();
             stopDevicesLive();
@@ -2964,23 +3133,57 @@
             return !!entry;
         }
 
-        function runAutomationControl(name, mode) {
-            var op = "RUN";
+        function automationControlOp(mode) {
             if (mode === "startTimer") {
-                op = "START TIMER";
-            } else if (mode === "stopTimer") {
-                op = "STOP TIMER";
-            } else if (mode === "restartTimer") {
-                op = "RESTART TIMER";
+                return "START TIMER";
             }
+            if (mode === "stopTimer") {
+                return "STOP TIMER";
+            }
+            if (mode === "restartTimer") {
+                return "RESTART TIMER";
+            }
+            return "RUN";
+        }
+
+        function runAutomationControlRequest(name, mode) {
             return fetch("/api/consoles/run-action", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ target: "automation", name: name, op: op })
+                body: JSON.stringify({
+                    target: "automation",
+                    name: name,
+                    op: automationControlOp(mode)
+                })
             }).then(function (response) {
-                if (!response.ok) {
+                return !!(response && response.ok);
+            });
+        }
+
+        function runAutomationControl(name, mode) {
+            var key = "automation:" + String(name || "");
+            if (simpleUserConnectionDown()) {
+                queueSimpleUserIntent(key, function () {
+                    return runAutomationControlRequest(name, mode);
+                });
+                return Promise.resolve();
+            }
+            return runAutomationControlRequest(name, mode).then(function (ok) {
+                if (!ok) {
                     throw new Error("automation control failed");
                 }
+            }, function (error) {
+                if (simpleUserConnectionDown()) {
+                    queueSimpleUserIntent(key, function () {
+                        return runAutomationControlRequest(name, mode);
+                    });
+                    return;
+                }
+                noteSimpleUserControlNetworkError();
+                queueSimpleUserIntent(key, function () {
+                    return runAutomationControlRequest(name, mode);
+                });
+                return;
             });
         }
 
@@ -2994,21 +3197,56 @@
             }, 600);
         }
 
-        function setAutomationActive(name, active) {
+        function applyAutomationActiveCache(name, active) {
+            var prev = automationStatusByName[name];
+            if (prev && typeof prev === "object") {
+                prev.active = !!active;
+            } else {
+                automationStatusByName[name] = { active: !!active, timerUse: false };
+            }
+        }
+
+        function setAutomationActiveRequest(name, active) {
             return fetch("/api/automations/active", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ name: name, active: !!active })
             }).then(function (response) {
-                if (!response.ok) {
+                if (!response || !response.ok) {
+                    return false;
+                }
+                applyAutomationActiveCache(name, active);
+                return true;
+            });
+        }
+
+        function setAutomationActive(name, active) {
+            var key = "automation:" + String(name || "");
+            if (simpleUserConnectionDown()) {
+                applyAutomationActiveCache(name, active);
+                queueSimpleUserIntent(key, function () {
+                    return setAutomationActiveRequest(name, active);
+                });
+                return Promise.resolve();
+            }
+            return setAutomationActiveRequest(name, active).then(function (ok) {
+                if (!ok) {
                     throw new Error("active update failed");
                 }
-                var prev = automationStatusByName[name];
-                if (prev && typeof prev === "object") {
-                    prev.active = !!active;
-                } else {
-                    automationStatusByName[name] = { active: !!active, timerUse: false };
+            }, function (error) {
+                if (simpleUserConnectionDown()) {
+                    applyAutomationActiveCache(name, active);
+                    queueSimpleUserIntent(key, function () {
+                        return setAutomationActiveRequest(name, active);
+                    });
+                    return;
                 }
+                noteSimpleUserControlNetworkError();
+                applyAutomationActiveCache(name, active);
+                queueSimpleUserIntent(key, function () {
+                    return setAutomationActiveRequest(name, active);
+                });
+                return;
             });
         }
 
@@ -3894,7 +4132,7 @@
             return anyOn;
         }
 
-        function sendDeviceCommand(ieee, payload, channel) {
+        function sendDeviceCommandRequest(ieee, payload, channel) {
             var body = { ieee: ieee, payload: payload };
             if (channel !== undefined && channel !== null) {
                 body.channel = channel;
@@ -3918,8 +4156,42 @@
                     }).then(function (fallback) { return !!(fallback && fallback.ok); });
                 }
                 return !!(response && response.ok);
-            }).catch(function () {
-                return false;
+            });
+        }
+
+        function queueSimpleUserDeviceCommand(ieee, payload, channel) {
+            var key = simpleUserDeviceIntentKey(ieee, channel);
+            var queued = queueSimpleUserIntent(key, function () {
+                return sendDeviceCommandRequest(ieee, payload, channel);
+            });
+            if (queued) {
+                var text = String(payload || "").toUpperCase();
+                if (text === "ON" || text === "OFF") {
+                    setActuatorOptimistic(ieee, channel, text === "ON");
+                }
+            }
+            return queued;
+        }
+
+        function sendDeviceCommand(ieee, payload, channel) {
+            if (simpleUserConnectionDown()) {
+                return Promise.resolve(queueSimpleUserDeviceCommand(ieee, payload, channel));
+            }
+            return sendDeviceCommandRequest(ieee, payload, channel).then(function (ok) {
+                return ok;
+            }, function () {
+                noteSimpleUserControlNetworkError();
+                return queueSimpleUserDeviceCommand(ieee, payload, channel);
+            });
+        }
+
+        function runConsoleClickActionRequest(action) {
+            return fetch("/api/consoles/run-action", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(action)
+            }).then(function (response) {
+                return !!(response && response.ok);
             });
         }
 
@@ -3927,11 +4199,18 @@
             if (!action || typeof action !== "object") {
                 return;
             }
-            fetch("/api/consoles/run-action", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(action)
-            }).catch(function () {
+            var key = simpleUserConsoleActionIntentKey(action);
+            if (simpleUserConnectionDown()) {
+                queueSimpleUserIntent(key, function () {
+                    return runConsoleClickActionRequest(action);
+                });
+                return;
+            }
+            runConsoleClickActionRequest(action).catch(function () {
+                noteSimpleUserControlNetworkError();
+                queueSimpleUserIntent(key, function () {
+                    return runConsoleClickActionRequest(action);
+                });
             });
         }
 
@@ -6403,6 +6682,10 @@
             window.addEventListener("offline", function () {
                 noteConnectionHttpOk(false);
             });
+            window.addEventListener("pagehide", function () {
+                clearSimpleUserPendingIntents();
+                hideConnectionOverlay();
+            });
             checkSession();
         };
     </script>
@@ -6442,7 +6725,7 @@
             <button type="button" id="accountFullscreenBtn"
                     class="btn btn-secondary btn-icon user-console-fullscreen-btn"
                     title="Full screen" aria-label="Full screen" aria-pressed="false"
-                    onclick="toggleAccountFullscreen()"><i class="mdi mdi-arrow-expand" aria-hidden="true"></i></button>
+                    onclick="toggleAccountFullscreen()"><i class="mdi mdi-arrow-expand" aria-hidden="true"></i><span id="connectionInlineIcon" class="connection-inline-icon" hidden aria-hidden="true"></span></button>
             <div id="consoleTabs" class="tabs user-console-tabs"></div>
         </div>
     </div>

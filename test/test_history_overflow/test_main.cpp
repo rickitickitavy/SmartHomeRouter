@@ -126,6 +126,38 @@ void test_global_outdated_purge_drops_old_pages() {
     store.end();
 }
 
+void test_sixty_day_retention_keeps_45_day_page_and_purges_older() {
+    HistoryStore store;
+    TEST_ASSERT_TRUE(store.begin(128, kEntrySize));
+    store.setRetention(60, 10);
+
+    const HistorySeriesKey key = makeKey();
+    float value = 0.0f;
+
+    HistoryStore::setTestUnixNow(kBaseUnix);
+    fillPages(store, key, 2, &value);
+
+    uint16_t oldest = 0;
+    uint16_t newest = 0;
+    uint16_t pageCount = 0;
+    TEST_ASSERT_TRUE(store.seriesRingState(key, &oldest, &newest, &pageCount));
+    TEST_ASSERT_EQUAL_UINT16(2, pageCount);
+
+    // 45 days old: inside the 60-day retention window, page must survive sweep.
+    HistoryStore::setTestUnixNow(kBaseUnix + (45 * 86400));
+    store.forceSweepForTest();
+    TEST_ASSERT_TRUE(store.seriesRingState(key, &oldest, &newest, &pageCount));
+    TEST_ASSERT_EQUAL_UINT16(2, pageCount);
+
+    // 61 days old: past the 60-day window, pages must be purged.
+    HistoryStore::setTestUnixNow(kBaseUnix + (61 * 86400));
+    store.forceSweepForTest();
+    TEST_ASSERT_TRUE(store.seriesRingState(key, &oldest, &newest, &pageCount));
+    TEST_ASSERT_EQUAL_UINT16(0, pageCount);
+
+    store.end();
+}
+
 void test_slab_overflow_reclaims_by_purging_oldest() {
     // Only a few slab pages total — smaller than entry capacity — so acquirePage
     // fails and append must purgeOldest until a free slab slot appears.
@@ -193,6 +225,7 @@ int main(int, char **) {
     RUN_TEST(test_max_pages_for_entry_size_256);
     RUN_TEST(test_overflow_purges_oldest_and_wraps_tail_past_head);
     RUN_TEST(test_global_outdated_purge_drops_old_pages);
+    RUN_TEST(test_sixty_day_retention_keeps_45_day_page_and_purges_older);
     RUN_TEST(test_slab_overflow_reclaims_by_purging_oldest);
     RUN_TEST(test_snapshot_round_trip_and_shrink_entry_size);
     return UNITY_END();

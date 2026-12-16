@@ -3518,6 +3518,30 @@ html[data-ui="atlas"] .user-console-toolbar .user-console-tabs .tab-btn {
     animation: connection-reconnect-spin 1.2s linear infinite;
 }
 
+.connection-inline-icon {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface);
+    border-radius: inherit;
+    color: var(--text);
+    pointer-events: none;
+    z-index: 3;
+}
+
+.connection-inline-icon[hidden] {
+    display: none !important;
+}
+
+.connection-inline-icon svg {
+    width: 1.5rem;
+    height: 1.5rem;
+    display: block;
+    animation: connection-reconnect-spin 1.2s linear infinite;
+}
+
 @keyframes connection-reconnect-spin {
     from { transform: rotate(0deg); }
     to { transform: rotate(360deg); }
