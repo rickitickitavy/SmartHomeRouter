@@ -12,6 +12,7 @@
 #include "FirmwareOta.h"
 #include "HistoryStore.h"
 #include "HostAuth.h"
+#include "HostBootId.h"
 #include "HostCrashForensics.h"
 #include "HostDeviceCommand.h"
 #include "HostDeviceSearch.h"
@@ -2409,6 +2410,10 @@ static esp_err_t handleSlaveResetPauseGet(httpd_req_t *request) {
 
 static esp_err_t ledWrappedUriHandler(httpd_req_t *request) {
     auto *inner = reinterpret_cast<esp_err_t (*)(httpd_req_t *)>(request->user_ctx);
+    // Match the old AsyncWebServer response behavior: close each HTTP connection
+    // after its response instead of accumulating idle keep-alive sessions.
+    httpd_resp_set_hdr(request, "Connection", "close");
+    httpd_resp_set_hdr(request, kHostBootIdHeader, hostBootId());
     STATUS_RGB.beginWebRequest();
     const esp_err_t err = inner != nullptr ? inner(request) : ESP_FAIL;
     STATUS_RGB.endWebRequest();
@@ -3082,14 +3087,19 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
     {
         uint32_t extenderPacketsTx = 0;
         uint32_t extenderPacketsRx = 0;
-        if (s_interconnect != nullptr && s_interconnect->settings().role == InterconnectRoleMain) {
-            for (int peerIndex = 0; peerIndex < INTERCONNECT_MAX_REPEATERS; peerIndex++) {
-                const InterconnectPeer *peer = s_interconnect->peerAt(peerIndex);
-                if (peer == nullptr || !peer->used) {
-                    continue;
+        if (s_interconnect != nullptr) {
+            if (s_interconnect->settings().role == InterconnectRoleMain) {
+                for (int peerIndex = 0; peerIndex < INTERCONNECT_MAX_REPEATERS; peerIndex++) {
+                    const InterconnectPeer *peer = s_interconnect->peerAt(peerIndex);
+                    if (peer == nullptr || !peer->used) {
+                        continue;
+                    }
+                    extenderPacketsTx += peer->packetsOut;
+                    extenderPacketsRx += peer->packetsIn;
                 }
-                extenderPacketsTx += peer->packetsOut;
-                extenderPacketsRx += peer->packetsIn;
+            } else if (s_interconnect->settings().role == InterconnectRoleExtender) {
+                extenderPacketsTx = s_interconnect->settings().mainPacketsOut;
+                extenderPacketsRx = s_interconnect->settings().mainPacketsIn;
             }
         }
         *out += ",\"extenderPacketsTx\":";

@@ -1355,15 +1355,19 @@ static String hostGatewayStatusJson() {
     {
         uint32_t extenderPacketsTx = 0;
         uint32_t extenderPacketsRx = 0;
-        if (interconnectStore != nullptr
-            && interconnectStore->settings().role == InterconnectRoleMain) {
-            for (int peerIndex = 0; peerIndex < INTERCONNECT_MAX_REPEATERS; peerIndex++) {
-                const InterconnectPeer *peer = interconnectStore->peerAt(peerIndex);
-                if (peer == nullptr || !peer->used) {
-                    continue;
+        if (interconnectStore != nullptr) {
+            if (interconnectStore->settings().role == InterconnectRoleMain) {
+                for (int peerIndex = 0; peerIndex < INTERCONNECT_MAX_REPEATERS; peerIndex++) {
+                    const InterconnectPeer *peer = interconnectStore->peerAt(peerIndex);
+                    if (peer == nullptr || !peer->used) {
+                        continue;
+                    }
+                    extenderPacketsTx += peer->packetsOut;
+                    extenderPacketsRx += peer->packetsIn;
                 }
-                extenderPacketsTx += peer->packetsOut;
-                extenderPacketsRx += peer->packetsIn;
+            } else if (interconnectStore->settings().role == InterconnectRoleExtender) {
+                extenderPacketsTx = interconnectStore->settings().mainPacketsOut;
+                extenderPacketsRx = interconnectStore->settings().mainPacketsIn;
             }
         }
         json += ",\"extenderPacketsTx\":";

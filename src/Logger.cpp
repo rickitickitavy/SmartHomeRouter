@@ -195,8 +195,10 @@ void Logger::appendSlaveLine(const char *line) {
     }
     appendRing(stamped);
     Serial.println(stamped);
+    Serial.flush();
 #if defined(BOARD_HOST_P4)
     Serial0.println(stamped);
+    Serial0.flush();
 #endif
 }
 
@@ -206,8 +208,10 @@ void Logger::println(const String &msg) {
     String line = String(timestamp) + " [" + roleLabel + "] " + msg;
     appendRing(line);
     Serial.println(line);
+    Serial.flush();
 #if defined(BOARD_HOST_P4)
     Serial0.println(line);
+    Serial0.flush();
 #endif
     if (lineHook != nullptr) {
         lineHook(line.c_str());

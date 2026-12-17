@@ -9,6 +9,7 @@
 #include "ZigbeeDeviceType.h"
 #include "ZigbeeSpiProxy.h"
 #include "FirmwareOta.h"
+#include "HostBootId.h"
 #include "InterChipHost.h"
 #include "StatusRgb.h"
 #include "UserStore.h"
@@ -157,6 +158,9 @@ WebConsole::WebConsole(
 {}
 
 void WebConsole::begin() {
+#if defined(BOARD_ROLE_HOST)
+    (void)hostBootIdEnsure();
+#endif
     server.on("/", HTTP_GET, [this](AsyncWebServerRequest *request) { handleRoot(request); });
     server.on("/index.html", HTTP_GET, [this](AsyncWebServerRequest *request) { handleRoot(request); });
     server.on("/user.html", HTTP_GET, [this](AsyncWebServerRequest *request) { handleUserPage(request); });
@@ -806,6 +810,14 @@ void WebConsole::begin() {
     server.addMiddleware([](AsyncWebServerRequest *request, ArMiddlewareNext next) {
         armWebRequestLed(request);
         next();
+#if defined(BOARD_ROLE_HOST)
+        if (request != nullptr) {
+            AsyncWebServerResponse *response = request->getResponse();
+            if (response != nullptr) {
+                response->addHeader(kHostBootIdHeader, hostBootId());
+            }
+        }
+#endif
     });
 
     server.begin();

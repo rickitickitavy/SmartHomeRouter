@@ -8,6 +8,9 @@
     <script src="/js/scene.js"></script>
     <script>
         function showMainSection(name) {
+            if (name !== "status") {
+                closeWebConnectionsDialog();
+            }
             var buttons = document.querySelectorAll(".sidebar-btn");
             var sections = document.querySelectorAll(".section-panel");
             var buttonIndex;
@@ -59,13 +62,6 @@
                 if (!isInterconnectExtender()) {
                     startDevicesLive();
                     loadPlaceConsoles();
-                }
-            } else if (name == "status") {
-                // Keep devices live while Status is open so Connections "Web active"
-                // still counts devices+consoles sockets (design: sum of those WS).
-                // Stopping them here made Web active drop to consoles-only on Status.
-                if (!isInterconnectExtender()) {
-                    startDevicesLive();
                 }
             } else {
                 stopDevicesLive();
@@ -842,6 +838,114 @@
             statusPollTimer = window.setInterval(refreshGatewayStatus, 2000);
         }
 
+        var webConnectionsPollTimer = null;
+        var webConnectionsFetchInFlight = false;
+
+        function setWebConnectionsError(message) {
+            var error = document.getElementById("webConnectionsError");
+            if (!error) {
+                return;
+            }
+            if (message) {
+                error.hidden = false;
+                error.textContent = message;
+            } else {
+                error.hidden = true;
+                error.textContent = "";
+            }
+        }
+
+        function renderWebConnections(connections) {
+            var body = document.getElementById("webConnectionsTableBody");
+            var table = document.getElementById("webConnectionsTable");
+            var empty = document.getElementById("webConnectionsEmpty");
+            if (!body) {
+                return;
+            }
+            body.textContent = "";
+            var list = Array.isArray(connections) ? connections : [];
+            if (!list.length) {
+                if (table) {
+                    table.hidden = true;
+                }
+                if (empty) {
+                    empty.hidden = false;
+                }
+                return;
+            }
+            if (table) {
+                table.hidden = false;
+            }
+            if (empty) {
+                empty.hidden = true;
+            }
+            for (var index = 0; index < list.length; index++) {
+                var item = list[index] || {};
+                var row = document.createElement("tr");
+                var cells = [
+                    item.ip != null && item.ip !== "" ? String(item.ip) : "—",
+                    item.port != null ? String(item.port) : "—",
+                    item.kind === "websocket" ? "WebSocket" : "HTTP",
+                    item.route != null && item.route !== "" ? String(item.route) : "/"
+                ];
+                for (var cellIndex = 0; cellIndex < cells.length; cellIndex++) {
+                    var cell = document.createElement("td");
+                    cell.textContent = cells[cellIndex];
+                    row.appendChild(cell);
+                }
+                body.appendChild(row);
+            }
+        }
+
+        function loadWebConnections() {
+            if (webConnectionsFetchInFlight) {
+                return;
+            }
+            webConnectionsFetchInFlight = true;
+            fetch("/api/web-connections", { cache: "no-store" }).then(function (response) {
+                if (!response.ok) {
+                    throw new Error("HTTP " + response.status);
+                }
+                return response.json();
+            }).then(function (data) {
+                setWebConnectionsError("");
+                renderWebConnections(data && data.connections);
+            }).catch(function (error) {
+                setWebConnectionsError(
+                    "Could not load active web connections"
+                    + (error && error.message ? ": " + error.message : "")
+                );
+            }).then(function () {
+                webConnectionsFetchInFlight = false;
+            });
+        }
+
+        function openWebConnectionsDialog() {
+            var dialog = document.getElementById("webConnectionsDialog");
+            if (!dialog) {
+                return;
+            }
+            setWebConnectionsError("");
+            dialog.hidden = false;
+            loadWebConnections();
+            if (webConnectionsPollTimer == null) {
+                webConnectionsPollTimer = window.setInterval(loadWebConnections, 2000);
+            }
+        }
+
+        function closeWebConnectionsDialog() {
+            var dialog = document.getElementById("webConnectionsDialog");
+            if (dialog) {
+                dialog.hidden = true;
+            }
+            if (webConnectionsPollTimer != null) {
+                window.clearInterval(webConnectionsPollTimer);
+                webConnectionsPollTimer = null;
+            }
+            webConnectionsFetchInFlight = false;
+            setWebConnectionsError("");
+        }
+
         function normalizeThemeId(themeId) {
             return themeId === "dark" ? "dark" : "light";
         }
@@ -1118,7 +1222,8 @@
             var plateIndex;
             for (plateIndex = 0; plateIndex < plates.length; plateIndex++) {
                 var plate = plates[plateIndex];
-                if (plate.id === "firmwareRebootSuccess" || plate.id === "firmwareRebootError") {
+                if (plate.id === "firmwareRebootSuccess" || plate.id === "firmwareRebootError"
+                    || plate.id === "rebootWaitSuccess" || plate.id === "rebootWaitError") {
                     continue;
                 }
                 armFeedbackPlateAutoHide(plate);
@@ -1238,6 +1343,7 @@
             applyThemeToDocument("dark");
             setHidden(document.getElementById("appShell"), true);
             setHidden(document.getElementById("loginOverlay"), false);
+            closeWebConnectionsDialog();
             stopStatusPolling();
             stopLogPolling();
             stopDevicesLive();
@@ -4466,22 +4572,27 @@
                 errorLine.hidden = true;
                 errorLine.textContent = "";
             }
-            openFirmwareUpdateProgress(false);
-            setFirmwareUpdateStatus("The router is going to reboot. Wait up to 45 seconds.");
-            fetch("/api/reboot", { method: "POST", cache: "no-store" }).then(function (response) {
-                return response.text().then(function (bodyText) {
-                    if (!response.ok) {
-                        throw new Error(bodyText || ("HTTP " + response.status));
-                    }
-                    startFirmwareRebootWait();
+            fetchRouterBootId().then(function (bootId) {
+                if (!bootId) {
+                    throw new Error("Could not read router boot ID");
+                }
+                firmwareRebootBaselineId = bootId;
+                return fetch("/api/reboot", { method: "POST", cache: "no-store" }).then(function (response) {
+                    return response.text().then(function (bodyText) {
+                        if (!response.ok) {
+                            throw new Error(bodyText || ("HTTP " + response.status));
+                        }
+                    });
                 });
+            }).then(function () {
+                startFirmwareRebootWait("maintenance");
             }).catch(function (error) {
                 stopFirmwareRebootWait();
                 firmwareRebootWaitActive = false;
                 heavyUploadUiActive = false;
-                var progressBlock = document.getElementById("firmwareUpdateProgress");
-                if (progressBlock) {
-                    progressBlock.hidden = true;
+                var dialog = document.getElementById("rebootWaitDialog");
+                if (dialog) {
+                    dialog.hidden = true;
                 }
                 if (errorLine) {
                     errorLine.hidden = false;
@@ -4499,6 +4610,20 @@
                 }
                 return;
             }
+            if (cardStatus) {
+                cardStatus.textContent = "Reading router boot ID...";
+            }
+            fetchRouterBootId().then(function (bootId) {
+                if (!bootId) {
+                    setFirmwareUpdateStatus("Update failed: could not read router boot ID.");
+                    return;
+                }
+                firmwareRebootBaselineId = bootId;
+                beginFirmwareUpload(fileInput);
+            });
+        }
+
+        function beginFirmwareUpload(fileInput) {
             var formData = new FormData();
             formData.append("firmware", fileInput.files[0], fileInput.files[0].name);
             var xhr = new XMLHttpRequest();
@@ -4549,15 +4674,92 @@
         var firmwareHttpUploadActive = false;
         var firmwareUpdateReachedHost = false;
         var firmwareUpdateCanClose = false;
-        var firmwareRebootWaitMs = 45000;
-        var firmwareRebootProbePauseMs = 15000;
-        var firmwareRebootAcceptPingAfterMs = 0;
+        var firmwareRebootWaitMs = 120000;
+        var firmwareRebootProbePauseMs = 5000;
         var firmwareRebootDeadlineMs = 0;
+        var firmwareRebootProbeStartMs = 0;
         var firmwareRebootCountdownTimer = null;
         var firmwareRebootPingTimer = null;
         var firmwareRebootSawOffline = false;
         var firmwareRebootPingOk = false;
         var firmwareRebootSettled = false;
+        var firmwareRebootBaselineId = null;
+        var rebootWaitMode = "update";
+        var rebootWaitCanClose = false;
+
+        function routerBootIdFromResponse(response) {
+            if (!response || !response.headers) {
+                return null;
+            }
+            var value = response.headers.get("X-Router-Boot-Id");
+            if (value == null) {
+                return null;
+            }
+            value = String(value).trim();
+            return value ? value : null;
+        }
+
+        function fetchRouterBootId() {
+            return nativeFetch("/api/version", { cache: "no-store", credentials: "same-origin" })
+                .then(function (response) {
+                    return routerBootIdFromResponse(response);
+                })
+                .catch(function () {
+                    return null;
+                });
+        }
+
+        function rebootWaitTargets() {
+            if (rebootWaitMode === "maintenance") {
+                return {
+                    mode: "maintenance",
+                    hint: "rebootWaitHint",
+                    timer: "rebootWaitTimer",
+                    error: "rebootWaitError",
+                    success: "rebootWaitSuccess",
+                    status: "rebootWaitStatus",
+                    close: "rebootWaitCloseBtn",
+                    block: "rebootWaitDialog"
+                };
+            }
+            return {
+                mode: "update",
+                hint: "firmwareRebootHint",
+                timer: "firmwareRebootTimer",
+                error: "firmwareRebootError",
+                success: "firmwareRebootSuccess",
+                status: "firmwareUpdateStatus",
+                close: "firmwareUpdateCloseBtn",
+                block: "firmwareRebootWait"
+            };
+        }
+
+        function setRebootWaitStatus(message) {
+            var targets = rebootWaitTargets();
+            var statusLine = document.getElementById(targets.status);
+            if (statusLine) {
+                statusLine.textContent = message;
+            }
+            if (rebootWaitMode === "update") {
+                var cardStatus = document.getElementById("updateCodeStatus");
+                if (cardStatus) {
+                    cardStatus.textContent = message;
+                }
+            }
+        }
+
+        function markRebootWaitCloseable() {
+            var targets = rebootWaitTargets();
+            var closeButton = document.getElementById(targets.close);
+            if (closeButton) {
+                closeButton.hidden = false;
+            }
+            if (rebootWaitMode === "maintenance") {
+                rebootWaitCanClose = true;
+            } else {
+                firmwareUpdateCanClose = true;
+            }
+        }
 
         function setFirmwareUpdateStatus(message) {
             var dialogStatus = document.getElementById("firmwareUpdateStatus");
@@ -4612,6 +4814,13 @@
                 var active = isFirmwareUpdatePhaseActive(payload && payload.phase);
                 setFirmwareStartControlsEnabled(!active);
                 if (active) {
+                    if (!firmwareRebootBaselineId) {
+                        fetchRouterBootId().then(function (bootId) {
+                            if (bootId && !firmwareRebootBaselineId) {
+                                firmwareRebootBaselineId = bootId;
+                            }
+                        });
+                    }
                     openFirmwareUpdateProgress(false);
                     applyFirmwareStatusPercents(payload);
                     setFirmwareUpdateStatus(firmwareStatusMessage(payload));
@@ -4625,6 +4834,8 @@
         }
 
         function openFirmwareUpdateProgress(resetPhases) {
+            rebootWaitMode = "update";
+            rebootWaitCanClose = false;
             firmwareRebootWaitActive = false;
             firmwareRebootSettled = false;
             firmwareRebootPingOk = false;
@@ -4741,7 +4952,8 @@
         }
 
         function updateFirmwareRebootTimerLabel() {
-            var timerLabel = document.getElementById("firmwareRebootTimer");
+            var targets = rebootWaitTargets();
+            var timerLabel = document.getElementById(targets.timer);
             if (timerLabel) {
                 timerLabel.textContent = String(firmwareRebootRemainingSeconds());
             }
@@ -4753,9 +4965,10 @@
             }
             stopFirmwareRebootWait();
             firmwareRebootSettled = true;
-            var successLine = document.getElementById("firmwareRebootSuccess");
-            var errorLine = document.getElementById("firmwareRebootError");
-            var timerLabel = document.getElementById("firmwareRebootTimer");
+            var targets = rebootWaitTargets();
+            var successLine = document.getElementById(targets.success);
+            var errorLine = document.getElementById(targets.error);
+            var timerLabel = document.getElementById(targets.timer);
             if (success) {
                 if (successLine) {
                     successLine.hidden = false;
@@ -4776,40 +4989,32 @@
                     successLine.hidden = true;
                 }
             }
-            setFirmwareUpdateStatus(message);
-            markFirmwareUpdateCloseable();
+            setRebootWaitStatus(message);
+            markRebootWaitCloseable();
         }
 
         function pingFirmwareRouter() {
             if (firmwareRebootSettled) {
                 return;
             }
-            fetch("/", { cache: "no-store" }).then(function (response) {
-                if (!response.ok) {
-                    throw new Error("not ready");
-                }
-                return response.text();
-            }).then(function (html) {
+            if (Date.now() < firmwareRebootProbeStartMs) {
+                return;
+            }
+            nativeFetch("/api/version", { cache: "no-store", credentials: "same-origin" }).then(function (response) {
                 if (firmwareRebootSettled) {
-                    return null;
-                }
-                if (html.indexOf("id=\"loginForm\"") < 0 && html.indexOf("id=\"loginOverlay\"") < 0) {
-                    throw new Error("not ready");
-                }
-                return nativeFetch("/api/auth/me", { cache: "no-store" });
-            }).then(function (response) {
-                if (!response || firmwareRebootSettled) {
                     return;
                 }
-                if (Date.now() < firmwareRebootAcceptPingAfterMs) {
+                var bootId = routerBootIdFromResponse(response);
+                if (!bootId || !firmwareRebootBaselineId || bootId === firmwareRebootBaselineId) {
                     return;
                 }
-                if (response.status === 401 || response.ok) {
-                    firmwareRebootPingOk = true;
-                    settleFirmwareReboot(true, "Firmware update finished. Router is ready. Sign in again.");
-                    return;
-                }
-                throw new Error("not ready");
+                firmwareRebootPingOk = true;
+                settleFirmwareReboot(
+                    true,
+                    rebootWaitMode === "maintenance"
+                        ? "Router rebooted and is ready. Sign in again."
+                        : "Firmware update finished. Router is ready. Sign in again."
+                );
             }).catch(function () {
                 firmwareRebootSawOffline = true;
                 firmwareRebootPingOk = false;
@@ -4827,8 +5032,41 @@
             settleFirmwareReboot(false, "Wait timeout: the router did not come back.");
         }
 
-        function startFirmwareRebootWait() {
+        function startFirmwareRebootWait(mode) {
+            if (mode === "maintenance" || mode === "update") {
+                rebootWaitMode = mode;
+            }
             if (firmwareRebootWaitActive) {
+                return;
+            }
+            if (!firmwareRebootBaselineId) {
+                fetchRouterBootId().then(function (bootId) {
+                    if (!bootId) {
+                        rebootWaitMode = mode === "maintenance" ? "maintenance" : "update";
+                        var dialog = document.getElementById("rebootWaitDialog");
+                        if (rebootWaitMode === "maintenance") {
+                            if (dialog) {
+                                dialog.hidden = false;
+                            }
+                            var errorLine = document.getElementById("rebootWaitError");
+                            if (errorLine) {
+                                errorLine.hidden = false;
+                                errorLine.textContent = "Could not read router boot ID.";
+                            }
+                            rebootWaitCanClose = true;
+                            var closeButton = document.getElementById("rebootWaitCloseBtn");
+                            if (closeButton) {
+                                closeButton.hidden = false;
+                            }
+                        } else {
+                            setFirmwareUpdateStatus("Could not read router boot ID.");
+                            markFirmwareUpdateCloseable();
+                        }
+                        return;
+                    }
+                    firmwareRebootBaselineId = bootId;
+                    startFirmwareRebootWait(rebootWaitMode);
+                });
                 return;
             }
             firmwareRebootWaitActive = true;
@@ -4836,19 +5074,32 @@
             firmwareRebootSettled = false;
             firmwareRebootSawOffline = false;
             firmwareRebootPingOk = false;
+            rebootWaitCanClose = false;
             firmwareRebootDeadlineMs = Date.now() + firmwareRebootWaitMs;
-            firmwareRebootAcceptPingAfterMs = Date.now() + firmwareRebootProbePauseMs;
+            firmwareRebootProbeStartMs = Date.now() + firmwareRebootProbePauseMs;
             stopFirmwareStatusPoll();
+            var targets = rebootWaitTargets();
             var progressBlock = document.getElementById("firmwareUpdateProgress");
             var rebootBlock = document.getElementById("firmwareRebootWait");
-            var successLine = document.getElementById("firmwareRebootSuccess");
-            var errorLine = document.getElementById("firmwareRebootError");
-            var rebootHint = document.getElementById("firmwareRebootHint");
-            if (progressBlock) {
-                progressBlock.hidden = false;
+            var dialog = document.getElementById("rebootWaitDialog");
+            var successLine = document.getElementById(targets.success);
+            var errorLine = document.getElementById(targets.error);
+            var rebootHint = document.getElementById(targets.hint);
+            var closeButton = document.getElementById(targets.close);
+            if (rebootWaitMode === "maintenance") {
+                if (dialog) {
+                    dialog.hidden = false;
+                }
+            } else {
+                if (progressBlock) {
+                    progressBlock.hidden = false;
+                }
+                if (rebootBlock) {
+                    rebootBlock.hidden = false;
+                }
             }
-            if (rebootBlock) {
-                rebootBlock.hidden = false;
+            if (closeButton) {
+                closeButton.hidden = true;
             }
             if (rebootHint) {
                 rebootHint.textContent =
@@ -4866,7 +5117,7 @@
                 errorLine.hidden = true;
                 errorLine.textContent = "";
             }
-            setFirmwareUpdateStatus(
+            setRebootWaitStatus(
                 "The router is going to reboot. Wait up to "
                 + String(Math.round(firmwareRebootWaitMs / 1000))
                 + " seconds."
@@ -4878,6 +5129,32 @@
             pingFirmwareRouter();
         }
 
+        function closeMaintenanceRebootWaitDialog() {
+            if (!rebootWaitCanClose || rebootWaitMode !== "maintenance") {
+                return;
+            }
+            stopFirmwareRebootWait();
+            stopFirmwareStatusPoll();
+            firmwareRebootWaitActive = false;
+            heavyUploadUiActive = false;
+            rebootWaitCanClose = false;
+            var dialog = document.getElementById("rebootWaitDialog");
+            if (dialog) {
+                dialog.hidden = true;
+            }
+            setFirmwareStartControlsEnabled(true);
+            if (devicesLiveWanted) {
+                openDevicesLiveSocket();
+            }
+            if (consolesLiveWanted) {
+                openConsolesLiveSocket();
+            }
+            if (interconnectLiveWanted) {
+                openInterconnectLiveSocket();
+            }
+            checkSession();
+        }
+
         function closeFirmwareUpdateProgress() {
             if (!firmwareUpdateCanClose) {
                 return;
@@ -4886,6 +5163,8 @@
             stopFirmwareStatusPoll();
             firmwareRebootWaitActive = false;
             heavyUploadUiActive = false;
+            rebootWaitMode = "update";
+            rebootWaitCanClose = false;
             var progressBlock = document.getElementById("firmwareUpdateProgress");
             if (progressBlock) {
                 progressBlock.hidden = true;
@@ -5052,6 +5331,9 @@
         var parameterDialogNwk = 0;
         var parameterDialogBaseline = null;
         var parameterDialogIsEdit = false;
+        var parameterDialogSession = 0;
+        var activeRebindFallbackIeee = "";
+        var pendingRebindRequest = null;
         var proposedWifiTopics = null;
         // ZCL cluster catalog (Bolukan / same as firmware ZigbeeDeviceType.h)
         var deviceTypeCatalog = [
@@ -7073,20 +7355,36 @@
                     || devicesLiveSocket.readyState === WebSocket.CONNECTING)) {
                 return;
             }
+            if (devicesLiveSocket != null) {
+                var staleSocket = devicesLiveSocket;
+                staleSocket.onopen = null;
+                staleSocket.onmessage = null;
+                staleSocket.onclose = null;
+                try { staleSocket.close(); } catch (closeError) {}
+                devicesLiveSocket = null;
+            }
             var protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
             var socket = new WebSocket(protocol + "//" + window.location.host + "/ws/devices");
             devicesLiveSocket = socket;
             refreshConnectionOverlay();
             socket.onopen = function () {
-                if (devicesLiveSocket === socket) {
-                    devicesLiveLiveness.bind(socket);
+                if (devicesLiveSocket !== socket) {
+                    socket.close();
+                    return;
                 }
+                devicesLiveLiveness.bind(socket);
                 refreshConnectionOverlay();
             };
             socket.onmessage = function (event) {
+                if (devicesLiveSocket !== socket) {
+                    return;
+                }
                 applyDevicesLiveMessage(event.data);
             };
             socket.onclose = function () {
+                if (devicesLiveSocket !== socket) {
+                    return;
+                }
                 devicesLiveLiveness.stop();
                 devicesLiveSocket = null;
                 if (!devicesLiveWanted || liveSocketsPaused()) {
@@ -7169,20 +7467,36 @@
                     || consolesLiveSocket.readyState === WebSocket.CONNECTING)) {
                 return;
             }
+            if (consolesLiveSocket != null) {
+                var staleSocket = consolesLiveSocket;
+                staleSocket.onopen = null;
+                staleSocket.onmessage = null;
+                staleSocket.onclose = null;
+                try { staleSocket.close(); } catch (closeError) {}
+                consolesLiveSocket = null;
+            }
             var protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
             var socket = new WebSocket(protocol + "//" + window.location.host + "/ws/consoles");
             consolesLiveSocket = socket;
             refreshConnectionOverlay();
             socket.onopen = function () {
-                if (consolesLiveSocket === socket) {
-                    consolesLiveLiveness.bind(socket);
+                if (consolesLiveSocket !== socket) {
+                    socket.close();
+                    return;
                 }
+                consolesLiveLiveness.bind(socket);
                 refreshConnectionOverlay();
             };
             socket.onmessage = function (event) {
+                if (consolesLiveSocket !== socket) {
+                    return;
+                }
                 applyConsolesLiveMessage(event.data);
             };
             socket.onclose = function () {
+                if (consolesLiveSocket !== socket) {
+                    return;
+                }
                 consolesLiveLiveness.stop();
                 consolesLiveSocket = null;
                 if (!consolesLiveWanted || liveSocketsPaused()) {
@@ -7689,6 +8003,9 @@
         }
 
         function fillParameterDialog(device, title) {
+            parameterDialogSession += 1;
+            activeRebindFallbackIeee = "";
+            pendingRebindRequest = null;
             var heading = document.getElementById("parameterDialogTitle");
             if (heading) {
                 heading.textContent = title;
@@ -7854,6 +8171,28 @@
             showParameterTab("settings");
         }
 
+        function cancelDeviceRebindFallback(ieeeText) {
+            if (!ieeeText) {
+                return;
+            }
+            fetch("/api/devices/rebind/cancel", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ ieee: ieeeText })
+            }).catch(function () {
+            });
+        }
+
+        function cancelActiveRebindFallback() {
+            if (!activeRebindFallbackIeee) {
+                return;
+            }
+            var ieeeText = activeRebindFallbackIeee;
+            activeRebindFallbackIeee = "";
+            cancelDeviceRebindFallback(ieeeText);
+        }
+
         function rebindParameterDialogDevice() {
             var rebindButton = document.getElementById("parameterRebindBtn");
             var rebindStatus = document.getElementById("parameterRebindStatus");
@@ -7873,6 +8212,8 @@
             if (!ieeeText) {
                 return;
             }
+            var session = parameterDialogSession;
+            pendingRebindRequest = { session: session, ieee: ieeeText };
             if (rebindButton) {
                 rebindButton.disabled = true;
             }
@@ -7892,6 +8233,23 @@
                         payload = text ? JSON.parse(text) : {};
                     } catch (parseError) {
                         payload = {};
+                    }
+                    var dialogStillOpen = parameterDialogSession === session
+                        && parameterDialogIsEdit
+                        && !document.getElementById("parameterDialog").hidden;
+                    if (pendingRebindRequest && pendingRebindRequest.session === session) {
+                        pendingRebindRequest = null;
+                    }
+                    if (response.ok && payload.outcome == "pairingFallback") {
+                        if (dialogStillOpen) {
+                            activeRebindFallbackIeee = ieeeText;
+                        } else {
+                            cancelDeviceRebindFallback(ieeeText);
+                            return;
+                        }
+                    }
+                    if (!dialogStillOpen) {
+                        return;
                     }
                     if (rebindButton) {
                         rebindButton.disabled = false;
@@ -7915,6 +8273,15 @@
                             : (text || ("Rebind failed (HTTP " + response.status + ")"));
                 });
             }).catch(function (error) {
+                if (pendingRebindRequest && pendingRebindRequest.session === session) {
+                    pendingRebindRequest = null;
+                }
+                var dialogStillOpen = parameterDialogSession === session
+                    && parameterDialogIsEdit
+                    && !document.getElementById("parameterDialog").hidden;
+                if (!dialogStillOpen) {
+                    return;
+                }
                 if (rebindButton) {
                     rebindButton.disabled = false;
                 }
@@ -9047,9 +9414,13 @@
 
         function requestCloseParameterDialog() {
             if (parameterDialogHasUnsavedChanges()) {
-                openUnsavedChangesDialog(closeParameterDialog);
+                openUnsavedChangesDialog(function () {
+                    cancelActiveRebindFallback();
+                    closeParameterDialog();
+                });
                 return;
             }
+            cancelActiveRebindFallback();
             closeParameterDialog();
         }
 
@@ -9244,20 +9615,36 @@
                     || interconnectLiveSocket.readyState === WebSocket.CONNECTING)) {
                 return;
             }
+            if (interconnectLiveSocket != null) {
+                var staleSocket = interconnectLiveSocket;
+                staleSocket.onopen = null;
+                staleSocket.onmessage = null;
+                staleSocket.onclose = null;
+                try { staleSocket.close(); } catch (closeError) {}
+                interconnectLiveSocket = null;
+            }
             var protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
             var socket = new WebSocket(protocol + "//" + window.location.host + "/ws/interconnect");
             interconnectLiveSocket = socket;
             refreshConnectionOverlay();
             socket.onopen = function () {
-                if (interconnectLiveSocket === socket) {
-                    interconnectLiveLiveness.bind(socket);
+                if (interconnectLiveSocket !== socket) {
+                    socket.close();
+                    return;
                 }
+                interconnectLiveLiveness.bind(socket);
                 refreshConnectionOverlay();
             };
             socket.onmessage = function (event) {
+                if (interconnectLiveSocket !== socket) {
+                    return;
+                }
                 applyInterconnectLiveMessage(event.data);
             };
             socket.onclose = function () {
+                if (interconnectLiveSocket !== socket) {
+                    return;
+                }
                 interconnectLiveLiveness.stop();
                 interconnectLiveSocket = null;
                 if (!interconnectLiveWanted || liveSocketsPaused()) {
@@ -10329,6 +10716,8 @@
             closeUnsavedChangesDialog();
             parameterDialogBaseline = null;
             parameterDialogIsEdit = false;
+            parameterDialogSession += 1;
+            pendingRebindRequest = null;
             resetManualCommandPanel();
             document.getElementById("parameterDialog").hidden = true;
             resumePairingDialog();
@@ -12267,6 +12656,16 @@
             return root.querySelector('.console-widget[data-console-widget-index="' + String(widgetIndex) + '"]');
         }
 
+        function consoleSearchHighlightElement(element) {
+            if (!element) {
+                return null;
+            }
+            if (element.classList && element.classList.contains("console-gauge")) {
+                return element;
+            }
+            return (element.querySelector && element.querySelector(".console-gauge")) || element;
+        }
+
         function placeNavigateToConsoleElement(consoleId, target) {
             var wanted = String(consoleId == null ? "" : consoleId);
             if (!wanted) {
@@ -12285,10 +12684,16 @@
                     return true;
                 }
                 targetEl.scrollIntoView({ block: "center", inline: "nearest" });
-                targetEl.classList.add("console-search-target");
+                var highlightEl = consoleSearchHighlightElement(targetEl);
+                if (!highlightEl) {
+                    return true;
+                }
+                highlightEl.classList.remove("console-search-target");
+                void highlightEl.offsetWidth;
+                highlightEl.classList.add("console-search-target");
                 window.setTimeout(function () {
-                    targetEl.classList.remove("console-search-target");
-                }, 3500);
+                    highlightEl.classList.remove("console-search-target");
+                }, 1900);
                 return true;
             }).catch(function () {
                 return false;
@@ -24978,6 +25383,10 @@
                 closeRebootConfirmSecond();
                 return true;
             }
+            if (dialogId === "rebootWaitDialog") {
+                closeMaintenanceRebootWaitDialog();
+                return true;
+            }
             if (dialogId === "signOutConfirmDialog") {
                 closeSignOutConfirm();
                 return true;
@@ -25000,6 +25409,10 @@
             }
             if (dialogId === "interconnectScanConfirmDialog") {
                 rejectInterconnectScanCandidate();
+                return true;
+            }
+            if (dialogId === "webConnectionsDialog") {
+                closeWebConnectionsDialog();
                 return true;
             }
             if (dialogId === "historyChartOverlay") {
@@ -25337,7 +25750,7 @@
                         </div>
                         <div class="status-group">
                             <h3 class="group-title">Connections</h3>
-                            <div class="status-row">
+                            <div class="status-row status-row-clickable" id="statusWebActiveConnectionsRow" role="button" tabindex="0" aria-label="Web active connections" onclick="openWebConnectionsDialog()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openWebConnectionsDialog();}">
                                 <span class="status-row-label">Web active connections</span>
                                 <p id="statusWebActiveConnections" class="status-value">—</p>
                             </div>
@@ -25923,8 +26336,8 @@
                             </div>
                             <p id="firmwareUpdateStatus" class="upload-status"></p>
                             <div id="firmwareRebootWait" hidden>
-                                <p id="firmwareRebootHint" class="field-hint">The router is going to reboot. Probing starts after 15s. Wait up to 45 seconds.</p>
-                                <p id="firmwareRebootTimer" class="firmware-reboot-timer">45</p>
+                                <p id="firmwareRebootHint" class="field-hint">The router is going to reboot. Probing starts after 5s. Wait up to 120 seconds.</p>
+                                <p id="firmwareRebootTimer" class="firmware-reboot-timer">120</p>
                                 <p id="firmwareRebootError" class="save-error" hidden></p>
                                 <p id="firmwareRebootSuccess" class="save-success" hidden></p>
                             </div>
@@ -26023,7 +26436,7 @@
                     <div class="hardware-tab-body">
                         <div class="field">
                             <label for="historyMaxStoreDays">Max History store days</label>
-                            <input id="historyMaxStoreDays" type="number" min="1" max="20" step="1" value="7">
+                            <input id="historyMaxStoreDays" type="number" min="1" max="60" step="1" value="7">
                         </div>
                         <div class="field">
                             <label for="historySweepIntervalMin">History sweep interval (minutes)</label>
@@ -26455,6 +26868,19 @@
             </div>
         </div>
 
+        <div id="rebootWaitDialog" class="dialog-overlay dialog-overlay-front" hidden>
+            <div class="dialog-panel" role="dialog" aria-label="Waiting for reboot">
+                <h3 class="upload-title">Router reboot</h3>
+                <p id="rebootWaitStatus" class="upload-status"></p>
+                <p id="rebootWaitHint" class="field-hint">The router is going to reboot. Probing starts after 5s. Wait up to 120 seconds.</p>
+                <p id="rebootWaitTimer" class="firmware-reboot-timer">120</p>
+                <p id="rebootWaitError" class="save-error" hidden></p>
+                <p id="rebootWaitSuccess" class="save-success" hidden></p>
+                <div class="dialog-actions">
+                    <button type="button" id="rebootWaitCloseBtn" class="btn btn-primary" onclick="closeMaintenanceRebootWaitDialog()" hidden>Close</button>
+                </div>
+            </div>
+        </div>
         <div id="rebootConfirmFirstDialog" class="dialog-overlay dialog-overlay-front" hidden>
             <div class="dialog-panel" role="dialog" aria-label="Confirm reboot">
                 <h3 class="upload-title">Reboot router</h3>
@@ -27448,6 +27874,30 @@
     </div>
 </div>
 
+        <div id="webConnectionsDialog" class="dialog-overlay" hidden>
+            <div class="dialog-panel web-connections-dialog-panel" role="dialog" aria-label="Web active connections">
+                <h3 class="upload-title">Web active connections</h3>
+                <p class="field-hint">Remote endpoints currently connected to the web console.</p>
+                <div class="dialog-scroll">
+                    <table id="webConnectionsTable" class="data-table web-connections-table">
+                        <thead>
+                            <tr>
+                                <th>Remote IP</th>
+                                <th>Port</th>
+                                <th>Type</th>
+                                <th>Route</th>
+                            </tr>
+                        </thead>
+                        <tbody id="webConnectionsTableBody"></tbody>
+                    </table>
+                </div>
+                <p id="webConnectionsEmpty" class="field-hint" hidden>No active web connections.</p>
+                <p id="webConnectionsError" class="save-error" hidden></p>
+                <div class="dialog-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeWebConnectionsDialog()">Close</button>
+                </div>
+            </div>
+        </div>
     <div id="historyChartOverlay" class="dialog-overlay dialog-overlay-front" hidden>
         <div class="dialog-panel" role="dialog" aria-label="History">
             <h2 id="historyChartTitle">History</h2>
@@ -29099,6 +29549,11 @@
         "Current mode": "Текущий режим",
         "Active topics": "Активные топики",
         "Web active connections": "Активные веб-подключения",
+        "Remote IP": "Удалённый IP",
+        "Route": "Маршрут",
+        "Remote endpoints currently connected to the web console.": "Удалённые устройства, подключённые к веб-консоли.",
+        "No active web connections.": "Нет активных веб-подключений.",
+        "Could not load active web connections": "Не удалось загрузить активные веб-подключения",
         "Zigbee packets sent": "Пакетов Zigbee отправлено",
         "MQTT packets sent": "Пакетов MQTT отправлено",
         "Zigbee packets received": "Пакетов Zigbee получено",

@@ -15,6 +15,10 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "sdkconfig.h"
+#if defined(CONFIG_ESP_CONSOLE_UART) && CONFIG_ESP_CONSOLE_UART
+#include "driver/uart.h"
+#endif
 
 class __FlashStringHelper;
 #define F(string_literal) (reinterpret_cast<const __FlashStringHelper *>(string_literal))
@@ -673,8 +677,24 @@ class HardwareSerial : public Stream {
 public:
     explicit HardwareSerial(bool echoToConsole = true) : echoToConsole(echoToConsole) {}
 
-    void begin(unsigned long) {}
+    void begin(unsigned long baud) {
+#if defined(CONFIG_ESP_CONSOLE_UART) && CONFIG_ESP_CONSOLE_UART
+        if (baud > 0) {
+            uart_set_baudrate(
+                static_cast<uart_port_t>(CONFIG_ESP_CONSOLE_UART_NUM),
+                static_cast<uint32_t>(baud)
+            );
+        }
+#else
+        (void)baud;
+#endif
+    }
     void setTxTimeoutMs(uint32_t) {}
+    void flush() {
+        if (echoToConsole) {
+            fflush(stdout);
+        }
+    }
     int available() override {
         return 0;
     }
@@ -687,6 +707,9 @@ public:
     size_t write(uint8_t character) override {
         if (echoToConsole) {
             putchar(static_cast<char>(character));
+            if (character == '\n') {
+                fflush(stdout);
+            }
             // USB-SERIAL-JTAG putchar can stall ~50ms/char when the host is not
             // draining. Yield often so IDLE can feed the 30s task WDT.
             if (++charsSinceYield >= 16) {

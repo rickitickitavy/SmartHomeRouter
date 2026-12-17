@@ -119,9 +119,11 @@ public:
     /** Main: push checkAlive, Zigbee search window, peer channel, and UTC offset to every paired Extender. */
     void pushSharedVariablesToAllPeers();
     /** Extender: send just_booted hello; force replays settings after a Main reconnect. */
-    void maybeSendJustBooted(bool force = false);
+    bool maybeSendJustBooted(bool force = false);
     /** Main: send search_start (seconds) / search_stop to every paired Extender. */
     void broadcastSearch(uint8_t seconds, bool start);
+    /** Main: send search_stop only to the paired Extender with this router id. */
+    bool stopSearchOnRouter(uint32_t routerId);
     int queueUsed() const { return jobCount; }
     int queueDepth() const { return INTERCONNECT_QUEUE_DEPTH; }
 

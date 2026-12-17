@@ -275,6 +275,8 @@ void InterconnectStore::clearPeers() {
     settingsState.mainPort = 0;
     settingsState.mainOnline = false;
     settingsState.mainLastAliveMs = 0;
+    settingsState.mainPacketsIn = 0;
+    settingsState.mainPacketsOut = 0;
     memset(settingsState.mainSecret, 0, sizeof(settingsState.mainSecret));
     requestPersist();
 }
@@ -304,6 +306,8 @@ bool InterconnectStore::setMainPeer(
     settingsState.hasMain = true;
     settingsState.mainOnline = true;
     settingsState.mainLastAliveMs = millis();
+    settingsState.mainPacketsIn = 0;
+    settingsState.mainPacketsOut = 0;
     requestPersist();
     return true;
 }

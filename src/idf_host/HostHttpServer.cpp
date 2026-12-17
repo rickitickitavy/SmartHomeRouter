@@ -5,6 +5,7 @@
 #include "Defines.h"
 #include "DeviceTopicMap.h"
 #include "HostAuth.h"
+#include "HostBootId.h"
 #include "HostCrashForensics.h"
 #include "HostDeviceCommand.h"
 #include "HostProductApi.h"
@@ -18,6 +19,8 @@
 #include "generated/EmbeddedWebAssetsIdf.h"
 
 #include "esp_http_server.h"
+#include "lwip/inet.h"
+#include "lwip/sockets.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -27,6 +30,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/socket.h>
 
 static const char *kLogTag = "host_http";
 static httpd_handle_t s_server = nullptr;
@@ -746,8 +750,208 @@ static esp_err_t handleDiagnosticsCoredumpGet(httpd_req_t *request) {
     return httpd_resp_send_chunk(request, nullptr, 0);
 }
 
+static bool webConnectionsRequestSignedIn(httpd_req_t *request) {
+    size_t cookieLen = httpd_req_get_hdr_value_len(request, "Cookie") + 1;
+    char *cookieHeader = nullptr;
+    if (cookieLen > 1) {
+        cookieHeader = static_cast<char *>(malloc(cookieLen));
+        if (cookieHeader != nullptr
+            && httpd_req_get_hdr_value_str(request, "Cookie", cookieHeader, cookieLen) != ESP_OK) {
+            free(cookieHeader);
+            cookieHeader = nullptr;
+        }
+    }
+    char userName[USER_NAME_MAX] = {};
+    bool isAdmin = false;
+    const bool authorized =
+        hostAuthSessionUser(cookieHeader, userName, sizeof(userName), &isAdmin, false);
+    free(cookieHeader);
+    return authorized;
+}
+
+struct WebConnectionEntry {
+    char ip[48];
+    uint16_t port;
+    char kind[12];
+    char route[24];
+};
+
+static int compareWebConnections(const void *left, const void *right) {
+    const WebConnectionEntry *a = static_cast<const WebConnectionEntry *>(left);
+    const WebConnectionEntry *b = static_cast<const WebConnectionEntry *>(right);
+    const int ipCmp = strcmp(a->ip, b->ip);
+    if (ipCmp != 0) {
+        return ipCmp;
+    }
+    if (a->port != b->port) {
+        return a->port < b->port ? -1 : 1;
+    }
+    const int kindCmp = strcmp(a->kind, b->kind);
+    if (kindCmp != 0) {
+        return kindCmp;
+    }
+    return strcmp(a->route, b->route);
+}
+
+static bool fdListContains(const int *fds, int count, int fd) {
+    if (fds == nullptr) {
+        return false;
+    }
+    for (int i = 0; i < count; i++) {
+        if (fds[i] == fd) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void classifyWebConnection(int fd, char *kindOut, size_t kindSize, char *routeOut, size_t routeSize) {
+    snprintf(kindOut, kindSize, "http");
+    snprintf(routeOut, routeSize, "/");
+#if CONFIG_HTTPD_WS_SUPPORT
+    if (fdListContains(s_deviceWsFds, s_deviceWsCount, fd)) {
+        snprintf(kindOut, kindSize, "websocket");
+        snprintf(routeOut, routeSize, "/ws/devices");
+        return;
+    }
+    if (fdListContains(s_consoleWsFds, s_consoleWsCount, fd)) {
+        snprintf(kindOut, kindSize, "websocket");
+        snprintf(routeOut, routeSize, "/ws/consoles");
+        return;
+    }
+    if (fdListContains(s_interconnectWsFds, s_interconnectWsCount, fd)) {
+        snprintf(kindOut, kindSize, "websocket");
+        snprintf(routeOut, routeSize, "/ws/interconnect");
+        return;
+    }
+    if (s_server != nullptr && httpd_ws_get_fd_info(s_server, fd) == HTTPD_WS_CLIENT_WEBSOCKET) {
+        snprintf(kindOut, kindSize, "websocket");
+        snprintf(routeOut, routeSize, "/ws/other");
+    }
+#else
+    (void)fd;
+#endif
+}
+
+static bool formatWebPeerEndpoint(
+    const struct sockaddr_storage &addr,
+    char *ipOut,
+    size_t ipOutSize,
+    uint16_t *portOut
+) {
+    if (addr.ss_family == AF_INET) {
+        const struct sockaddr_in *in = reinterpret_cast<const struct sockaddr_in *>(&addr);
+        if (inet_ntop(AF_INET, &in->sin_addr, ipOut, (socklen_t)ipOutSize) == nullptr) {
+            return false;
+        }
+        *portOut = ntohs(in->sin_port);
+        return true;
+    }
+    if (addr.ss_family == AF_INET6) {
+        const struct sockaddr_in6 *in6 = reinterpret_cast<const struct sockaddr_in6 *>(&addr);
+        const uint8_t *bytes = in6->sin6_addr.s6_addr;
+        bool v4Mapped = bytes[10] == 0xFF && bytes[11] == 0xFF;
+        for (int i = 0; i < 10 && v4Mapped; i++) {
+            if (bytes[i] != 0) {
+                v4Mapped = false;
+            }
+        }
+        if (v4Mapped) {
+            snprintf(
+                ipOut,
+                ipOutSize,
+                "%u.%u.%u.%u",
+                (unsigned)bytes[12],
+                (unsigned)bytes[13],
+                (unsigned)bytes[14],
+                (unsigned)bytes[15]
+            );
+        } else if (inet_ntop(AF_INET6, &in6->sin6_addr, ipOut, (socklen_t)ipOutSize) == nullptr) {
+            return false;
+        }
+        *portOut = ntohs(in6->sin6_port);
+        return true;
+    }
+    return false;
+}
+
+static esp_err_t handleWebConnectionsGet(httpd_req_t *request) {
+    if (!webConnectionsRequestSignedIn(request)) {
+        httpd_resp_set_status(request, "401 Unauthorized");
+        return httpd_resp_send(request, "Unauthorized", HTTPD_RESP_USE_STRLEN);
+    }
+    static constexpr int kWebConnectionListCap = 55;
+    WebConnectionEntry entries[kWebConnectionListCap];
+    int entryCount = 0;
+    if (s_server != nullptr) {
+#if CONFIG_HTTPD_WS_SUPPORT
+        pruneTrackedWsClients(s_deviceWsFds, &s_deviceWsCount);
+        pruneTrackedWsClients(s_consoleWsFds, &s_consoleWsCount);
+        pruneTrackedWsClients(s_interconnectWsFds, &s_interconnectWsCount);
+#endif
+        int clientFds[kWebConnectionListCap];
+        size_t clientCount = kWebConnectionListCap;
+        if (httpd_get_client_list(s_server, &clientCount, clientFds) == ESP_OK) {
+            const int requestFd = httpd_req_to_sockfd(request);
+            for (size_t i = 0; i < clientCount && entryCount < kWebConnectionListCap; i++) {
+                const int fd = clientFds[i];
+                if (fd < 0 || fd == requestFd) {
+                    continue;
+                }
+                struct sockaddr_storage addr = {};
+                socklen_t addrLen = sizeof(addr);
+                if (getpeername(fd, reinterpret_cast<struct sockaddr *>(&addr), &addrLen) != 0) {
+                    continue;
+                }
+                WebConnectionEntry *entry = &entries[entryCount];
+                memset(entry, 0, sizeof(*entry));
+                if (!formatWebPeerEndpoint(addr, entry->ip, sizeof(entry->ip), &entry->port)) {
+                    continue;
+                }
+                classifyWebConnection(fd, entry->kind, sizeof(entry->kind), entry->route, sizeof(entry->route));
+                entryCount++;
+            }
+        }
+    }
+    if (entryCount > 1) {
+        qsort(entries, (size_t)entryCount, sizeof(entries[0]), compareWebConnections);
+    }
+    PsramJsonBuffer json;
+    json += "{\"connections\":[";
+    for (int i = 0; i < entryCount; i++) {
+        if (i > 0) {
+            json += ",";
+        }
+        const WebConnectionEntry *entry = &entries[i];
+        char portText[12];
+        snprintf(portText, sizeof(portText), "%u", (unsigned)entry->port);
+        json += "{\"ip\":\"";
+        json += entry->ip;
+        json += "\",\"port\":";
+        json += portText;
+        json += ",\"kind\":\"";
+        json += entry->kind;
+        json += "\",\"route\":\"";
+        json += entry->route;
+        json += "\"}";
+    }
+    json += "]}";
+    if (!json.ok()) {
+        hostLogJsonAllocOom("web_connections");
+        httpd_resp_set_status(request, "507 Insufficient Storage");
+        return httpd_resp_send(request, "Out of memory", HTTPD_RESP_USE_STRLEN);
+    }
+    httpd_resp_set_type(request, "application/json");
+    httpd_resp_set_hdr(request, "Cache-Control", "no-store");
+    return httpd_resp_send(request, json.c_str(), json.length());
+}
+
 static esp_err_t ledWrappedUriHandler(httpd_req_t *request) {
     auto *inner = reinterpret_cast<esp_err_t (*)(httpd_req_t *)>(request->user_ctx);
+    // Match the old AsyncWebServer response behavior: close each HTTP connection
+    // after its response instead of accumulating idle keep-alive sessions.
+    httpd_resp_set_hdr(request, "Connection", "close");
+    httpd_resp_set_hdr(request, kHostBootIdHeader, hostBootId());
     STATUS_RGB.beginWebRequest();
     const esp_err_t err = inner != nullptr ? inner(request) : ESP_FAIL;
     STATUS_RGB.endWebRequest();
@@ -761,6 +965,15 @@ static void registerUri(httpd_handle_t server, const char *uri, httpd_method_t m
     route.handler = ledWrappedUriHandler;
     route.user_ctx = reinterpret_cast<void *>(handler);
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &route));
+}
+
+static esp_err_t hostHttpErrorHandler(httpd_req_t *request, httpd_err_code_t error) {
+    if (request == nullptr) {
+        return ESP_FAIL;
+    }
+    httpd_resp_set_hdr(request, "Connection", "close");
+    httpd_resp_set_hdr(request, kHostBootIdHeader, hostBootId());
+    return httpd_resp_send_err(request, error, nullptr);
 }
 
 #if CONFIG_HTTPD_WS_SUPPORT
@@ -902,6 +1115,7 @@ static bool startServerOnce(void) {
     registerUri(s_server, "/api/auth/touch", HTTP_POST, handleAuthTouchPost);
     registerUri(s_server, "/api/status", HTTP_GET, handleGatewayStatusGet);
     registerUri(s_server, "/api/gateway/status", HTTP_GET, handleGatewayStatusGet);
+    registerUri(s_server, "/api/web-connections", HTTP_GET, handleWebConnectionsGet);
     registerUri(
         s_server,
         "/api/diagnostics/coredump",
@@ -909,6 +1123,13 @@ static bool startServerOnce(void) {
         handleDiagnosticsCoredumpGet
     );
     hostProductRegisterRoutes(s_server);
+    for (httpd_err_code_t code = HTTPD_500_INTERNAL_SERVER_ERROR;
+         code < HTTPD_ERR_CODE_MAX;
+         code = static_cast<httpd_err_code_t>(code + 1)) {
+        if (code != HTTPD_ERR_CODE_MAX) {
+            (void)httpd_register_err_handler(s_server, code, hostHttpErrorHandler);
+        }
+    }
 #if CONFIG_HTTPD_WS_SUPPORT
     registerWebSocket(s_server, "/ws/devices", LiveWsDevices);
     registerWebSocket(s_server, "/ws/consoles", LiveWsConsoles);

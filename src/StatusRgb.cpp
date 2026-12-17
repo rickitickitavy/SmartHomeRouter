@@ -274,6 +274,30 @@ void StatusRgb::endWebRequest() {
     apply();
 }
 
+void StatusRgb::beginMqttReceive() {
+    if (!hostRole) {
+        return;
+    }
+    portENTER_CRITICAL(&mqttReceiveMux);
+    if (mqttReceiveCount < 0xFFFF) {
+        mqttReceiveCount++;
+    }
+    portEXIT_CRITICAL(&mqttReceiveMux);
+    apply();
+}
+
+void StatusRgb::endMqttReceive() {
+    if (!hostRole) {
+        return;
+    }
+    portENTER_CRITICAL(&mqttReceiveMux);
+    if (mqttReceiveCount > 0) {
+        mqttReceiveCount--;
+    }
+    portEXIT_CRITICAL(&mqttReceiveMux);
+    apply();
+}
+
 void StatusRgb::writePairingPhase(bool ledOn) {
     pairingPhaseOn = ledOn;
     apply();
@@ -331,6 +355,9 @@ void StatusRgb::apply() {
         } else {
             for (int ledIndex = 0; ledIndex < kPulseLedCount; ledIndex++) {
                 levelOn[ledIndex] = pulseActive[ledIndex];
+            }
+            if (mqttReceiveCount > 0) {
+                levelOn[0] = true;
             }
             if (webRequestCount > 0) {
                 levelOn[kLed3Index] = true;

@@ -1083,6 +1083,25 @@ void RouterInterconnect::broadcastSearch(uint8_t seconds, bool start) {
     }
 }
 
+bool RouterInterconnect::stopSearchOnRouter(uint32_t routerId) {
+    if (routerId == 0 || interconnectStore == nullptr
+        || interconnectStore->settings().role != InterconnectRoleMain) {
+        return false;
+    }
+    InterconnectPeer *peer = interconnectStore->findByRouterId(routerId);
+    if (peer == nullptr || !peer->used) {
+        return false;
+    }
+    return enqueueExchange(
+        InterconnectMsgSearchStop,
+        peer->mac,
+        peer->ip,
+        peer->port,
+        nullptr,
+        0
+    );
+}
+
 void RouterInterconnect::onJustBootedFromPeer(
     const uint8_t peerMac[6],
     const uint8_t *payload,
@@ -1440,6 +1459,7 @@ void RouterInterconnect::handleAcceptedClient(WiFiClient &client) {
                 memcpy(matchedMac, interconnectStore->settings().mainMac, 6);
                 interconnectStore->settingsMutable().mainOnline = true;
                 interconnectStore->settingsMutable().mainLastAliveMs = millis();
+                interconnectStore->settingsMutable().mainPacketsIn++;
                 noteLiveUiChanged();
             }
         } else {
@@ -1871,6 +1891,7 @@ void RouterInterconnect::pumpQueue() {
             } else if (interconnectStore->settings().role == InterconnectRoleExtender) {
                 interconnectStore->settingsMutable().mainOnline = true;
                 interconnectStore->settingsMutable().mainLastAliveMs = millis();
+                interconnectStore->settingsMutable().mainPacketsOut++;
                 noteLiveUiChanged();
             }
         } else if (interconnectStore->settings().role == InterconnectRoleExtender
@@ -1969,19 +1990,19 @@ void RouterInterconnect::maybeSendCheckAlive() {
     }
 }
 
-void RouterInterconnect::maybeSendJustBooted(bool force) {
+bool RouterInterconnect::maybeSendJustBooted(bool force) {
     if (interconnectStore == nullptr) {
-        return;
+        return false;
     }
     if (justBootedSent && !force) {
-        return;
+        return true;
     }
     if (interconnectStore->settings().role != InterconnectRoleExtender
         || !interconnectStore->settings().hasMain) {
-        return;
+        return false;
     }
     if (WiFi.localIP() == IPAddress((uint32_t)0)) {
-        return;
+        return false;
     }
     const char *version = FIRMWARE_VERSION_HOST;
     const bool queued = enqueueExchange(
@@ -1994,10 +2015,11 @@ void RouterInterconnect::maybeSendJustBooted(bool force) {
     );
     if (!queued) {
         // Queue full: retry on the next loop instead of dropping the hello.
-        return;
+        return false;
     }
     justBootedSent = true;
     LOGGER.info("Interconnect hello just_booted sent to Main");
+    return true;
 }
 
 bool RouterInterconnect::maybeForwardLocalSpiEvent(const SpiFrame &frame) {
