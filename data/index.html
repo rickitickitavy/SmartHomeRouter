@@ -12656,6 +12656,16 @@
             return root.querySelector('.console-widget[data-console-widget-index="' + String(widgetIndex) + '"]');
         }
 
+        function consoleSearchHighlightElement(element) {
+            if (!element) {
+                return null;
+            }
+            if (element.classList && element.classList.contains("console-gauge")) {
+                return element;
+            }
+            return (element.querySelector && element.querySelector(".console-gauge")) || element;
+        }
+
         function placeNavigateToConsoleElement(consoleId, target) {
             var wanted = String(consoleId == null ? "" : consoleId);
             if (!wanted) {
@@ -12674,10 +12684,16 @@
                     return true;
                 }
                 targetEl.scrollIntoView({ block: "center", inline: "nearest" });
-                targetEl.classList.add("console-search-target");
+                var highlightEl = consoleSearchHighlightElement(targetEl);
+                if (!highlightEl) {
+                    return true;
+                }
+                highlightEl.classList.remove("console-search-target");
+                void highlightEl.offsetWidth;
+                highlightEl.classList.add("console-search-target");
                 window.setTimeout(function () {
-                    targetEl.classList.remove("console-search-target");
-                }, 3500);
+                    highlightEl.classList.remove("console-search-target");
+                }, 1900);
                 return true;
             }).catch(function () {
                 return false;

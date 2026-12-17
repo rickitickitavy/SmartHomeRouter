@@ -368,17 +368,18 @@ After the browser finishes sending the firmware file, the Update card SHALL show
 - **THEN** the Update card shows upload-to-master percent, RF firmware update percent, and host-apply percent together with the current phase
 ### Requirement: Firmware Update warns before host reboot
 
-When the host is about to restart after a successful firmware write, the Update card SHALL show a warning that the router will reboot, SHALL count down a 30 second wait, and SHALL ping the router in the background until it responds or the wait expires.
+When the host is about to restart after a successful firmware write, the Update card SHALL show a warning that the router will reboot, SHALL count down the 120-second wait, start probing the router 5 seconds after the wait begins, and poll in the background until a response carries a boot ID different from the baseline captured before the update or the 120-second wait expires. An HTTP answer with the old boot ID, a missing boot ID, or a network failure MUST NOT settle the wait as success.
 
 #### Scenario: Router returns within wait
 
-- **WHEN** the host restarts after firmware apply and `/api/version` succeeds within 30 seconds
+- **WHEN** the host restarts after firmware apply and a polling response carries a different `X-Router-Boot-Id` within the wait deadline
 - **THEN** the Update card reports that the update finished successfully
 
 #### Scenario: Router wait times out
 
-- **WHEN** the host does not answer `/api/version` within 30 seconds after the reboot warning
+- **WHEN** no response with a new boot ID arrives before the wait deadline expires
 - **THEN** the Update card reports a wait timeout error
+
 ### Requirement: Console HTML and CSS ship inside the firmware image
 
 The host MUST serve the web console HTML and CSS from assets that are part of the application firmware image for the running build. The console page and styles MUST NOT depend on a separately flashed LittleFS web image. Opening `/` or `/index.html` MUST return the console HTML for that firmware version. Requests under `/css/` MUST return the matching stylesheet from the same image.
@@ -665,7 +666,7 @@ The Network group SHALL show Zigbee packets sent, MQTT packets sent, Zigbee pack
 - **WHEN** Status Network is open on Main with aggregated extender sent 7 and received 4
 - **THEN** Network shows those extender totals in addition to the Zigbee and MQTT rows
 ### Requirement: Status Network shows extender packet totals
-Status **Network** SHALL add **Extender packets sent** and **Extender packets received**. On Main these are sums of peer packets Out / In; otherwise 0. Both Status pages MUST match. Values come from the gateway status API.
+Status **Network** SHALL add **Extender packets sent** and **Extender packets received**. On Main these are sums of peer packets Out / In; in role Extender they SHALL be that Extender’s own interconnect packets sent to and received from its Main peer instead of 0. Both Status pages MUST match and values MUST come from the gateway status API.
 
 #### Scenario: Summed peer counters on Main
 - **WHEN** Status is open on Main with two paired Extenders whose packets Out are 10 and 5 and packets In are 3 and 2
@@ -674,6 +675,7 @@ Status **Network** SHALL add **Extender packets sent** and **Extender packets re
 #### Scenario: No peers
 - **WHEN** Status is open on Main with no paired Extenders
 - **THEN** Network shows Extender packets sent 0 and Extender packets received 0
+
 ### Requirement: Status Connections group
 The Connections group SHALL show Web active connections, MQTT inbound connections, MQTT outbound connections, total inbound connections, and total outbound connections. Web active SHALL be the count of all open httpd client sockets (HTTP keep-alive and WebSocket). MQTT inbound SHALL be the onboard broker's real TCP client count. MQTT outbound SHALL be 1 only when SERVER TYPE is remote and the host MQTT client has a live TCP session; when SERVER TYPE is local the host attaches in-process and MQTT outbound SHALL be 0. Total inbound and total outbound SHALL be the host lwIP counts of live TCP sessions (not a sum of the service rows): inbound when the local port matches a listen PCB, outbound otherwise. Totals MAY exceed the sum of the Web and MQTT rows when other TCP sessions are open (for example SMTP, or PCBs not yet reflected in httpd/broker tables). Values SHALL come from the gateway status API.
 
@@ -893,7 +895,6 @@ Restore settings SHALL ask the operator to confirm before applying a file. After
 #### Scenario: Restore applies SD backup interval
 - **WHEN** a P4 restore file’s hardware has SD history backup interval 45 and the operator confirms
 - **THEN** that interval is stored and used for the next SD backup countdown
-
 
 #### Scenario: Cancel confirm
 - **WHEN** the restore confirm dialog is visible and the operator cancels
@@ -1630,7 +1631,7 @@ On Place and the simple-user page, scene-pin arc gauge center digits MUST keep t
 - **THEN** corresponding scene gauge pins show the same center digit proportion
 ### Requirement: Update card hosts firmware progress inline
 
-System → Update SHALL show firmware upload and joined-update progress on the Update card itself. The card SHALL include the three phase labels and percent bars (upload to master, RF firmware update, write on master), live status text, the post-host-write reboot wait (30 second countdown and background ping), and a way to clear the progress UI when the update is closeable. The console MUST NOT require a separate modal dialog overlay for these controls.
+System → Update SHALL show firmware upload and joined-update progress on the Update card itself. The card SHALL include the three phase labels and percent bars (upload to master, RF firmware update, write on master), live status text, the post-host-write reboot wait (countdown and background boot-ID probing), and a way to clear the progress UI when the update is closeable. The console MUST NOT require a separate modal dialog overlay for these controls.
 
 #### Scenario: Progress on the card
 
@@ -1640,7 +1641,8 @@ System → Update SHALL show firmware upload and joined-update progress on the U
 #### Scenario: Reboot wait on the card
 
 - **WHEN** the host is about to restart after a successful firmware write
-- **THEN** the Update card shows the reboot warning, countdown, and ping result on the card
+- **THEN** the Update card shows the reboot warning, countdown, and boot-ID wait result on the card
+
 ### Requirement: Update card disables start when update already active
 
 When the operator opens System → Update, the console SHALL query the current firmware update status. If an update is already active (any non-idle in-progress phase), controls that start a new firmware update MUST be disabled until the active update finishes or fails. Opening the card while idle MUST leave those controls enabled.
@@ -2337,19 +2339,20 @@ On S3 hosts only, when persist historical on internal flash is ON, Status **File
 - **WHEN** a P4 operator opens Status
 - **THEN** File system does not show Historical data size (P4 keeps on-SD size only under Internal database)
 ### Requirement: Hardware history retention and slab size
-System → Internal DB SHALL show Max History store days (1–20, default 7), History sweep interval minutes (1–120, default 10), Maximum history size in KiB (default **3072**), and **Entry size** as a hard choice of 128, 256, 384, 512, 768, 1024, 1536, or 2048 (default 1024). `/api/hardware` SHALL round-trip these fields, clamp out-of-range days, sweep interval, and maximum size to the firmware min/max, map an invalid Entry size to the nearest allowed choice (tie → 1024), and apply slab size and entry size at next boot. Only `isAdmin` SHALL use Internal DB for these settings. Hardware SHALL NOT host these history retention/slab fields after the move.
+System → Internal DB SHALL show Max History store days (1–60, default 7), History sweep interval minutes (1–120, default 10), Maximum history size in KiB (default **3072**), and **Entry size** as a hard choice of 128, 256, 384, 512, 768, 1024, 1536, or 2048 (default 1024). `/api/hardware` SHALL round-trip these fields, clamp out-of-range days, sweep interval, and maximum size to the firmware min/max, map an invalid Entry size to the nearest allowed choice (tie → 1024), and apply slab size and entry size at next boot. Only `isAdmin` SHALL use Internal DB for these settings. Hardware SHALL NOT host these history retention/slab fields after the move.
 
 #### Scenario: Defaults on first open
 - **WHEN** an admin opens Internal DB and history settings were never saved
 - **THEN** days show 7, sweep interval shows 10, Maximum history size shows 3072, and Entry size shows 1024
 
 #### Scenario: Out-of-range days clamp
-- **WHEN** POST `/api/hardware` sends Max History store days `0` or `21`
+- **WHEN** POST `/api/hardware` sends Max History store days `0` or `61`
 - **THEN** the host stores the firmware minimum or maximum and does not respond 400 for that field
 
 #### Scenario: Invalid entry size snaps
 - **WHEN** POST `/api/hardware` sends Entry size `300`
 - **THEN** the host stores the nearest allowed size and does not respond 400 for that field
+
 ### Requirement: Device dialog Hist flag and epsilon
 The device parameter dialog SHALL show Hist (square-only) and epsilon for main-state history. Stored epsilon `< 0` loads as Hist off with epsilon empty/disabled/grayed; Hist off keeps epsilon disabled. Save off persists `-1`; save on persists entered epsilon `>= 0`. Reportable rows SHALL use the same pattern; string rows are flag-only (`0` on / `-1` off).
 
@@ -3113,7 +3116,6 @@ The host SHALL provide the active web connection details only to a signed-in con
 - **WHEN** a client reads `webActiveConnections` from `/api/status`
 - **THEN** it still receives the same integer active-connection count as before this change
 
-
 ### Requirement: Simple-user console tabs use 20% smaller font
 
 Simple-user console tab buttons (`.user-console-tabs .tab-btn`) SHALL use a font size 20% smaller than their current values: standard `0.75rem` (from `0.9375rem`) and Atlas `1.08rem` (from `1.35rem`). Operator-console tabs SHALL keep their existing font size, and simple-user tabs SHALL remain single-line and scrollable.
@@ -3134,11 +3136,15 @@ Simple-user console tab buttons (`.user-console-tabs .tab-btn`) SHALL use a font
 - **THEN** operator tab labels keep their previous font size and layout
 
 ### Requirement: Simple-user bottom global search field
-The simple-user control page MUST place a global search field at the bottom edge of the viewport across the full width. The field MUST have no visible label and MUST show only a localized `Search` placeholder (`Search` / `Поиск`) plus non-visual accessibility text. It MUST use the smallest practical height and MUST NOT cover console content.
+The simple-user control page MUST place a global search field at the bottom edge of the viewport across the full width, except in full screen mode where it MUST move between the console tab names and the console cards. The field MUST have no visible label and MUST show only a localized `Search` placeholder (`Search` / `Поиск`) plus non-visual accessibility text. It MUST use the smallest practical height and MUST NOT cover console content.
 
 #### Scenario: Bottom full-width field
 - **WHEN** a simple user signs in and the control page is visible
 - **THEN** the search field spans the full page width at the bottom edge and shows only the localized `Search` placeholder with no visible label
+
+#### Scenario: Full screen moves field between tabs and cards
+- **WHEN** the simple user enters full screen mode
+- **THEN** the search field is shown between the console tab strip and the console cards without covering content, and returns to the bottom edge after leaving full screen
 
 #### Scenario: Minimal field height
 - **WHEN** the bottom search field renders on the control page
@@ -3168,26 +3174,34 @@ Simple-user search MUST match only labels contained in active consoles assigned 
 - **THEN** the results include that Garden camera console item
 
 ### Requirement: Simple-user search results popup
-While the simple-user search has a query, a results popup MUST open above the bottom field. The popup MUST be limited to half the viewport height (`50vh`) with internal scrolling, and each result MUST show its matched label with console/kind context. With no matches it MUST show a localized no-match message.
+While the simple-user search has a query, a results popup MUST open above the bottom field; in full screen mode it MUST open below the field (between tabs and cards) instead. The popup MUST be limited to half the viewport height (`50vh`) with internal scrolling, and each result MUST show its matched label with console/kind context. With no matches it MUST show a localized no-match message.
 
 #### Scenario: Popup height is capped
 - **WHEN** a query matches many console items
 - **THEN** the results popup occupies at most half the viewport height and scrolls internally
+
+#### Scenario: Full screen popup opens below field
+- **WHEN** the simple user is in full screen mode and types a search query
+- **THEN** the results popup opens below the search field between tabs and cards
 
 #### Scenario: No matches
 - **WHEN** a query matches no item in the user's assigned consoles
 - **THEN** the popup shows a localized no-match message
 
 ### Requirement: Simple-user search result navigation and keyboard
-Selecting a result MUST close the popup, switch to its console tab, and scroll the matching widget, cell, or binding into view with a brief highlight; console-name results MUST switch tabs and reset panel scroll. The first result MUST be highlighted; `ArrowUp`/`ArrowDown`, `Enter`, `Escape`, and outside click MUST work.
+Selecting a result MUST close the popup, switch to its console tab, and scroll the matching widget, cell, binding, or gauge into view with three visible blinks of a single highlight frame (including gauge bindings; a gauge binding blinks on the gauge); console-name results MUST switch tabs and reset panel scroll. The first result MUST be highlighted; `ArrowUp`/`ArrowDown`, `Enter`, `Escape`, and outside click MUST work.
 
 #### Scenario: Selecting a widget result opens the console and highlights it
 - **WHEN** a simple user selects a widget, cell, or binding result from another console
-- **THEN** the control page switches to that console tab, scrolls the target into view, and briefly highlights it
+- **THEN** the control page switches to that console tab, scrolls the target into view, and blinks its single highlight frame three times
 
 #### Scenario: Selecting a console result opens the console
 - **WHEN** a simple user selects a result for console `Hall`
 - **THEN** the control page switches to the `Hall` tab
+
+#### Scenario: Selecting a gauge result highlights the gauge
+- **WHEN** a simple user selects a gauge binding result
+- **THEN** the control page switches to that console tab, scrolls the gauge into view, and blinks the gauge's single highlight frame three times
 
 #### Scenario: Keyboard and dismissal behavior
 - **WHEN** results are shown and the user presses `ArrowDown` then `Enter`, or presses `Escape`, or clicks outside the popup
@@ -3215,3 +3229,41 @@ The simple-user account (user-name) tab MUST include a **Show search** (`Пок�
 #### Scenario: Language switch translates option
 - **WHEN** the simple user switches language while the account tab is open
 - **THEN** the checkbox caption changes between `Show search` and `Показать поиск`
+
+### Requirement: Maintenance reboot shows a reboot wait dialog
+After the second Maintenance reboot confirmation is accepted and the reboot request is sent, the operator console SHALL show a blocking wait-for-reboot dialog with the same 120-second countdown, 5-second probe start, status, success/error result, and Close pattern as the firmware-update reboot wait. The dialog SHALL appear on both Main and Extender roles. Success SHALL require observing a new `X-Router-Boot-Id` from the router; responses with the old boot ID MUST NOT settle the dialog.
+
+#### Scenario: Confirmed reboot opens wait dialog
+- **WHEN** an admin confirms both Maintenance reboot prompts
+- **THEN** the reboot wait dialog appears with the countdown and waiting status instead of only updating a hidden Update card
+
+#### Scenario: Old boot answers keep dialog waiting
+- **WHEN** the router still responds with the pre-reboot boot ID while saving its internal database before reset
+- **THEN** the reboot wait dialog stays in the waiting state
+
+#### Scenario: New boot settles dialog
+- **WHEN** a polling response after the reboot carries a different `X-Router-Boot-Id`
+- **THEN** the dialog shows the reboot success result with Close available
+
+#### Scenario: Reboot wait timeout
+- **WHEN** no response with a new boot ID arrives before the wait deadline expires
+- **THEN** the dialog shows the wait timeout error with Close available
+
+#### Scenario: Extender role keeps reboot wait
+- **WHEN** an admin confirms Maintenance reboot on an Extender
+- **THEN** the same reboot wait dialog is shown and confirmed by a new boot ID
+
+### Requirement: Extender Status Network shows its sent and received packets
+On an Extender, Status **Network** SHALL show that Extender’s own interconnect packets sent to and received from Main in the Extender packets sent / Extender packets received rows, on both operator and simple-user pages. Before any exchange they SHALL show 0 / 0. The Status Interconnection widget SHALL remain unchanged (queue, paired router labels, online dot, and version only).
+
+#### Scenario: Extender shows own traffic
+- **WHEN** an Extender has sent 12 exchanges to Main and received 20 exchanges from Main
+- **THEN** Status Network shows Extender packets sent 12 and Extender packets received 20
+
+#### Scenario: Extender before traffic
+- **WHEN** an Extender is paired but has not exchanged packets with Main yet
+- **THEN** Status Network shows Extender packets sent 0 and Extender packets received 0
+
+#### Scenario: Interconnection widget restored
+- **WHEN** Status is open on Main or Extender
+- **THEN** the Interconnection widget shows only its original queue/router/online/version rows and no per-router sent/received counters
