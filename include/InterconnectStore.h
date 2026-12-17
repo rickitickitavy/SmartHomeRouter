@@ -22,6 +22,7 @@ struct InterconnectPeer {
     char hostVersion[INTERCONNECT_FW_VERSION_MAX + 1];
     uint8_t secret[INTERCONNECT_SECRET_LEN];
     bool hasSecret;
+    bool logTraffic;
     // Runtime
     bool online;
     uint32_t packetsIn;
@@ -44,6 +45,8 @@ struct InterconnectSettings {
     uint8_t mainSecret[INTERCONNECT_SECRET_LEN];
     bool hasMain;
     bool mainOnline;
+    // Extender effective LOG TRAFFIC value (Main-owned; persisted locally).
+    bool logTraffic;
     uint32_t mainLastAliveMs;
     // Runtime-only counters for Main exchanges (not persisted/exported).
     uint32_t mainPacketsIn;

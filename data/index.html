@@ -9666,6 +9666,7 @@
         }
 
         var interconnectPeerDialogMac = "";
+        var interconnectPeerLogTrafficStored = false;
 
         function renderInterconnectPeers(peers) {
             var body = document.getElementById("interconnectPeersBody");
@@ -9696,7 +9697,8 @@
                     "",
                     String(peer.deviceCount != null ? peer.deviceCount : 0),
                     String(peer.packetsIn != null ? peer.packetsIn : 0),
-                    String(peer.packetsOut != null ? peer.packetsOut : 0)
+                    String(peer.packetsOut != null ? peer.packetsOut : 0),
+                    peer.logTraffic ? "On" : "Off"
                 ];
                 var cellIndex;
                 for (cellIndex = 0; cellIndex < cells.length; cellIndex++) {
@@ -9716,6 +9718,14 @@
             }
         }
 
+        function interconnectPeerDialogHasUnsavedChanges() {
+            var box = document.getElementById("interconnectPeerLogTraffic");
+            if (!box) {
+                return false;
+            }
+            return !!box.checked !== !!interconnectPeerLogTrafficStored;
+        }
+
         function fillInterconnectPeerDialog(peer) {
             var setText = function (id, value) {
                 var el = document.getElementById(id);
@@ -9733,6 +9743,13 @@
                 "interconnectPeerChannel",
                 peer.zigbeeChannel != null ? peer.zigbeeChannel : ""
             );
+            var box = document.getElementById("interconnectPeerLogTraffic");
+            var wasDirty = box ? (!!box.checked !== !!interconnectPeerLogTrafficStored) : false;
+            var nextStored = !!peer.logTraffic;
+            interconnectPeerLogTrafficStored = nextStored;
+            if (box && !wasDirty) {
+                box.checked = nextStored;
+            }
             interconnectPeerDialogMac = peer.mac || "";
         }
 
@@ -9743,6 +9760,11 @@
             stopInterconnectRePairPoll();
             setInterconnectPeerDialogBusy(false);
             setInterconnectPeerDialogMessages("", "");
+            interconnectPeerLogTrafficStored = !!peer.logTraffic;
+            var box = document.getElementById("interconnectPeerLogTraffic");
+            if (box) {
+                box.checked = !!peer.logTraffic;
+            }
             fillInterconnectPeerDialog(peer);
             var dialog = document.getElementById("interconnectPeerDialog");
             if (dialog) {
@@ -9750,16 +9772,59 @@
             }
         }
 
-        function closeInterconnectPeerDialog() {
+        function onInterconnectPeerLogTrafficChanged() {
+            setInterconnectPeerDialogMessages("", "");
+        }
+
+        function saveInterconnectPeerLogTraffic() {
+            var mac = interconnectPeerDialogMac;
+            var box = document.getElementById("interconnectPeerLogTraffic");
+            if (!mac || !box || interconnectPeerDialogBusy) {
+                return;
+            }
+            var enabled = !!box.checked;
+            setInterconnectPeerDialogMessages("", "");
+            setInterconnectPeerDialogBusy(true);
+            postInterconnectJson({ action: "setPeerLogTraffic", mac: mac, enabled: enabled })
+                .then(function () {
+                    setInterconnectPeerDialogBusy(false);
+                    interconnectPeerLogTrafficStored = enabled;
+                    var index;
+                    for (index = 0; index < interconnectPeersCache.length; index++) {
+                        if ((interconnectPeersCache[index].mac || "") === mac) {
+                            interconnectPeersCache[index].logTraffic = enabled;
+                            break;
+                        }
+                    }
+                    renderInterconnectPeers(interconnectPeersCache);
+                    setInterconnectMessages("", "Saved");
+                    forceCloseInterconnectPeerDialog();
+                })
+                .catch(function () {
+                    setInterconnectPeerDialogBusy(false);
+                    setInterconnectPeerDialogMessages("Save failed", "");
+                });
+        }
+
+        function forceCloseInterconnectPeerDialog() {
             stopInterconnectRePairPoll();
             setInterconnectPeerDialogBusy(false);
             setInterconnectPeerDialogMessages("", "");
             interconnectPeerDialogMac = "";
+            interconnectPeerLogTrafficStored = false;
             interconnectReplaceRouterId = 0;
             var dialog = document.getElementById("interconnectPeerDialog");
             if (dialog) {
                 dialog.hidden = true;
             }
+        }
+
+        function requestCloseInterconnectPeerDialog() {
+            if (interconnectPeerDialogHasUnsavedChanges()) {
+                openUnsavedChangesDialog(forceCloseInterconnectPeerDialog);
+                return;
+            }
+            forceCloseInterconnectPeerDialog();
         }
 
         function deleteInterconnectPeerFromDialog() {
@@ -9775,7 +9840,7 @@
                 onConfirm: function () {
                     postInterconnectJson({ action: "deletePeer", mac: mac })
                         .then(function () {
-                            closeInterconnectPeerDialog();
+                            forceCloseInterconnectPeerDialog();
                             return loadInterconnect();
                         })
                         .catch(function (error) {
@@ -9824,6 +9889,8 @@
             var rePairBtn = document.getElementById("interconnectPeerRePairBtn");
             var rePairNewBtn = document.getElementById("interconnectPeerRePairNewBtn");
             var deleteBtn = document.getElementById("interconnectPeerDeleteBtn");
+            var saveBtn = document.getElementById("interconnectPeerLogTrafficSaveBtn");
+            var logBox = document.getElementById("interconnectPeerLogTraffic");
             if (rePairBtn) {
                 rePairBtn.disabled = interconnectPeerDialogBusy;
             }
@@ -9832,6 +9899,12 @@
             }
             if (deleteBtn) {
                 deleteBtn.disabled = interconnectPeerDialogBusy;
+            }
+            if (saveBtn) {
+                saveBtn.disabled = interconnectPeerDialogBusy;
+            }
+            if (logBox) {
+                logBox.disabled = interconnectPeerDialogBusy;
             }
         }
 
@@ -10010,6 +10083,8 @@
             setHidden(document.getElementById("interconnectMainBlock"), !isMain);
             setHidden(document.getElementById("interconnectExtenderBlock"), isMain);
             setHidden(document.getElementById("interconnectCheckAliveField"), false);
+            setHidden(document.getElementById("interconnectPeerLogTrafficField"), !isMain);
+            setHidden(document.getElementById("interconnectPeerLogTrafficSaveBtn"), !isMain);
             var aliveInput = document.getElementById("interconnectCheckAliveSec");
             if (aliveInput) {
                 aliveInput.readOnly = !isMain;
@@ -25396,7 +25471,7 @@
                 return true;
             }
             if (dialogId === "interconnectPeerDialog") {
-                closeInterconnectPeerDialog();
+                requestCloseInterconnectPeerDialog();
                 return true;
             }
             if (dialogId === "interconnectPairDialog") {
@@ -26260,6 +26335,7 @@
                                     <th>Devices</th>
                                     <th>In</th>
                                     <th>Out</th>
+                                    <th>Log traffic</th>
                                 </tr>
                             </thead>
                             <tbody id="interconnectPeersBody"></tbody>
@@ -26497,7 +26573,7 @@
                         </div>
                         <div id="maintenanceSettingsCard" class="upload-card">
                             <h3 class="upload-title">Settings</h3>
-                            <p class="field-hint">Export MQTT, Zigbee, hardware (including time zone UTC offset, low memory threshold, Internal DB history settings, SD history backup interval on P4, and S3 flash history persist plus its interval), devices, users, consoles, automations, cameras, scenes, and interconnect (including paired Extenders). Restore replaces those groups when present in the file; interconnect peers are fully overridden from the file. Wi-Fi is never included. E-mail password is exported empty (restore keeps the current password when blank).</p>
+                            <p class="field-hint">Export MQTT, Zigbee, hardware (including time zone UTC offset, low memory threshold, Internal DB history settings, SD history backup interval on P4, and S3 flash history persist plus its interval), devices, users, consoles, automations, cameras, scenes, and interconnect (including paired Extenders and their per-Extender LOG TRAFFIC settings). Restore replaces those groups when present in the file; interconnect peers are fully overridden from the file. Wi-Fi is never included. E-mail password is exported empty (restore keeps the current password when blank).</p>
                             <p id="settingsRestoreError" class="save-error" hidden></p>
                             <input id="settingsRestoreFile" type="file" accept="application/json,.json" hidden onchange="onSettingsRestoreFileSelected(event)">
                             <div class="dialog-actions">
@@ -26542,7 +26618,7 @@
                         </div>
                         <div id="maintenanceInterconnectCard" class="upload-card">
                             <h3 class="upload-title">Interconnection</h3>
-                            <p class="field-hint">Export or import paired-router interconnect settings (MAC-authoritative import). Hidden on Extender.</p>
+                            <p class="field-hint">Export or import paired-router interconnect settings, including per-Extender LOG TRAFFIC values (MAC-authoritative import). Hidden on Extender.</p>
                             <input id="interconnectImportFile" type="file" accept="application/json,.json" hidden
                                    onchange="onInterconnectImportFileSelected(event)">
                             <div class="dialog-actions">
@@ -26956,13 +27032,18 @@
                     <label for="interconnectPeerChannel">Zigbee channel</label>
                     <input id="interconnectPeerChannel" type="text" readonly>
                 </div>
+                <div class="field-check" id="interconnectPeerLogTrafficField">
+                    <input id="interconnectPeerLogTraffic" type="checkbox" onchange="onInterconnectPeerLogTrafficChanged()">
+                    <span>LOG TRAFFIC</span>
+                </div>
                 <p class="field-hint">Re pair tries the stored IP, then scans for this MAC. Re-pair with new swaps hardware but keeps router id and device binds. Target Extender must be in Pair to host.</p>
                 <p id="interconnectPeerDialogStatus" class="field-hint" hidden></p>
                 <p id="interconnectPeerDialogError" class="save-error" hidden></p>
                 <div class="dialog-actions">
+                    <button type="button" id="interconnectPeerLogTrafficSaveBtn" class="btn btn-primary" onclick="saveInterconnectPeerLogTraffic()">Save</button>
                     <button type="button" id="interconnectPeerRePairBtn" class="btn btn-primary" onclick="rePairInterconnectPeerFromDialog()">Re pair</button>
                     <button type="button" id="interconnectPeerRePairNewBtn" class="btn btn-primary" onclick="rePairInterconnectPeerWithNewFromDialog()">Re-pair with new</button>
-                    <button type="button" class="btn btn-secondary" onclick="closeInterconnectPeerDialog()">Close</button>
+                    <button type="button" class="btn btn-secondary" onclick="requestCloseInterconnectPeerDialog()">Close</button>
                     <button type="button" id="interconnectPeerDeleteBtn" class="btn btn-secondary btn-danger dialog-action-danger" onclick="deleteInterconnectPeerFromDialog()">Delete</button>
                 </div>
             </div>
@@ -29250,6 +29331,8 @@
         "AVAILABILITY": "ДОСТУПНОСТЬ",
         "FULL CONTROL": "ПОЛНОЕ УПРАВЛЕНИЕ",
         "DEBUG": "ОТЛАДКА",
+        "LOG TRAFFIC": "ЖУРНАЛ ТРАФИКА",
+        "Log traffic": "Журнал трафика",
         "save history": "сохранять историю",
         "min. change": "мин. изменение",
         "Rebind": "Переназначить",
@@ -29335,6 +29418,8 @@
         "Changing role clears paired routers after two confirms.": "Смена роли очищает привязанные роутеры после двух подтверждений.",
         "Main owns this interval and pushes it to extenders. Extender marks Main dead after checkAlive + 30 s without a check, then holds outbound traffic in the interconnect queue.": "Основной роутер задаёт интервал и передаёт его расширителям. Расширитель считает основной недоступным после checkAlive + 30 с без проверки и удерживает исходящий трафик в очереди связи.",
         "Paired routers": "Привязанные роутеры",
+        "Export MQTT, Zigbee, hardware (including time zone UTC offset, low memory threshold, Internal DB history settings, SD history backup interval on P4, and S3 flash history persist plus its interval), devices, users, consoles, automations, cameras, scenes, and interconnect (including paired Extenders and their per-Extender LOG TRAFFIC settings). Restore replaces those groups when present in the file; interconnect peers are fully overridden from the file. Wi-Fi is never included. E-mail password is exported empty (restore keeps the current password when blank).": "Экспорт MQTT, Zigbee, оборудования (включая смещение часового пояса UTC, порог низкой памяти, настройки истории внутренней БД, интервал резервного копирования истории на SD для P4 и сохранение истории во флеш-память S3 с его интервалом), устройств, пользователей, консолей, автоматизаций, камер, сцен и связи (включая привязанные расширители и их настройки LOG TRAFFIC для каждого расширителя). Восстановление заменяет эти группы, если они есть в файле; привязанные роутеры полностью перезаписываются из файла. Wi-Fi никогда не включается. Пароль e-mail экспортируется пустым (при восстановлении сохраняется текущий пароль, если поле пустое).",
+        "Export or import paired-router interconnect settings, including per-Extender LOG TRAFFIC values (MAC-authoritative import). Hidden on Extender.": "Экспорт или импорт настроек связи привязанных роутеров, включая значения LOG TRAFFIC для каждого расширителя (импорт с приоритетом MAC). Скрыто на расширителе.",
         "One network name for both modes: STA joins this name, AP advertises this name.": "Одно имя сети для обоих режимов: STA подключается к нему, AP раздаёт его.",
         "Wi-Fi hostname only. Not used as the AP or STA network name.": "Только hostname Wi-Fi. Не используется как имя сети AP или STA.",
         "SoftAP address. Used only when the radio is in AP mode. Default 192.168.0.1.": "Адрес SoftAP. Используется только в режиме AP. По умолчанию 192.168.0.1.",
