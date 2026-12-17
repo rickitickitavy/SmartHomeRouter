@@ -1,13 +1,8 @@
 
 ~/.local/bin/dsh --profile dsh-tui
 
-# history-restore-stream (host 5.0.136 / slave 5.0.40): stream restore+Full backup history;
-# quiesce ingest during backup encode; Status read dropped debug-only. Lab: 5.2/5.3 still open.
-
-decrease requirement of minimal width of widget
 hi-res attaches
 cloud (websocket)
-1) hardware brownout
 2) new action: HTTP request
 3) add openCam as reaction to icon click. Add ability to add cam to scene with OPTIONAL autoopen small preview. Small preview may be expaned by click on ini preview.
 4) add buttons clear all with choice: e-mail config, wi-fi config, scenes, consoles, users, devices, automations and so on. with dependencies
@@ -15,6 +10,8 @@ cloud (websocket)
 python3 scripts/firmware_join.py --host .pio/build/esp32-p4-host/firmware.bin --hosted-c6 tools/p4-hosted-c6-update/data/esp32c6-hosted.bin --hosted-c6-version 2.12.11 --host-board p4 -o firmware-joined.zip
 python3 scripts/firmware_join.py --host .pio/build/esp32-p4-host/firmware.bin --slave .pio/build/esp32-c6-slave/firmware.bin  --hosted-c6 tools/p4-hosted-c6-update/data/esp32c6-hosted.bin --hosted-c6-version 2.12.11 --host-board p4 -o firmware-joined.zip
 python3 scripts/firmware_join.py --host .pio/build/esp32-p4-host/firmware.bin  --host-board p4 -o firmware-joined.zip
+
+python3 scripts/firmware_join.py --host .pio/build/esp32-s3-host/firmware.bin  --slave .pio/build/esp32-c6-slave/firmware.bin  --host-board s3 -o firmware-joined.zip
 
 pio device monitor -e esp32-p4-host -b 921600
 
@@ -33,4 +30,360 @@ E (96832) ZB_ESP_MAC: No buffer, handle it in the next iteration
 echo 'export DEEPSEEK_API_KEY="410e7c64-0ed4-42a6-9be3-3c489f34db9c"' >> ~/.bashrc
 source ~/.bashrc
 
+
+
+
+mode:DIO, clock div:2
+load:0x40875730,len:0x1738
+load:0x4086b910,len:0xd00
+load:0x4086e610,len:0x3224
+entry 0x4086b910
+ESP-ROM:esp32c6-20220919
+Build:Sep 19 2022
+rst:0x1 (POWERON),boot:0xd (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:2
+load:0x40875730,len:0x1738
+load:0x4086b910,len:0xd00
+load:0x4086e610,len:0x3224
+entry 0x4086b910
+ESP-ROM:esp32c6-20220919
+Build:Sep 19 2022
+rst:0xc (SW_CPU),boot:0xd (SPI_FAST_FLASH_BOOT)
+Saved PC:0x4001975a
+SPIWP:0xee
+mode:DIO, clock div:2
+load:0x40875730,len:0x1738
+load:0x4086b910,len:0xd00
+load:0x4086e610,len:0x3224
+entry 0x4086b910
+ESP-ROM:esp32c6-20220919
+Build:Sep 19 2022
+rst:0xc (SW_CPU),boot:0xd (SPI_FAST_FLASH_BOOT)
+Saved PC:0x4001975a
+SPIWP:0xee
+mode:DIO, clock div:2
+load:0x40875730,len:0x1738
+load:0x4086b910,len:0xd00
+load:0x4086e610,len:0x3224
+entry 0x4086b910
+ESP-ROM:esp32c6-20220919
+Build:Sep 19 2022
+rst:0xc (SW_CPU),boot:0xd (SPI_FAST_FLASH_BOOT)
+Saved PC:0x4001975a
+SPIWP:0xee
+mode:DIO, clock div:2
+load:0x40875730,len:0x1738
+load:0x4086b910,len:0xd00
+load:0x4086e610,len:0x3224
+entry 0x4086b910
+ESP-ROM:esp32c6-20220919
+Build:Sep 19 2022
+rst:0x1 (POWERON),boot:0xc (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:2
+load:0x40875730,len:0x1738
+load:0x4086b910,len:0xd00
+load:0x4086e610,len:0x3224
+entry 0x4086b910
+ESP-ROM:esp32c6-20220919
+Build:Sep 19 2022
+rst:0x1 (POWERON),boot:0xc (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:2
+load:0x40875730,len:0x1738
+load:0x4086b910,len:0xd00
+load:0x4086e610,len:0x3224
+entry 0x4086b910
+ESP-ROM:esp32c6-20220919
+Build:Sep 19 2022
+rst:0xc (SW_CPU),boot:0xc (SPI_FAST_FLASH_BOOT)
+Saved PC:0x4001975a
+SPIWP:0xee
+mode:DIO, clock div:2
+load:0x40875730,len:0x1738
+load:0x4086b910,len:0xd00
+load:0x4086e610,len:0x3224
+entry 0x4086b910
+ESP-ROM:esp32c6-20220919
+Build:Sep 19 2022
+rst:0xc (SW_CPU),boot:0xc (SPI_FAST_FLASH_BOOT)
+Saved PC:0x4001975a
+SPIWP:0xee
+mode:DIO, clock div:2
+load:0x40875730,len:0x1738
+load:0x4086b910,len:0xd00
+load:0x4086e610,len:0x3224
+entry 0x4086b910
+
+
+2026-12-17 23:23:48 [slave] INFO: Zigbee send read cl=0x0000 attr=0x0004 ok ieee=A4:C1:38:9F:FD:96:F2:44 nwk=0xB1A7 ep=1
+2026-12-17 23:23:58 [slave] INFO: Zigbee send read cl=0x0000 attr=0x0005 ok ieee=A4:C1:38:2D:8F:2B:B0:B4 nwk=0x9A95 ep=1
+2026-12-17 23:24:06 [host] INFO: Interconnect traffic dir=RX peer=router proto=exchange type=variable len=12 payload="logTraffic=1" remote=192.168.4.248 result=ok
+2026-12-17 23:24:06 [host] INFO: Interconnect traffic dir=RX peer=router proto=exchange type=variable len=22 payload="permitJoinOnBootSec=60" remote=192.168.4.248 result=ok
+2026-12-17 23:24:06 [host] INFO: Interconnect traffic dir=RX peer=router proto=exchange type=variable len=24 payload="timeZoneUtcOffsetMin=180" remote=192.168.4.248 result=ok
+2026-12-17 23:24:07 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFDAF" remote=192.168.4.248 result=ok
+2026-12-17 23:24:07 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFDAF" remote=192.168.4.248 result=ok
+2026-12-17 23:24:07 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFDAF" remote=192.168.4.248 result=ok
+2026-12-17 23:24:07 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x8C4" remote=192.168.4.248 result=ok
+2026-12-17 23:24:07 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x8C4" remote=192.168.4.248 result=ok
+2026-12-17 23:24:08 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFDAF" remote=192.168.4.248 result=ok
+2026-12-17 23:24:08 [slave] INFO: Zigbee send read cl=0x0000 attr=0x0005 ok ieee=A4:C1:38:9F:FD:96:F2:44 nwk=0xB1A7 ep=1
+2026-12-17 23:24:09 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFE14" remote=192.168.4.248 result=ok
+2026-12-17 23:24:09 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFE14" remote=192.168.4.248 result=ok
+2026-12-17 23:24:09 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFE14" remote=192.168.4.248 result=ok
+2026-12-17 23:24:09 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0xA0F" remote=192.168.4.248 result=ok
+2026-12-17 23:24:09 [host] INFO: Interconnect traffic dir=RX peer=router proto=exchange type=zigbee_packet len=14 payload=0f6f806dad0538c1a40102040000 remote=192.168.4.248 result=ok
+2026-12-17 23:24:09 [host] INFO: Interconnect traffic dir=RX peer=router proto=exchange type=zigbee_packet len=14 payload=0f6f806dad0538c1a40101002100 remote=192.168.4.248 result=ok
+2026-12-17 23:24:09 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0xA0F" remote=192.168.4.248 result=ok
+2026-12-17 23:24:09 [host] INFO: Interconnect traffic dir=RX peer=router proto=exchange type=zigbee_packet len=14 payload=0f3c3971feffe088980102040000 remote=192.168.4.248 result=ok
+2026-12-17 23:24:10 [host] INFO: Interconnect traffic dir=RX peer=router proto=exchange type=zigbee_packet len=14 payload=0f3c3971feffe088980101002100 remote=192.168.4.248 result=ok
+2026-12-17 23:24:10 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=2 payload=8901 remote=192.168.4.248 result=ok
+2026-12-17 23:24:10 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=2 payload=8901 remote=192.168.4.248 result=ok
+2026-12-17 23:24:10 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=2 payload=8901 remote=192.168.4.248 result=ok
+2026-12-17 23:24:10 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=2 payload=8901 remote=192.168.4.248 result=ok
+2026-12-17 23:24:10 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFE14" remote=192.168.4.248 result=ok
+2026-12-17 23:24:11 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFD73" remote=192.168.4.248 result=ok
+2026-12-17 23:24:11 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFD73" remote=192.168.4.248 result=ok
+2026-12-17 23:24:11 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFD73" remote=192.168.4.248 result=ok
+2026-12-17 23:24:11 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0xA4C" remote=192.168.4.248 result=ok
+2026-12-17 23:24:12 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0xA4C" remote=192.168.4.248 result=ok
+2026-12-17 23:24:12 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFD73" remote=192.168.4.248 result=ok
+2026-12-17 23:24:13 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFCCF" remote=192.168.4.248 result=ok
+2026-12-17 23:24:13 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFCCF" remote=192.168.4.248 result=ok
+2026-12-17 23:24:13 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFCCF" remote=192.168.4.248 result=ok
+2026-12-17 23:24:13 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x9F1" remote=192.168.4.248 result=ok
+2026-12-17 23:24:14 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x9F1" remote=192.168.4.248 result=ok
+2026-12-17 23:24:14 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFCCF" remote=192.168.4.248 result=ok
+2026-12-17 23:24:15 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFCD1" remote=192.168.4.248 result=ok
+2026-12-17 23:24:15 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFCD1" remote=192.168.4.248 result=ok
+2026-12-17 23:24:15 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x9E2" remote=192.168.4.248 result=ok
+2026-12-17 23:24:15 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x9E2" remote=192.168.4.248 result=ok
+2026-12-17 23:24:17 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFC1F" remote=192.168.4.248 result=ok
+2026-12-17 23:24:17 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFC1F" remote=192.168.4.248 result=ok
+2026-12-17 23:24:17 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x941" remote=192.168.4.248 result=ok
+2026-12-17 23:24:17 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x941" remote=192.168.4.248 result=ok
+2026-12-17 23:24:17 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFC1F" remote=192.168.4.248 result=ok
+2026-12-17 23:24:18 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFC1F" remote=192.168.4.248 result=ok
+2026-12-17 23:24:18 [slave] INFO: Zigbee send read cl=0x0001 attr=0x0021 ok ieee=98:88:E0:FF:FE:71:39:3C nwk=0xDE6C ep=1
+2026-12-17 23:24:19 [slave] INFO: Zigbee send read cl=0x0000 attr=0x0004 ok ieee=A4:C1:38:9F:FD:96:F2:44 nwk=0xB1A7 ep=1
+2026-12-17 23:24:19 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFB6A" remote=192.168.4.248 result=ok
+2026-12-17 23:24:19 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFB6A" remote=192.168.4.248 result=ok
+2026-12-17 23:24:19 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFB6A" remote=192.168.4.248 result=ok
+2026-12-17 23:24:19 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x861" remote=192.168.4.248 result=ok
+2026-12-17 23:24:19 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFB6A" remote=192.168.4.248 result=ok
+2026-12-17 23:24:20 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x861" remote=192.168.4.248 result=ok
+2026-12-17 23:24:21 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFA74" remote=192.168.4.248 result=ok
+2026-12-17 23:24:21 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFA74" remote=192.168.4.248 result=ok
+2026-12-17 23:24:21 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFA74" remote=192.168.4.248 result=ok
+2026-12-17 23:24:21 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x734" remote=192.168.4.248 result=ok
+2026-12-17 23:24:21 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x734" remote=192.168.4.248 result=ok
+2026-12-17 23:24:22 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFA74" remote=192.168.4.248 result=ok
+2026-12-17 23:24:23 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF9E8" remote=192.168.4.248 result=ok
+2026-12-17 23:24:23 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF9E8" remote=192.168.4.248 result=ok
+2026-12-17 23:24:23 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x659" remote=192.168.4.248 result=ok
+2026-12-17 23:24:23 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF9E8" remote=192.168.4.248 result=ok
+2026-12-17 23:24:23 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x659" remote=192.168.4.248 result=ok
+2026-12-17 23:24:24 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF9E8" remote=192.168.4.248 result=ok
+2026-12-17 23:24:25 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF9A3" remote=192.168.4.248 result=ok
+2026-12-17 23:24:25 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF9A3" remote=192.168.4.248 result=ok
+2026-12-17 23:24:25 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF9A3" remote=192.168.4.248 result=ok
+2026-12-17 23:24:25 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x5BE" remote=192.168.4.248 result=ok
+2026-12-17 23:24:25 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF9A3" remote=192.168.4.248 result=ok
+2026-12-17 23:24:26 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x5BE" remote=192.168.4.248 result=ok
+2026-12-17 23:24:26 [host] INFO: SLAVE_READY
+2026-12-17 23:24:26 [host] WARNING: Slave ready after drop; re-pushing settings
+2026-12-17 23:24:26 [host] INFO: Pushing settings to slave
+2026-12-17 23:24:26 [slave] INFO: role=slave
+2026-12-17 23:24:26 [slave] INFO: z2m-gateway slave 5.0.41
+2026-12-17 23:24:26 [slave] INFO: Reset 4
+2026-12-17 23:24:27 [slave] INFO: Zigbee runtime copy only; devices and users stay on the host
+2026-12-17 23:24:27 [host] INFO: Slave settings applied, waiting for Zigbee start
+2026-12-17 23:24:27 [slave] INFO: Starting Zigbee coordinator on channel 12
+2026-12-17 23:24:27 [slave] INFO: Zigbee TX power 20 dBm
+2026-12-17 23:24:27 [slave] INFO: Zigbee coordinator started ieee=AC:EB:E6:FF:FE:DB:6A:B8
+2026-12-17 23:24:27 [slave] INFO: SPI slave pump resumed after radio start
+2026-12-17 23:24:27 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF964" remote=192.168.4.248 result=ok
+2026-12-17 23:24:27 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF964" remote=192.168.4.248 result=ok
+2026-12-17 23:24:27 [slave] INFO: Zigbee send read cl=0x0000 attr=0x0005 ok ieee=98:88:E0:FF:FE:71:39:3C nwk=0xDE6C ep=1
+2026-12-17 23:24:27 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF964" remote=192.168.4.248 result=ok
+2026-12-17 23:24:27 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x502" remote=192.168.4.248 result=ok
+2026-12-17 23:24:28 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=77 payload="Humidity_termo_C6" remote=192.168.4.248 result=ok
+2026-12-17 23:24:28 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF964" remote=192.168.4.248 result=ok
+2026-12-17 23:24:28 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x502" remote=192.168.4.248 result=ok
+2026-12-17 23:24:28 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=77 payload=863c3971feffe088986cde01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002c remote=192.168.4.248 result=ok
+2026-12-17 23:24:29 [slave] INFO: Zigbee send read cl=0x0000 attr=0x0004 ok ieee=98:88:E0:FF:FE:71:39:3C nwk=0xDE6C ep=1
+2026-12-17 23:24:29 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=77 payload="HumidityTermo|Humidity_termo_C6" remote=192.168.4.248 result=ok
+2026-12-17 23:24:29 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF926" remote=192.168.4.248 result=ok
+2026-12-17 23:24:29 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x452" remote=192.168.4.248 result=ok
+2026-12-17 23:24:29 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF926" remote=192.168.4.248 result=ok
+2026-12-17 23:24:29 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF926" remote=192.168.4.248 result=ok
+2026-12-17 23:24:30 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF926" remote=192.168.4.248 result=ok
+2026-12-17 23:24:30 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x452" remote=192.168.4.248 result=ok
+2026-12-17 23:24:30 [host] WARNING: SPI slave reply timeout cmd=2
+2026-12-17 23:24:30 [host] WARNING: SPI keepalive fail streak=1
+2026-12-17 23:24:30 [host] INFO: Slave Zigbee started
+2026-12-17 23:24:30 [host] INFO: Slave device registry cleared (empty host list)
+2026-12-17 23:24:30 [slave] INFO: Device registry cleared (not ready; no device list)
+2026-12-17 23:24:31 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF92B" remote=192.168.4.248 result=ok
+2026-12-17 23:24:31 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF92B" remote=192.168.4.248 result=ok
+2026-12-17 23:24:31 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x419" remote=192.168.4.248 result=ok
+2026-12-17 23:24:31 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x419" remote=192.168.4.248 result=ok
+2026-12-17 23:24:33 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF931" remote=192.168.4.248 result=ok
+2026-12-17 23:24:33 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF931" remote=192.168.4.248 result=ok
+2026-12-17 23:24:33 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x3B6" remote=192.168.4.248 result=ok
+2026-12-17 23:24:33 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF931" remote=192.168.4.248 result=ok
+2026-12-17 23:24:33 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x3B6" remote=192.168.4.248 result=ok
+2026-12-17 23:24:34 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF931" remote=192.168.4.248 result=ok
+2026-12-17 23:24:35 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF94E" remote=192.168.4.248 result=ok
+2026-12-17 23:24:35 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF94E" remote=192.168.4.248 result=ok
+2026-12-17 23:24:35 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x398" remote=192.168.4.248 result=ok
+2026-12-17 23:24:35 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x398" remote=192.168.4.248 result=ok
+2026-12-17 23:24:35 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF94E" remote=192.168.4.248 result=ok
+2026-12-17 23:24:36 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF94E" remote=192.168.4.248 result=ok
+2026-12-17 23:24:36 [host] INFO: CONFIG_REQUEST from slave
+2026-12-17 23:24:36 [host] INFO: CONFIG_REQUEST: re-pushing settings (normal configure path)
+2026-12-17 23:24:36 [host] INFO: Pushing settings to slave
+2026-12-17 23:24:37 [slave] INFO: CONFIG_REQUEST queued
+2026-12-17 23:24:37 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=1 payload=92 remote=192.168.4.248 result=ok
+2026-12-17 23:24:37 [host] INFO: Slave settings applied, waiting for Zigbee start
+2026-12-17 23:24:37 [slave] INFO: Settings again; coordinator already started
+2026-12-17 23:24:37 [host] INFO: Slave Zigbee started
+2026-12-17 23:24:37 [host] INFO: Slave device registry cleared (empty host list)
+2026-12-17 23:24:37 [slave] INFO: Device registry cleared (not ready; no device list)
+2026-12-17 23:24:37 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF95D" remote=192.168.4.248 result=ok
+2026-12-17 23:24:37 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF95D" remote=192.168.4.248 result=ok
+2026-12-17 23:24:37 [slave] INFO: Zigbee send read cl=0x0000 attr=0x0005 ok ieee=A4:C1:38:A7:2E:66:FD:56 nwk=0x3612 ep=1
+2026-12-17 23:24:37 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF95D" remote=192.168.4.248 result=ok
+2026-12-17 23:24:37 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=77 payload="TS0001" remote=192.168.4.248 result=ok
+2026-12-17 23:24:37 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x37B" remote=192.168.4.248 result=ok
+2026-12-17 23:24:38 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF95D" remote=192.168.4.248 result=ok
+2026-12-17 23:24:38 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=77 payload=8656fd662ea738c1a41236010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001 remote=192.168.4.248 result=ok
+2026-12-17 23:24:38 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x37B" remote=192.168.4.248 result=ok
+2026-12-17 23:24:39 [slave] INFO: Zigbee send read cl=0x0000 attr=0x0004 ok ieee=A4:C1:38:A7:2E:66:FD:56 nwk=0x3612 ep=1
+2026-12-17 23:24:39 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=77 payload="_TZ3210_kgypivyi|TS0001" remote=192.168.4.248 result=ok
+2026-12-17 23:24:39 [slave] INFO: Zigbee send read cl=0x0000 attr=0x0005 ok ieee=A4:C1:38:9F:FD:96:F2:44 nwk=0xB1A7 ep=1
+2026-12-17 23:24:39 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF9BC" remote=192.168.4.248 result=ok
+2026-12-17 23:24:39 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x355" remote=192.168.4.248 result=ok
+2026-12-17 23:24:39 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF9BC" remote=192.168.4.248 result=ok
+2026-12-17 23:24:39 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF9BC" remote=192.168.4.248 result=ok
+2026-12-17 23:24:40 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=77 payload=86b4b02b8f2d38c1a4959a010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 remote=192.168.4.248 result=ok
+2026-12-17 23:24:40 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=77 payload=8644f296fd9f38c1a4a7b1010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 remote=192.168.4.248 result=ok
+2026-12-17 23:24:40 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF9BC" remote=192.168.4.248 result=ok
+2026-12-17 23:24:40 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x355" remote=192.168.4.248 result=ok
+2026-12-17 23:24:41 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF9D1" remote=192.168.4.248 result=ok
+2026-12-17 23:24:41 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF9D1" remote=192.168.4.248 result=ok
+2026-12-17 23:24:41 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF9D1" remote=192.168.4.248 result=ok
+2026-12-17 23:24:41 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x368" remote=192.168.4.248 result=ok
+2026-12-17 23:24:42 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x368" remote=192.168.4.248 result=ok
+2026-12-17 23:24:42 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF9D1" remote=192.168.4.248 result=ok
+2026-12-17 23:24:43 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF9D3" remote=192.168.4.248 result=ok
+2026-12-17 23:24:44 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xF9D3" remote=192.168.4.248 result=ok
+2026-12-17 23:24:44 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x365" remote=192.168.4.248 result=ok
+2026-12-17 23:24:45 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFA26" remote=192.168.4.248 result=ok
+2026-12-17 23:24:45 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFA26" remote=192.168.4.248 result=ok
+2026-12-17 23:24:45 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x3C7" remote=192.168.4.248 result=ok
+2026-12-17 23:24:45 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFA26" remote=192.168.4.248 result=ok
+2026-12-17 23:24:45 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFA26" remote=192.168.4.248 result=ok
+2026-12-17 23:24:46 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x3C7" remote=192.168.4.248 result=ok
+2026-12-17 23:24:47 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFA46" remote=192.168.4.248 result=ok
+2026-12-17 23:24:47 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFA46" remote=192.168.4.248 result=ok
+2026-12-17 23:24:47 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFA46" remote=192.168.4.248 result=ok
+2026-12-17 23:24:47 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x3DF" remote=192.168.4.248 result=ok
+2026-12-17 23:24:48 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFA46" remote=192.168.4.248 result=ok
+2026-12-17 23:24:48 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x3DF" remote=192.168.4.248 result=ok
+2026-12-17 23:24:49 [slave] INFO: Zigbee send read cl=0x0000 attr=0x0004 ok ieee=A4:C1:38:9F:FD:96:F2:44 nwk=0xB1A7 ep=1
+2026-12-17 23:24:49 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFA5D" remote=192.168.4.248 result=ok
+2026-12-17 23:24:49 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFA5D" remote=192.168.4.248 result=ok
+2026-12-17 23:24:49 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFA5D" remote=192.168.4.248 result=ok
+2026-12-17 23:24:49 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x3E5" remote=192.168.4.248 result=ok
+2026-12-17 23:24:50 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFA5D" remote=192.168.4.248 result=ok
+2026-12-17 23:24:51 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFAD6" remote=192.168.4.248 result=ok
+2026-12-17 23:24:51 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFAD6" remote=192.168.4.248 result=ok
+2026-12-17 23:24:51 [host] INFO: Interconnect traffic dir=RX peer=router proto=exchange type=check_alive len=0 payload=- remote=192.168.4.248 result=ok
+2026-12-17 23:24:51 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFAD6" remote=192.168.4.248 result=ok
+2026-12-17 23:24:51 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x487" remote=192.168.4.248 result=ok
+2026-12-17 23:24:51 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x487" remote=192.168.4.248 result=ok
+2026-12-17 23:24:52 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFAD6" remote=192.168.4.248 result=ok
+2026-12-17 23:24:53 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFB1F" remote=192.168.4.248 result=ok
+2026-12-17 23:24:53 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFB1F" remote=192.168.4.248 result=ok
+2026-12-17 23:24:53 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFB1F" remote=192.168.4.248 result=ok
+2026-12-17 23:24:53 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x4D8" remote=192.168.4.248 result=ok
+2026-12-17 23:24:53 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFB1F" remote=192.168.4.248 result=ok
+2026-12-17 23:24:54 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x4D8" remote=192.168.4.248 result=ok
+2026-12-17 23:24:55 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFB9A" remote=192.168.4.248 result=ok
+2026-12-17 23:24:55 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFB9A" remote=192.168.4.248 result=ok
+2026-12-17 23:24:55 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFB9A" remote=192.168.4.248 result=ok
+2026-12-17 23:24:55 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x585" remote=192.168.4.248 result=ok
+2026-12-17 23:24:55 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFB9A" remote=192.168.4.248 result=ok
+2026-12-17 23:24:56 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x585" remote=192.168.4.248 result=ok
+2026-12-17 23:24:57 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFC61" remote=192.168.4.248 result=ok
+2026-12-17 23:24:57 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFC61" remote=192.168.4.248 result=ok
+2026-12-17 23:24:57 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFC61" remote=192.168.4.248 result=ok
+2026-12-17 23:24:57 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x6A4" remote=192.168.4.248 result=ok
+2026-12-17 23:24:57 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFC61" remote=192.168.4.248 result=ok
+2026-12-17 23:24:58 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x6A4" remote=192.168.4.248 result=ok
+2026-12-17 23:24:59 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFD1C" remote=192.168.4.248 result=ok
+2026-12-17 23:24:59 [slave] INFO: Zigbee send read cl=0x0000 attr=0x0005 ok ieee=A4:C1:38:2D:8F:2B:B0:B4 nwk=0x9A95 ep=1
+2026-12-17 23:24:59 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFD1C" remote=192.168.4.248 result=ok
+2026-12-17 23:24:59 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFD1C" remote=192.168.4.248 result=ok
+2026-12-17 23:24:59 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFD1C" remote=192.168.4.248 result=ok
+2026-12-17 23:24:59 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x7F1" remote=192.168.4.248 result=ok
+2026-12-17 23:25:00 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x7F1" remote=192.168.4.248 result=ok
+2026-12-17 23:25:01 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFDC1" remote=192.168.4.248 result=ok
+2026-12-17 23:25:01 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFDC1" remote=192.168.4.248 result=ok
+2026-12-17 23:25:01 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFDC1" remote=192.168.4.248 result=ok
+2026-12-17 23:25:01 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x983" remote=192.168.4.248 result=ok
+2026-12-17 23:25:01 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFDC1" remote=192.168.4.248 result=ok
+2026-12-17 23:25:02 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x983" remote=192.168.4.248 result=ok
+2026-12-17 23:25:03 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFE16" remote=192.168.4.248 result=ok
+2026-12-17 23:25:03 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFE16" remote=192.168.4.248 result=ok
+2026-12-17 23:25:03 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFE16" remote=192.168.4.248 result=ok
+2026-12-17 23:25:03 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x9E2" remote=192.168.4.248 result=ok
+2026-12-17 23:25:03 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x9E2" remote=192.168.4.248 result=ok
+2026-12-17 23:25:04 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFE16" remote=192.168.4.248 result=ok
+2026-12-17 23:25:05 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFDFB" remote=192.168.4.248 result=ok
+2026-12-17 23:25:05 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFDFB" remote=192.168.4.248 result=ok
+2026-12-17 23:25:05 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFDFB" remote=192.168.4.248 result=ok
+2026-12-17 23:25:05 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0xA44" remote=192.168.4.248 result=ok
+2026-12-17 23:25:05 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0xA44" remote=192.168.4.248 result=ok
+2026-12-17 23:25:06 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFDFB" remote=192.168.4.248 result=ok
+2026-12-17 23:25:07 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFD9D" remote=192.168.4.248 result=ok
+2026-12-17 23:25:07 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFD9D" remote=192.168.4.248 result=ok
+2026-12-17 23:25:07 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0xA49" remote=192.168.4.248 result=ok
+2026-12-17 23:25:07 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFD9D" remote=192.168.4.248 result=ok
+2026-12-17 23:25:07 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFD9D" remote=192.168.4.248 result=ok
+2026-12-17 23:25:09 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFCD9" remote=192.168.4.248 result=ok
+2026-12-17 23:25:09 [slave] INFO: Zigbee send read cl=0x0000 attr=0x0005 ok ieee=A4:C1:38:9F:FD:96:F2:44 nwk=0xB1A7 ep=1
+2026-12-17 23:25:09 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFCD9" remote=192.168.4.248 result=ok
+2026-12-17 23:25:09 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x9E7" remote=192.168.4.248 result=ok
+2026-12-17 23:25:09 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x9E7" remote=192.168.4.248 result=ok
+2026-12-17 23:25:09 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFCD9" remote=192.168.4.248 result=ok
+2026-12-17 23:25:10 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFCD9" remote=192.168.4.248 result=ok
+2026-12-17 23:25:11 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFCF7" remote=192.168.4.248 result=ok
+2026-12-17 23:25:11 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFCF7" remote=192.168.4.248 result=ok
+2026-12-17 23:25:11 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFCF7" remote=192.168.4.248 result=ok
+2026-12-17 23:25:11 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x9FB" remote=192.168.4.248 result=ok
+2026-12-17 23:25:11 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x9FB" remote=192.168.4.248 result=ok
+2026-12-17 23:25:12 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFCF7" remote=192.168.4.248 result=ok
+2026-12-17 23:25:13 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFC3E" remote=192.168.4.248 result=ok
+2026-12-17 23:25:13 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFC3E" remote=192.168.4.248 result=ok
+2026-12-17 23:25:13 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x98C" remote=192.168.4.248 result=ok
+2026-12-17 23:25:13 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFC3E" remote=192.168.4.248 result=ok
+2026-12-17 23:25:13 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x98C" remote=192.168.4.248 result=ok
+2026-12-17 23:25:14 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFC3E" remote=192.168.4.248 result=ok
+2026-12-17 23:25:15 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFBC6" remote=192.168.4.248 result=ok
+2026-12-17 23:25:15 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFBC6" remote=192.168.4.248 result=ok
+2026-12-17 23:25:15 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFBC6" remote=192.168.4.248 result=ok
+2026-12-17 23:25:15 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x8DD" remote=192.168.4.248 result=ok
+2026-12-17 23:25:15 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=46 payload="cl=0x0402,attr=0x0000,val=0xFBC6" remote=192.168.4.248 result=ok
+2026-12-17 23:25:16 [host] INFO: Interconnect traffic dir=TX peer=router proto=exchange type=zigbee_packet len=45 payload="cl=0x0405,attr=0x0000,val=0x8DD" remote=192.168.4.248 result=ok
+2026-12-17 23:25:16 [host] INFO: Interconnect traffic dir=RX peer=router proto=exchange type=variable len=16 payload="zigbeeChannel=12" remote=192.168.4.248 result=ok
+2026-12-17 23:25:16 [host] INFO: Interconnect traffic dir=RX peer=router proto=exchange type=variable len=16 payload="checkAliveSec=60" remote=192.168.4.248 result=ok
+
+
+1)
+
+1) add one more button to  chart dialog for interval 15 days. the button must be added in way to keep total width of all buttons and gaps between them (to keep current width of dialog)
+2) Wrong first and last history values for correct showing chart you must have at least one value before chart and one after to drew proper income and outgoing lines. if using smooth then you must have as many values before chart and after how many set in smooth field (exactly in field) or "1/2 of smooth window - 1"
 
