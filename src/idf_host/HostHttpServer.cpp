@@ -5,6 +5,7 @@
 #include "Defines.h"
 #include "DeviceTopicMap.h"
 #include "HostAuth.h"
+#include "HostBootId.h"
 #include "HostCrashForensics.h"
 #include "HostDeviceCommand.h"
 #include "HostProductApi.h"
@@ -950,6 +951,7 @@ static esp_err_t ledWrappedUriHandler(httpd_req_t *request) {
     // Match the old AsyncWebServer response behavior: close each HTTP connection
     // after its response instead of accumulating idle keep-alive sessions.
     httpd_resp_set_hdr(request, "Connection", "close");
+    httpd_resp_set_hdr(request, kHostBootIdHeader, hostBootId());
     STATUS_RGB.beginWebRequest();
     const esp_err_t err = inner != nullptr ? inner(request) : ESP_FAIL;
     STATUS_RGB.endWebRequest();
@@ -963,6 +965,15 @@ static void registerUri(httpd_handle_t server, const char *uri, httpd_method_t m
     route.handler = ledWrappedUriHandler;
     route.user_ctx = reinterpret_cast<void *>(handler);
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &route));
+}
+
+static esp_err_t hostHttpErrorHandler(httpd_req_t *request, httpd_err_code_t error) {
+    if (request == nullptr) {
+        return ESP_FAIL;
+    }
+    httpd_resp_set_hdr(request, "Connection", "close");
+    httpd_resp_set_hdr(request, kHostBootIdHeader, hostBootId());
+    return httpd_resp_send_err(request, error, nullptr);
 }
 
 #if CONFIG_HTTPD_WS_SUPPORT
@@ -1112,6 +1123,13 @@ static bool startServerOnce(void) {
         handleDiagnosticsCoredumpGet
     );
     hostProductRegisterRoutes(s_server);
+    for (httpd_err_code_t code = HTTPD_500_INTERNAL_SERVER_ERROR;
+         code < HTTPD_ERR_CODE_MAX;
+         code = static_cast<httpd_err_code_t>(code + 1)) {
+        if (code != HTTPD_ERR_CODE_MAX) {
+            (void)httpd_register_err_handler(s_server, code, hostHttpErrorHandler);
+        }
+    }
 #if CONFIG_HTTPD_WS_SUPPORT
     registerWebSocket(s_server, "/ws/devices", LiveWsDevices);
     registerWebSocket(s_server, "/ws/consoles", LiveWsConsoles);

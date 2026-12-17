@@ -45,6 +45,9 @@ struct InterconnectSettings {
     bool hasMain;
     bool mainOnline;
     uint32_t mainLastAliveMs;
+    // Runtime-only counters for Main exchanges (not persisted/exported).
+    uint32_t mainPacketsIn;
+    uint32_t mainPacketsOut;
 };
 
 class InterconnectStore {

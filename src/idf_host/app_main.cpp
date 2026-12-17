@@ -1,6 +1,7 @@
 #include "Defines.h"
 #include "Arduino.h"
 #include "FirmwareOta.h"
+#include "HostBootId.h"
 #include "HostDeviceCommand.h"
 #include "HostDeviceSearch.h"
 #include "HostCrashForensics.h"
@@ -218,6 +219,7 @@ extern "C" void app_main(void) {
     hostForensicsEarlyInit();
 
     ESP_LOGI(kLogTag, "ESP-IDF host bring-up %s", FIRMWARE_VERSION);
+    (void)hostBootIdEnsure();
 
     hostResetSlaveSynchronous();
 

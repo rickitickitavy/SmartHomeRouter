@@ -14,6 +14,7 @@
 #include "DeviceTopicMap.h"
 #include "FullBackup.h"
 #include "HostAuth.h"
+#include "HostBootId.h"
 #include "HostHttpServer.h"
 #include "HostDeviceCommand.h"
 #include "HostDeviceSearch.h"
@@ -1540,6 +1541,10 @@ static esp_err_t handleDevicesSearchStopPost(httpd_req_t *request) {
     return sendText(request, "200 OK", "text/plain", "Search stopped");
 }
 
+static bool s_rebindFallbackActive = false;
+static uint8_t s_rebindFallbackIeee[8] = {};
+static uint32_t s_rebindFallbackRouterId = 0;
+
 static esp_err_t handleDevicesRebindPost(httpd_req_t *request) {
     PsramJsonBuffer body;
     if (!readBodyPsram(request, &body)) return ESP_OK;
@@ -1568,8 +1573,16 @@ static esp_err_t handleDevicesRebindPost(httpd_req_t *request) {
     if (clampDeviceTransport(entry->transport) == DeviceTransportMqtt) {
         return sendText(request, "400 Bad Request", "text/plain", "MQTT devices cannot rebind");
     }
+    const uint32_t fallbackRouterId = entry->routerId;
     uint8_t outcome = SPI_REBIND_OUTCOME_FAILED;
     const bool ok = ZIGBEE_SPI_PROXY.rebindDevice(ieee, &outcome, INTERCONNECT_REBIND_WAIT_MS);
+    if (ok && outcome == SPI_REBIND_OUTCOME_PAIRING_FALLBACK) {
+        memcpy(s_rebindFallbackIeee, ieee, 8);
+        s_rebindFallbackRouterId = fallbackRouterId;
+        s_rebindFallbackActive = true;
+    } else if (s_rebindFallbackActive && memcmp(s_rebindFallbackIeee, ieee, 8) == 0) {
+        s_rebindFallbackActive = false;
+    }
     String json = "{\"ieee\":\"";
     json += ieeeText;
     json += "\",\"outcome\":\"";
@@ -1584,6 +1597,49 @@ static esp_err_t handleDevicesRebindPost(httpd_req_t *request) {
     if (!ok || outcome == SPI_REBIND_OUTCOME_FAILED) {
         return sendText(request, "502 Bad Gateway", "application/json", json.c_str());
     }
+    return sendText(request, "200 OK", "application/json", json.c_str());
+}
+
+static esp_err_t handleDevicesRebindCancelPost(httpd_req_t *request) {
+    PsramJsonBuffer body;
+    if (!readBodyPsram(request, &body)) return ESP_OK;
+    const UserRecord *user = nullptr;
+    if (!requireUser(request, &user, false)) return ESP_OK;
+    if (user != nullptr && !user->isAdmin && !user->editDevices) {
+        return sendText(request, "403 Forbidden", "text/plain", "Forbidden");
+    }
+    String ieeeText;
+    if (!extractJsonString(body.c_str(), "ieee", ieeeText) || ieeeText.length() == 0) {
+        return sendText(request, "400 Bad Request", "text/plain", "Need ieee");
+    }
+    SettingsManager *settingsManager = hostProductSettingsManager();
+    if (settingsManager == nullptr) {
+        return sendText(request, "500 Internal Server Error", "text/plain", "Unavailable");
+    }
+    uint8_t ieee[8];
+    if (!settingsManager->deviceMap()->parseIeee(ieeeText.c_str(), ieee)) {
+        return sendText(request, "400 Bad Request", "text/plain", "Bad IEEE");
+    }
+    bool cancelled = false;
+    if (s_rebindFallbackActive && memcmp(s_rebindFallbackIeee, ieee, 8) == 0) {
+        bool stopped = false;
+        if (s_rebindFallbackRouterId == 0) {
+            stopped = ZIGBEE_SPI_PROXY.closeJoin();
+        } else {
+            RouterInterconnect *router = hostInterconnectMainRouter();
+            stopped = router != nullptr && router->stopSearchOnRouter(s_rebindFallbackRouterId);
+        }
+        if (!stopped) {
+            return sendText(request, "502 Bad Gateway", "text/plain", "Rebind cancel failed");
+        }
+        s_rebindFallbackActive = false;
+        cancelled = true;
+    }
+    String json = "{\"ieee\":\"";
+    json += ieeeText;
+    json += "\",\"cancelled\":";
+    json += cancelled ? "true" : "false";
+    json += "}";
     return sendText(request, "200 OK", "application/json", json.c_str());
 }
 
@@ -1972,6 +2028,7 @@ static esp_err_t ledWrappedUriHandler(httpd_req_t *request) {
     // Match the old AsyncWebServer response behavior: close each HTTP connection
     // after its response instead of accumulating idle keep-alive sessions.
     httpd_resp_set_hdr(request, "Connection", "close");
+    httpd_resp_set_hdr(request, kHostBootIdHeader, hostBootId());
     STATUS_RGB.beginWebRequest();
     const esp_err_t err = inner != nullptr ? inner(request) : ESP_FAIL;
     STATUS_RGB.endWebRequest();
@@ -2034,6 +2091,7 @@ void hostProductRegisterCrudRoutes(httpd_handle_t server) {
     registerUri(server, "/api/devices/search", HTTP_POST, handleDevicesSearchPost);
     registerUri(server, "/api/devices/search/stop", HTTP_POST, handleDevicesSearchStopPost);
     registerUri(server, "/api/devices/rebind", HTTP_POST, handleDevicesRebindPost);
+    registerUri(server, "/api/devices/rebind/cancel", HTTP_POST, handleDevicesRebindCancelPost);
 
     registerUri(server, "/api/interconnect/export", HTTP_GET, handleInterconnectExportGet);
     registerUri(server, "/api/interconnect/import", HTTP_POST, handleInterconnectImportPost);

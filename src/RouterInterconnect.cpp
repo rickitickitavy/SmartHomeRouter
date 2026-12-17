@@ -1083,6 +1083,25 @@ void RouterInterconnect::broadcastSearch(uint8_t seconds, bool start) {
     }
 }
 
+bool RouterInterconnect::stopSearchOnRouter(uint32_t routerId) {
+    if (routerId == 0 || interconnectStore == nullptr
+        || interconnectStore->settings().role != InterconnectRoleMain) {
+        return false;
+    }
+    InterconnectPeer *peer = interconnectStore->findByRouterId(routerId);
+    if (peer == nullptr || !peer->used) {
+        return false;
+    }
+    return enqueueExchange(
+        InterconnectMsgSearchStop,
+        peer->mac,
+        peer->ip,
+        peer->port,
+        nullptr,
+        0
+    );
+}
+
 void RouterInterconnect::onJustBootedFromPeer(
     const uint8_t peerMac[6],
     const uint8_t *payload,
@@ -1440,6 +1459,7 @@ void RouterInterconnect::handleAcceptedClient(WiFiClient &client) {
                 memcpy(matchedMac, interconnectStore->settings().mainMac, 6);
                 interconnectStore->settingsMutable().mainOnline = true;
                 interconnectStore->settingsMutable().mainLastAliveMs = millis();
+                interconnectStore->settingsMutable().mainPacketsIn++;
                 noteLiveUiChanged();
             }
         } else {
@@ -1871,6 +1891,7 @@ void RouterInterconnect::pumpQueue() {
             } else if (interconnectStore->settings().role == InterconnectRoleExtender) {
                 interconnectStore->settingsMutable().mainOnline = true;
                 interconnectStore->settingsMutable().mainLastAliveMs = millis();
+                interconnectStore->settingsMutable().mainPacketsOut++;
                 noteLiveUiChanged();
             }
         } else if (interconnectStore->settings().role == InterconnectRoleExtender
