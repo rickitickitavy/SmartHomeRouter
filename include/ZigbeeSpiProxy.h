@@ -15,8 +15,12 @@ public:
     using LightStateFn = void (*)(const char *message, const uint8_t ieee[8], uint8_t endpoint, uint16_t shortAddr);
 
     ZigbeeSpiProxy();
+    using BootPermitJoinSecFn = uint8_t (*)();
+
     void begin();
     void onSpiEvent(const SpiFrame &frame);
+    void setBootPermitJoinSecProvider(BootPermitJoinSecFn provider);
+    void armBootPermitJoin();
     bool permitJoin(uint8_t seconds);
     bool closeJoin();
     bool rebindDevice(const uint8_t ieee[8], uint8_t *outcomeOut, unsigned long timeoutMs);
@@ -241,6 +245,9 @@ private:
     uint32_t packetsRx = 0;
     uint32_t packetsTx = 0;
     bool pairingOpen = false;
+    bool bootPermitJoinPending = false;
+    BootPermitJoinSecFn bootPermitJoinSecProvider = nullptr;
+    void maybeOpenBootPermitJoin();
     struct PendingDeleteIeeeNode {
         uint8_t ieee[8];
         PendingDeleteIeeeNode *next;

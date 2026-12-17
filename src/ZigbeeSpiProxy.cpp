@@ -710,6 +710,38 @@ void ZigbeeSpiProxy::retainRegisteredTelemetry(DeviceTopicMap *topicMap) {
     }
 }
 
+void ZigbeeSpiProxy::setBootPermitJoinSecProvider(BootPermitJoinSecFn provider) {
+    bootPermitJoinSecProvider = provider;
+}
+
+void ZigbeeSpiProxy::armBootPermitJoin() {
+    bootPermitJoinPending = true;
+}
+
+void ZigbeeSpiProxy::maybeOpenBootPermitJoin() {
+    if (!bootPermitJoinPending) {
+        return;
+    }
+    const uint8_t seconds =
+        bootPermitJoinSecProvider != nullptr ? bootPermitJoinSecProvider() : 0;
+    if (seconds == 0) {
+        bootPermitJoinPending = false;
+        LOGGER.info("Boot permit join skipped: permitJoinOnBootSec=0");
+        return;
+    }
+    if (pairingOpen) {
+        bootPermitJoinPending = false;
+        LOGGER.info("Boot permit join skipped: join window already open");
+        return;
+    }
+    if (!permitJoin(seconds)) {
+        LOGGER.warning("Boot permit join enqueue failed; will retry");
+        return;
+    }
+    bootPermitJoinPending = false;
+    LOGGER.info("Boot permit join requested " + String((unsigned)seconds) + "s");
+}
+
 bool ZigbeeSpiProxy::permitJoin(uint8_t seconds) {
     if (!INTER_CHIP_HOST.tryEnqueue(SpiCmdPermitJoin, &seconds, 1)) {
         return false;
@@ -1997,6 +2029,20 @@ void ZigbeeSpiProxy::pumpRegistrySync() {
 }
 
 void ZigbeeSpiProxy::onSpiEvent(const SpiFrame &frame) {
+    if (frame.cmd == SpiEvtSlaveReady) {
+        // A fresh slave boot/self-reboot: any old join window is gone and the host
+        // master must open the configured boot join window after Zigbee starts.
+        pairingOpen = false;
+        bootPermitJoinPending = true;
+        return;
+    }
+    const bool zigbeeStartedFrame =
+        ((frame.cmd == SpiEvtPong && frame.length >= 1)
+         || (frame.cmd == SpiEvtStatus && frame.length >= 2))
+        && (frame.payload[0] & SPI_STATUS_FLAG_ZIGBEE_STARTED) != 0;
+    if (zigbeeStartedFrame) {
+        maybeOpenBootPermitJoin();
+    }
     if (frame.cmd == SpiEvtCmdResult && frame.length >= 1) {
         if (permitJoinWaitActive) {
             permitJoinWaitOk = frame.payload[0] != 0;

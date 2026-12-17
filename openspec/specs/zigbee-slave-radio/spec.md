@@ -367,6 +367,29 @@ On the ported slave, marking Zigbee lost MUST reboot the chip from the detector 
 - **WHEN** status reads were applied on the air path but sleepy or offline devices do not reply
 - **THEN** the slave does not mark Zigbee lost for missing end-device replies alone
 
+### Requirement: Boot join window is host-triggered, not slave-automatic
+After a slave boot or self-reboot, the slave SHALL NOT open the Zigbee join window by itself. After host settings are applied and the slave Zigbee coordinator starts, the host master SHALL send one permit-join using current local `permitJoinOnBootSec`, once per slave boot cycle, in Main and Extender roles. `0` keeps the window closed; settings re-push/ping without a new boot SHALL NOT reopen it, and an open manual Search SHALL NOT be overridden.
+
+#### Scenario: Host opens boot join after Zigbee starts
+- **WHEN** the slave boots, applies host settings with a nonzero `permitJoinOnBootSec`, and starts the Zigbee coordinator
+- **THEN** the slave does not open the join window during coordinator start; after Zigbee reports started the host sends the permit-join command and the slave opens the configured window with pairing LED/join-close behavior
+
+#### Scenario: Extender self-reboot opens host-triggered join window
+- **WHEN** an Extender slave self-reboots and later reports Zigbee started
+- **THEN** the Extender host sends permit-join using its effective local (including Main-pushed) `permitJoinOnBootSec` value and the join window opens
+
+#### Scenario: Zero disables boot join
+- **WHEN** `permitJoinOnBootSec` is `0` and the slave Zigbee starts
+- **THEN** no permit-join command is sent and the join window stays closed
+
+#### Scenario: Settings re-push does not reopen join
+- **WHEN** settings are re-pushed or periodic ping/status reports arrive without a new slave boot
+- **THEN** the host does not send another boot permit-join command
+
+#### Scenario: Manual Search is not overridden
+- **WHEN** a manual Search/join window is already open when the slave starts
+- **THEN** the host skips the boot join trigger and preserves the manual window state
+
 ### Requirement: Permit-join success only after deferred apply
 When the slave receives a host permit-join command (Search open or close), it MUST NOT signal command success to the host at the moment the command is only queued as deferred work. It MUST signal success only after deferred apply has completed the open or close network path. For a non-zero open window, that apply MUST include arming the existing pairing / blue blink hold used for Search. If apply cannot complete, the slave MUST signal command **failure** to the host and MUST follow the deferred-apply Zigbee-lost rule above.
 

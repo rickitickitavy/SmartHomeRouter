@@ -1555,6 +1555,59 @@ static esp_err_t handleInterconnectPost(httpd_req_t *request) {
             hostHttpBroadcastInterconnectLive();
             return sendText(request, "200 OK", "application/json", "{\"ok\":true}");
         }
+        if (action == "setPeerLogTraffic") {
+            if (s_interconnect->settings().role != InterconnectRoleMain) {
+                return sendText(
+                    request,
+                    "400 Bad Request",
+                    "text/plain",
+                    "setPeerLogTraffic is Main-only"
+                );
+            }
+            String macText;
+            if (!extractJsonString(body.c_str(), "mac", macText) || macText.length() == 0) {
+                return sendText(request, "400 Bad Request", "text/plain", "Need mac");
+            }
+            uint8_t mac[6];
+            if (!InterconnectStore::parseMacText(macText.c_str(), mac)) {
+                return sendText(request, "400 Bad Request", "text/plain", "Bad mac");
+            }
+            bool enabled = false;
+            if (!extractJsonBool(body.c_str(), "enabled", enabled)) {
+                return sendText(request, "400 Bad Request", "text/plain", "Need enabled boolean");
+            }
+            InterconnectPeer *peer = s_interconnect->findByMac(mac);
+            if (peer == nullptr) {
+                return sendText(request, "404 Not Found", "text/plain", "Peer not found");
+            }
+            peer->logTraffic = enabled;
+            s_interconnect->requestPersist();
+            if (s_routerIc != nullptr) {
+                s_routerIc->pushSharedVariablesToPeer(peer->mac);
+            }
+            hostHttpBroadcastInterconnectLive();
+            char macNorm[18];
+            snprintf(
+                macNorm,
+                sizeof(macNorm),
+                "%02x:%02x:%02x:%02x:%02x:%02x",
+                peer->mac[0],
+                peer->mac[1],
+                peer->mac[2],
+                peer->mac[3],
+                peer->mac[4],
+                peer->mac[5]
+            );
+            char response[96];
+            snprintf(
+                response,
+                sizeof(response),
+                "{\"ok\":true,\"mac\":\"%s\",\"logTraffic\":%s}",
+                macNorm,
+                enabled ? "true" : "false"
+            );
+            return sendText(request, "200 OK", "application/json", response);
+        }
         if (action == "rePair") {
             if (s_interconnect->settings().role != InterconnectRoleMain) {
                 return sendText(request, "400 Bad Request", "text/plain", "rePair is Main-only");
@@ -2610,6 +2663,11 @@ bool hostProductBegin(void) {
     ZIGBEE_SPI_PROXY.setDeviceLiveChangedHandler([](const uint8_t ieee[8]) {
         hostHttpNotifyDeviceLiveChanged(ieee);
     });
+    ZIGBEE_SPI_PROXY.setBootPermitJoinSecProvider([]() -> uint8_t {
+        SettingsManager *settings = hostProductSettingsManager();
+        return settings != nullptr ? settings->getSettings()->zigbee.permitJoinOnBootSec : 0;
+    });
+    ZIGBEE_SPI_PROXY.armBootPermitJoin();
     ZIGBEE_SPI_PROXY.setStatusValueChangedHandler(
         [](const uint8_t ieee[8],
            uint8_t endpoint,

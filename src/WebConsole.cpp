@@ -3376,6 +3376,60 @@ void WebConsole::handleInterconnectPost(AsyncWebServerRequest *request) {
             request->send(200, "application/json", "{\"ok\":true}");
             return;
         }
+        if (action == "setPeerLogTraffic") {
+            if (store->settings().role != InterconnectRoleMain) {
+                request->send(400, "text/plain", "setPeerLogTraffic is Main-only");
+                return;
+            }
+            String macText;
+            if (!extractJsonString(body.c_str(), "mac", macText) || macText.length() == 0) {
+                request->send(400, "text/plain", "Need mac");
+                return;
+            }
+            uint8_t mac[6];
+            if (!InterconnectStore::parseMacText(macText.c_str(), mac)) {
+                request->send(400, "text/plain", "Bad mac");
+                return;
+            }
+            bool enabled = false;
+            if (!extractJsonBool(body.c_str(), "enabled", enabled)) {
+                request->send(400, "text/plain", "Need enabled boolean");
+                return;
+            }
+            InterconnectPeer *peer = store->findByMac(mac);
+            if (peer == nullptr) {
+                request->send(404, "text/plain", "Peer not found");
+                return;
+            }
+            peer->logTraffic = enabled;
+            store->requestPersist();
+            if (routerInterconnect != nullptr) {
+                routerInterconnect->pushSharedVariablesToPeer(peer->mac);
+            }
+            notifyInterconnectLiveChanged();
+            char macNorm[18];
+            snprintf(
+                macNorm,
+                sizeof(macNorm),
+                "%02x:%02x:%02x:%02x:%02x:%02x",
+                peer->mac[0],
+                peer->mac[1],
+                peer->mac[2],
+                peer->mac[3],
+                peer->mac[4],
+                peer->mac[5]
+            );
+            char response[96];
+            snprintf(
+                response,
+                sizeof(response),
+                "{\"ok\":true,\"mac\":\"%s\",\"logTraffic\":%s}",
+                macNorm,
+                enabled ? "true" : "false"
+            );
+            request->send(200, "application/json", response);
+            return;
+        }
         if (action == "rePair") {
             if (store->settings().role != InterconnectRoleMain) {
                 request->send(400, "text/plain", "rePair is Main-only");

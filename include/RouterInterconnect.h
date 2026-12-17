@@ -118,12 +118,22 @@ public:
     void setLiveChangedHandler(LiveChangedFn handler) { liveChangedHandler = handler; }
     /** Main: push checkAlive, Zigbee search window, peer channel, and UTC offset to every paired Extender. */
     void pushSharedVariablesToAllPeers();
+    /** Main: push all Main-owned shared variables to one paired Extender by MAC. */
+    bool pushSharedVariablesToPeer(const uint8_t peerMac[6]);
     /** Extender: send just_booted hello; force replays settings after a Main reconnect. */
     bool maybeSendJustBooted(bool force = false);
     /** Main: send search_start (seconds) / search_stop to every paired Extender. */
     void broadcastSearch(uint8_t seconds, bool start);
     /** Main: send search_stop only to the paired Extender with this router id. */
     bool stopSearchOnRouter(uint32_t routerId);
+    /** Log a rejected outbound exchange attributed to a paired Extender/router id. */
+    void logRejectedRemoteExchange(
+        uint32_t routerId,
+        InterconnectMsgType type,
+        const uint8_t *payload,
+        uint16_t payloadLen,
+        const char *reason
+    );
     int queueUsed() const { return jobCount; }
     int queueDepth() const { return INTERCONNECT_QUEUE_DEPTH; }
 
@@ -196,6 +206,7 @@ private:
     bool discoverIdentityAsInitiator(
         const char *ip,
         uint16_t port,
+        const uint8_t *expectedMacOrNull,
         char *nameOut,
         size_t nameMax,
         uint8_t macOut[6],
@@ -209,8 +220,8 @@ private:
     bool readExact(WiFiClient &client, uint8_t *buf, size_t len, uint32_t timeoutMs);
     bool writeAll(WiFiClient &client, const uint8_t *buf, size_t len);
     bool handshakeAsInitiator(WiFiClient &client);
-    bool handshakeAsListener(WiFiClient &client);
-    void handleExchangePayload(uint8_t type, const uint8_t *payload, uint16_t len, const uint8_t peerMac[6]);
+    bool handshakeAsListener(WiFiClient &client, uint8_t *helloOut = nullptr);
+    const char *handleExchangePayload(uint8_t type, const uint8_t *payload, uint16_t len, const uint8_t peerMac[6], const char *peerIp = nullptr);
     void maybeSendCheckAlive();
     void maybeRefreshMainLiveness();
     void pushVariablesToPeer(const uint8_t peerMac[6], const char *peerIp, uint16_t peerPort);
@@ -222,11 +233,35 @@ private:
     void runVersionProbeJob(const InterconnectJob &job);
     void maybePushSharedOnMainBoot();
     void requestVersionsFromAllPeers();
+    bool trafficLogEnabled(const uint8_t peerMac[6], const char *peerIp) const;
+    void formatTrafficPeerLabel(
+        const uint8_t peerMac[6],
+        const char *peerIp,
+        char *out,
+        size_t outSize
+    ) const;
+    void logTrafficPacket(
+        const char *direction,
+        const uint8_t peerMac[6],
+        const char *peerIp,
+        const char *proto,
+        const char *typeName,
+        const uint8_t *payload,
+        uint16_t payloadLen,
+        uint16_t hexLimit,
+        bool accepted,
+        const char *reason,
+        const char *extra = nullptr
+    );
     bool enqueueVersionProbe(const char *ip, uint16_t port, const uint8_t expectedMac[6]);
     bool mainAllowsOutboundType(InterconnectMsgType type) const;
     bool peerAllowsOutboundType(const InterconnectPeer *peer, InterconnectMsgType type) const;
     bool enqueueScanProbe(const char *ip, uint16_t port);
-    bool writeLocalIdentityReply(WiFiClient &client);
+    bool writeLocalIdentityReply(
+        WiFiClient &client,
+        uint8_t *payloadOut = nullptr,
+        uint16_t *payloadLenOut = nullptr
+    );
     bool readPeerIdentityReply(
         WiFiClient &client,
         char *nameOut,
