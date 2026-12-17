@@ -36,7 +36,7 @@
 ## 7. Integration, version, and hardware verification
 
 - [x] 7.1 Bump `FIRMWARE_VERSION_HOST` build by 1 for apply (propose seeded `S3-5.1.07` / `P4-5.1.07`; corrections brought build to `S3-5.1.10` / `P4-5.1.10`), leave `FIRMWARE_VERSION_SLAVE` unchanged, build both host environments and run syntax checks on both console pages; verify builds succeed and versions report the expected strings
-- [ ] 7.2 After explicit approval to flash, verify on hardware: cancel stops Extender rebind search; Status Interconnection shows per-router packet counts; Internal DB accepts 60 days; Maintenance reboot dialog waits through the pre-reset answer and settles only after new boot ID; short disconnect hides modal and replays queued action; long active outage shows modal
+- [x] 7.2 After explicit approval to flash, verify on hardware: cancel stops Extender rebind search; Status Interconnection shows per-router packet counts; Internal DB accepts 60 days; Maintenance reboot dialog waits through the pre-reset answer and settles only after new boot ID; short disconnect hides modal and replays queued action; long active outage shows modal
 
 ## Workflow follow-up
 
