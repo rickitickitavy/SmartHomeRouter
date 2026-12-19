@@ -7,6 +7,57 @@
     <link rel="stylesheet" type="text/css" href="css/all.css"/>
     <script src="/js/scene.js"></script>
     <script>
+        var sectionLoadPromises = {};
+        var activeFoundRowHighlight = null;
+
+        function clearFoundRowHighlight() {
+            if (!activeFoundRowHighlight) {
+                return;
+            }
+            if (activeFoundRowHighlight.timer) {
+                window.clearTimeout(activeFoundRowHighlight.timer);
+            }
+            activeFoundRowHighlight = null;
+            var rows = document.querySelectorAll("tr.console-search-target");
+            var index;
+            for (index = 0; index < rows.length; index++) {
+                rows[index].classList.remove("console-search-target");
+                rows[index].style.removeProperty("--search-highlight-delay");
+            }
+        }
+
+        function applyActiveFoundRowHighlight() {
+            if (!activeFoundRowHighlight) {
+                return;
+            }
+            var row = document.querySelector(activeFoundRowHighlight.selector);
+            if (!row || row.hidden || row.classList.contains("console-search-target")) {
+                return;
+            }
+            var elapsed = Date.now() - activeFoundRowHighlight.startedAt;
+            if (elapsed >= 1800) {
+                return;
+            }
+            row.style.setProperty("--search-highlight-delay", (-elapsed / 1000).toFixed(3) + "s");
+            row.classList.add("console-search-target");
+        }
+
+        function blinkFoundTableRow(row, selector) {
+            if (!row) {
+                return;
+            }
+            clearFoundRowHighlight();
+            row.classList.remove("console-search-target");
+            row.style.removeProperty("--search-highlight-delay");
+            void row.offsetWidth;
+            activeFoundRowHighlight = {
+                selector: selector,
+                startedAt: Date.now(),
+                timer: window.setTimeout(clearFoundRowHighlight, 1900)
+            };
+            row.classList.add("console-search-target");
+        }
+
         function showMainSection(name) {
             if (name !== "status") {
                 closeWebConnectionsDialog();
@@ -56,12 +107,12 @@
             if (name == "devices") {
                 if (!isInterconnectExtender()) {
                     ensureDeviceTypeCatalog();
-                    startDevicesLive();
+                    sectionLoadPromises.devices = startDevicesLive();
                 }
             } else if (name == "place") {
                 if (!isInterconnectExtender()) {
                     startDevicesLive();
-                    loadPlaceConsoles();
+                    sectionLoadPromises.place = loadPlaceConsoles();
                 }
             } else {
                 stopDevicesLive();
@@ -71,21 +122,21 @@
                 }
             }
             if (name == "security" && !isInterconnectExtender()) {
-                loadUsers();
+                sectionLoadPromises.security = loadUsers();
             }
             if (name == "consoles" && !isInterconnectExtender()) {
-                loadConsoles();
+                sectionLoadPromises.consoles = loadConsoles();
             }
             if (name == "automation" && !isInterconnectExtender()) {
-                startAutomationsLive();
+                sectionLoadPromises.automation = startAutomationsLive();
             } else {
                 stopAutomationsLive();
             }
             if (name == "cameras" && !isInterconnectExtender()) {
-                loadCameras();
+                sectionLoadPromises.cameras = loadCameras();
             }
             if (name == "scenes" && !isInterconnectExtender()) {
-                loadScenes();
+                sectionLoadPromises.scenes = loadScenes();
             }
         }
 
@@ -1509,7 +1560,7 @@
             if (errorLine) {
                 errorLine.hidden = true;
             }
-            fetch("/api/users", { cache: "no-store" }).then(function (response) {
+            return fetch("/api/users", { cache: "no-store" }).then(function (response) {
                 return response.text().then(function (text) {
                     if (!response.ok) {
                         throw new Error(text || ("HTTP " + response.status));
@@ -1536,13 +1587,22 @@
             for (index = 0; index < rows.length; index++) {
                 var user = rows[index];
                 var row = document.createElement("tr");
+                row.setAttribute("data-user-name", user.userName || "");
+                row.onclick = (function (stored) {
+                    return function () { openUserDialog(stored); };
+                })(user);
                 var nameCell = document.createElement("td");
                 var nameButton = document.createElement("button");
                 nameButton.type = "button";
                 nameButton.className = "atlas-user-name";
                 nameButton.textContent = user.userName || "";
                 nameButton.onclick = (function (stored) {
-                    return function () { openUserDialog(stored); };
+                    return function (event) {
+                        if (event && event.stopPropagation) {
+                            event.stopPropagation();
+                        }
+                        openUserDialog(stored);
+                    };
                 })(user);
                 nameCell.appendChild(nameButton);
                 var addedCell = document.createElement("td");
@@ -1560,6 +1620,7 @@
                 row.appendChild(themeCell);
                 body.appendChild(row);
             }
+            applyActiveFoundRowHighlight();
         }
 
         function setUserDialogAdminLocked(locked) {
@@ -2164,7 +2225,10 @@
             payload: null,
             layout: null,
             smooth: false,
-            smoothWindow: 3
+            smoothWindow: 3,
+            contextPadding: 0,
+            fetchToken: 0,
+            refetchTimer: null
         };
         var HISTORY_RANGE_PRESETS = [
             { hours: 1, label: "1h" },
@@ -2174,7 +2238,8 @@
             { hours: 12, label: "12h" },
             { hours: 24, label: "24h" },
             { hours: 48, label: "2d" },
-            { hours: 168, label: "7d" }
+            { hours: 168, label: "7d" },
+            { hours: 360, label: "15d" }
         ];
         var HISTORY_STATE_COLORS = [
             "#03a9f4", "#4caf50", "#ff9800", "#f44336", "#9c27b0",
@@ -2511,18 +2576,63 @@
             }
         }
 
+        function historyChartCancelSmoothRefetch() {
+            if (historyChartState.refetchTimer) {
+                window.clearTimeout(historyChartState.refetchTimer);
+                historyChartState.refetchTimer = null;
+            }
+        }
+
+        function historyChartInitPresetRowWidth() {
+            var presets = document.querySelector("#historyChartOverlay .history-chart-presets");
+            if (!presets || presets._fixedNineApplied) {
+                return;
+            }
+            var extra = presets.querySelector('[data-history-hours="360"]');
+            if (!extra) {
+                return;
+            }
+            presets._fixedNineApplied = true;
+            var parent = presets.parentElement;
+            var parentWidth = parent ? parent.getBoundingClientRect().width : 0;
+            presets.style.flex = "0 0 auto";
+            presets.style.maxWidth = "none";
+            var previousDisplay = extra.style.display;
+            extra.style.display = "none";
+            var rowWidth = presets.getBoundingClientRect().width;
+            extra.style.display = previousDisplay;
+            presets.style.flex = "";
+            presets.style.maxWidth = "";
+            if (parentWidth > 0 && rowWidth > parentWidth) {
+                rowWidth = parentWidth;
+            }
+            presets.classList.add("is-fixed-nine");
+            if (rowWidth > 0) {
+                presets.style.width = rowWidth + "px";
+            }
+        }
+
         function historyFetchAndDraw() {
             var canvas = document.getElementById("historyChartCanvas");
             var query = historyChartState.query;
             if (!canvas || !query) {
                 return;
             }
+            historyChartCancelSmoothRefetch();
             var endUnix = historyChartState.rangeEndUnix || Math.floor(Date.now() / 1000);
             var startUnix = endUnix - Math.floor(historyChartState.hours * 3600);
             if (startUnix < 0) {
                 startUnix = 0;
             }
             historySyncRangeControls();
+            var padCount = historyChartState.smooth ? historySmoothWindowSize() : 1;
+            if (!isFinite(padCount) || padCount < 1) {
+                padCount = 1;
+            }
+            if (padCount > 64) {
+                padCount = 64;
+            }
+            historyChartState.contextPadding = padCount;
             var params = new URLSearchParams();
             params.set("ieee", query.ieee || "");
             params.set("kind", query.kind || "main");
@@ -2537,13 +2647,19 @@
             }
             params.set("from", String(historyUnixToEpoch2010(startUnix)));
             params.set("to", String(historyUnixToEpoch2010(endUnix)));
+            params.set("before", String(padCount));
+            params.set("after", String(padCount));
             params.set("maxPoints", "256");
+            var token = ++historyChartState.fetchToken;
             fetch("/api/history?" + params.toString(), { cache: "no-store" }).then(function (response) {
                 if (!response.ok) {
                     throw new Error("history " + response.status);
                 }
                 return response.json();
             }).then(function (payload) {
+                if (token !== historyChartState.fetchToken) {
+                    return;
+                }
                 historyChartState.payload = payload || { valueType: "float", points: [] };
                 historySyncSmoothControls();
                 drawHistoryChart(canvas, historyChartState.payload, startUnix, endUnix);
@@ -2551,6 +2667,9 @@
                     historyRedrawFromPayload();
                 });
             }).catch(function () {
+                if (token !== historyChartState.fetchToken) {
+                    return;
+                }
                 historyChartState.payload = { valueType: "float", points: [] };
                 historySyncSmoothControls();
                 drawHistoryChart(canvas, historyChartState.payload, startUnix, endUnix);
@@ -2566,10 +2685,12 @@
             if (!overlay || !query) {
                 return;
             }
+            historyChartCancelSmoothRefetch();
             historyChartState.query = query;
             historyChartState.payload = null;
             historyChartState.hours = 24;
             historyChartState.rangeEndUnix = Math.floor(Date.now() / 1000);
+            historyChartState.contextPadding = 0;
             if (historyChartState.smoothWindow < 1) {
                 historyChartState.smoothWindow = 3;
             }
@@ -2578,6 +2699,7 @@
                 title.textContent = query.title || "History";
             }
             overlay.hidden = false;
+            historyChartInitPresetRowWidth();
             historyChartEnsureResizeObserver();
             historyFetchAndDraw();
         }
@@ -2591,9 +2713,12 @@
             if (tip) {
                 tip.hidden = true;
             }
+            historyChartCancelSmoothRefetch();
+            historyChartState.fetchToken++;
             historyChartState.query = null;
             historyChartState.payload = null;
             historyChartState.layout = null;
+            historyChartState.contextPadding = 0;
         }
 
         function setHistoryChartPreset(hours) {
@@ -2670,11 +2795,16 @@
             if (!historyChartAllowsSmooth()) {
                 return;
             }
+            historyChartCancelSmoothRefetch();
             var flag = document.getElementById("historyChartSmooth");
             historyChartState.smooth = !!(flag && flag.checked);
-            historySmoothWindowSize();
+            var needed = historySmoothWindowSize();
             historySyncSmoothControls();
-            historyRedrawFromPayload();
+            if (historyChartState.smooth && needed > historyChartState.contextPadding) {
+                historyFetchAndDraw();
+            } else {
+                historyRedrawFromPayload();
+            }
         }
 
         function onHistoryChartSmoothWindowInput() {
@@ -2687,6 +2817,15 @@
                 return;
             }
             historyChartState.smoothWindow = Math.min(64, Math.floor(value));
+            if (historyChartState.smoothWindow > historyChartState.contextPadding) {
+                historyChartCancelSmoothRefetch();
+                historyChartState.refetchTimer = window.setTimeout(function () {
+                    historyChartState.refetchTimer = null;
+                    historyFetchAndDraw();
+                }, 220);
+                return;
+            }
+            historyChartCancelSmoothRefetch();
             historyRedrawFromPayload();
         }
 
@@ -2888,7 +3027,16 @@
                 tip.hidden = true;
             }
 
-            if (!points.length) {
+            var allPoints = points.map(function (point) {
+                return {
+                    unix: historyEpoch2010ToUnix(point.t),
+                    value: point.v
+                };
+            });
+            var visiblePoints = allPoints.filter(function (point) {
+                return point.unix >= t0 && point.unix <= t1;
+            });
+            if (!visiblePoints.length) {
                 ctx.fillStyle = muted;
                 ctx.textAlign = "left";
                 ctx.textBaseline = "middle";
@@ -2903,11 +3051,11 @@
                 var bandH = Math.max(28, plotH * 0.44);
                 var segments = [];
                 var pointIndex;
-                for (pointIndex = 0; pointIndex < points.length; pointIndex++) {
-                    var pointUnix = historyEpoch2010ToUnix(points[pointIndex].t);
-                    var label = historyDiscreteLabel(points[pointIndex].v);
-                    var nextUnix = pointIndex + 1 < points.length
-                        ? historyEpoch2010ToUnix(points[pointIndex + 1].t)
+                for (pointIndex = 0; pointIndex < visiblePoints.length; pointIndex++) {
+                    var pointUnix = visiblePoints[pointIndex].unix;
+                    var label = historyDiscreteLabel(visiblePoints[pointIndex].value);
+                    var nextUnix = pointIndex + 1 < visiblePoints.length
+                        ? visiblePoints[pointIndex + 1].unix
                         : t1;
                     var segStart = Math.max(t0, pointUnix);
                     var segEnd = Math.min(t1, nextUnix);
@@ -2921,15 +3069,27 @@
                         color: historyColorForState(label)
                     });
                 }
-                if (points.length && historyEpoch2010ToUnix(points[0].t) > t0) {
-                    var leadLabel = historyDiscreteLabel(points[0].v);
+                if (visiblePoints[0].unix > t0) {
+                    var leadSource = visiblePoints[0];
+                    var priorIndex;
+                    for (priorIndex = allPoints.length - 1; priorIndex >= 0; priorIndex--) {
+                        if (allPoints[priorIndex].unix < t0) {
+                            leadSource = allPoints[priorIndex];
+                            break;
+                        }
+                    }
+                    var leadLabel = historyDiscreteLabel(leadSource.value);
                     segments.unshift({
                         start: t0,
-                        end: Math.min(t1, historyEpoch2010ToUnix(points[0].t)),
+                        end: Math.min(t1, visiblePoints[0].unix),
                         label: leadLabel,
                         color: historyColorForState(leadLabel)
                     });
                 }
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(padLeft, padTop, plotW, plotH);
+                ctx.clip();
                 segments.forEach(function (segment) {
                     var x0 = xForUnix(segment.start);
                     var x1 = xForUnix(segment.end);
@@ -2938,6 +3098,7 @@
                 });
                 ctx.strokeStyle = border;
                 ctx.strokeRect(padLeft, bandTop, plotW, bandH);
+                ctx.restore();
                 var seen = {};
                 segments.forEach(function (segment) {
                     if (seen[segment.label] || !legend) {
@@ -2967,10 +3128,10 @@
                 return;
             }
 
-            var series = points.map(function (point) {
+            var series = allPoints.map(function (point) {
                 return {
-                    unix: historyEpoch2010ToUnix(point.t),
-                    value: Number(point.v)
+                    unix: point.unix,
+                    value: Number(point.value)
                 };
             }).filter(function (point) {
                 return isFinite(point.value);
@@ -2982,9 +3143,37 @@
                 historyChartState.layout = null;
                 return;
             }
-            var values = series.map(function (point) { return point.value; });
-            var dataMin = Math.min.apply(null, values);
-            var dataMax = Math.max.apply(null, values);
+            var visibleSeries = series.filter(function (point) {
+                return point.unix >= t0 && point.unix <= t1;
+            });
+            if (!visibleSeries.length) {
+                historyChartState.layout = null;
+                return;
+            }
+            var axisValues = visibleSeries.map(function (point) { return point.value; });
+            var boundaryIndex;
+            for (boundaryIndex = 1; boundaryIndex < series.length; boundaryIndex++) {
+                var prevPoint = series[boundaryIndex - 1];
+                var nextPoint = series[boundaryIndex];
+                if (nextPoint.unix > prevPoint.unix) {
+                    if (prevPoint.unix < t0 && nextPoint.unix > t0) {
+                        var leftRatio =
+                            (t0 - prevPoint.unix) / (nextPoint.unix - prevPoint.unix);
+                        axisValues.push(
+                            prevPoint.value + (nextPoint.value - prevPoint.value) * leftRatio
+                        );
+                    }
+                    if (prevPoint.unix < t1 && nextPoint.unix > t1) {
+                        var rightRatio =
+                            (t1 - prevPoint.unix) / (nextPoint.unix - prevPoint.unix);
+                        axisValues.push(
+                            prevPoint.value + (nextPoint.value - prevPoint.value) * rightRatio
+                        );
+                    }
+                }
+            }
+            var dataMin = Math.min.apply(null, axisValues);
+            var dataMax = Math.max.apply(null, axisValues);
             var axis = historyComputeNumericAxis(dataMin, dataMax);
             var minV = axis.minV;
             var maxV = axis.maxV;
@@ -3010,36 +3199,37 @@
                 ctx.fillStyle = muted;
                 ctx.fillText(historyFormatAxisValue(yValue, axisStep), padLeft - 6, y);
             }
-            ctx.beginPath();
-            var firstX = xForUnix(Math.max(t0, Math.min(t1, series[0].unix)));
-            var firstY = yForValue(series[0].value);
-            var lastX = firstX;
-            var lastY = firstY;
             var seriesIndex;
-            ctx.moveTo(firstX, padTop + plotH);
-            ctx.lineTo(firstX, firstY);
-            for (seriesIndex = 1; seriesIndex < series.length; seriesIndex++) {
-                lastX = xForUnix(Math.max(t0, Math.min(t1, series[seriesIndex].unix)));
-                lastY = yForValue(series[seriesIndex].value);
-                ctx.lineTo(lastX, lastY);
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(padLeft, padTop, plotW, plotH);
+            ctx.clip();
+            ctx.beginPath();
+            ctx.moveTo(xForUnix(series[0].unix), padTop + plotH);
+            for (seriesIndex = 0; seriesIndex < series.length; seriesIndex++) {
+                ctx.lineTo(
+                    xForUnix(series[seriesIndex].unix),
+                    yForValue(series[seriesIndex].value)
+                );
             }
-            ctx.lineTo(lastX, padTop + plotH);
+            ctx.lineTo(xForUnix(series[series.length - 1].unix), padTop + plotH);
             ctx.closePath();
             ctx.fillStyle = accent;
             ctx.globalAlpha = 0.15;
             ctx.fill();
             ctx.globalAlpha = 1;
             ctx.beginPath();
-            ctx.moveTo(firstX, firstY);
+            ctx.moveTo(xForUnix(series[0].unix), yForValue(series[0].value));
             for (seriesIndex = 1; seriesIndex < series.length; seriesIndex++) {
                 ctx.lineTo(
-                    xForUnix(Math.max(t0, Math.min(t1, series[seriesIndex].unix))),
+                    xForUnix(series[seriesIndex].unix),
                     yForValue(series[seriesIndex].value)
                 );
             }
             ctx.strokeStyle = accent;
             ctx.lineWidth = 2;
             ctx.stroke();
+            ctx.restore();
             /* Single numeric series: title is already the dialog caption — no legend. */
             historyChartSyncLegendVisibility(legend);
             historyChartState.layout = {
@@ -3052,7 +3242,7 @@
                 t1: t1,
                 minV: minV,
                 maxV: maxV,
-                series: series
+                series: visibleSeries
             };
         }
 
@@ -7191,14 +7381,30 @@
                 return;
             }
             registeredDeviceRows = rows;
+            var sortedRows = (Array.isArray(rows) ? rows : []).slice();
+            sortedRows.sort(function (left, right) {
+                var leftName = String((left && (left.name || left.friendlyName)) || "");
+                var rightName = String((right && (right.name || right.friendlyName)) || "");
+                var byName = leftName.localeCompare(
+                    rightName,
+                    undefined,
+                    { numeric: true, sensitivity: "base" }
+                );
+                if (byName !== 0) {
+                    return byName;
+                }
+                return String((left && left.ieee) || "").localeCompare(
+                    String((right && right.ieee) || "")
+                );
+            });
             var reopenActionsIeee = deviceActionsMenuIeee;
             deviceActionsMenuIeee = "";
             body.innerHTML = "";
             var stillSelected = false;
             var index;
-            for (index = 0; index < rows.length; index++) {
+            for (index = 0; index < sortedRows.length; index++) {
                 var row = document.createElement("tr");
-                var ieee = rows[index].ieee || "";
+                var ieee = sortedRows[index].ieee || "";
                 row.setAttribute("data-ieee", ieee);
                 if (selectedRegisteredIeee && selectedRegisteredIeee == ieee) {
                     row.className = "selected";
@@ -7222,31 +7428,31 @@
                 var onlineCell = document.createElement("td");
                 onlineCell.className = "device-online-cell";
                 var onlineDot = document.createElement("span");
-                onlineDot.className = rows[index].online ? "device-online-dot is-online" : "device-online-dot";
-                onlineDot.title = rows[index].online ? "Online" : "Offline";
+                onlineDot.className = sortedRows[index].online ? "device-online-dot is-online" : "device-online-dot";
+                onlineDot.title = sortedRows[index].online ? "Online" : "Offline";
                 onlineCell.appendChild(onlineDot);
                 var nameCell = document.createElement("td");
-                nameCell.textContent = rows[index].name || rows[index].friendlyName || "";
+                nameCell.textContent = sortedRows[index].name || sortedRows[index].friendlyName || "";
                 var typeCell = document.createElement("td");
-                typeCell.textContent = zigbeeDeviceTypeLabel(rows[index].type);
+                typeCell.textContent = zigbeeDeviceTypeLabel(sortedRows[index].type);
                 var routerCell = document.createElement("td");
-                var routerId = rows[index].routerId || 0;
+                var routerId = sortedRows[index].routerId || 0;
                 routerCell.textContent = routerId ? ("#" + String(routerId)) : "local";
-                if (!rows[index].online) {
+                if (!sortedRows[index].online) {
                     row.classList.add("is-offline");
                 }
                 var statusCell = document.createElement("td");
                 statusCell.className = "device-status-cell";
-                fillDeviceStatusCell(statusCell, rows[index]);
+                fillDeviceStatusCell(statusCell, sortedRows[index]);
                 var batteryCell = document.createElement("td");
-                if (rows[index].battery !== undefined && rows[index].battery !== null && rows[index].battery !== "") {
-                    batteryCell.textContent = String(rows[index].battery);
+                if (sortedRows[index].battery !== undefined && sortedRows[index].battery !== null && sortedRows[index].battery !== "") {
+                    batteryCell.textContent = String(sortedRows[index].battery);
                 }
                 var rssiCell = document.createElement("td");
-                if (rows[index].rssi === undefined || rows[index].rssi === null || rows[index].rssi === "") {
+                if (sortedRows[index].rssi === undefined || sortedRows[index].rssi === null || sortedRows[index].rssi === "") {
                     rssiCell.textContent = "";
                 } else {
-                    rssiCell.textContent = String(rows[index].rssi) + " dBm";
+                    rssiCell.textContent = String(sortedRows[index].rssi) + " dBm";
                 }
                 row.appendChild(onlineCell);
                 row.appendChild(nameCell);
@@ -7255,12 +7461,13 @@
                 row.appendChild(statusCell);
                 row.appendChild(batteryCell);
                 row.appendChild(rssiCell);
-                attachDeviceRowActions(row, rows[index], reopenActionsIeee);
+                attachDeviceRowActions(row, sortedRows[index], reopenActionsIeee);
                 body.appendChild(row);
             }
             if (!stillSelected) {
                 selectedRegisteredIeee = "";
             }
+            applyActiveFoundRowHighlight();
         }
 
         function applyDevicesLiveMessage(text) {
@@ -7401,9 +7608,10 @@
 
         function startDevicesLive() {
             devicesLiveWanted = true;
-            loadDevices();
+            var initialLoad = loadDevices();
             openDevicesLiveSocket();
             refreshConnectionOverlay();
+            return initialLoad;
         }
 
         var consolesLiveWanted = false;
@@ -7622,7 +7830,7 @@
 
         function loadDevices() {
             var saveError = document.getElementById("devicesSaveError");
-            fetch("/api/devices", { cache: "no-store" }).then(function (response) {
+            return fetch("/api/devices", { cache: "no-store" }).then(function (response) {
                 return response.text().then(function (text) {
                     if (!response.ok) {
                         throw new Error("HTTP " + response.status);
@@ -12581,6 +12789,26 @@
             window.addEventListener("resize", syncPlaceConsoleTabsScrollButtons);
         }
 
+        function restorePlaceConsoleTabsScroll(tabsHost, savedLeft) {
+            if (!tabsHost) {
+                return;
+            }
+            var maxScroll = Math.max(0, tabsHost.scrollWidth - tabsHost.clientWidth);
+            tabsHost.scrollLeft = Math.max(0, Math.min(Number(savedLeft) || 0, maxScroll));
+        }
+
+        function scrollActivePlaceConsoleTabIntoView() {
+            var tabsHost = document.getElementById("placeConsoleTabs");
+            if (!tabsHost) {
+                return;
+            }
+            var active = tabsHost.querySelector(".tab-btn.active");
+            if (active && typeof active.scrollIntoView === "function") {
+                active.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }
+            syncPlaceConsoleTabsScrollButtons();
+        }
+
         function renderPlaceConsoleTabs() {
             var tabChrome = document.getElementById("placeConsoleTabChrome");
             var tabsHost = document.getElementById("placeConsoleTabs");
@@ -12589,6 +12817,7 @@
             if (!tabsHost || !panelsHost) {
                 return;
             }
+            var savedTabScrollLeft = tabsHost.scrollLeft;
             if (placeDisplayedConsoleIndex === placeActiveConsoleIndex) {
                 placeConsoleScrollByIndex[placeActiveConsoleIndex] =
                     captureConsolePanelScroll(panelsHost);
@@ -12604,6 +12833,7 @@
                 if (emptyState) {
                     emptyState.hidden = false;
                 }
+                restorePlaceConsoleTabsScroll(tabsHost, 0);
                 syncPlaceConsoleTabsScrollButtons();
                 return;
             }
@@ -12635,6 +12865,7 @@
                 })(tabIndex);
                 tabsHost.appendChild(tabButton);
             }
+            restorePlaceConsoleTabsScroll(tabsHost, savedTabScrollLeft);
             var panel = document.createElement("div");
             panel.className = "tab-content place-console-panel";
             placeRenderGrid(panel, placeAssignedConsoles[placeActiveConsoleIndex]);
@@ -12645,6 +12876,7 @@
                 placeConsoleScrollByIndex[placeActiveConsoleIndex]
             );
             window.requestAnimationFrame(function () {
+                restorePlaceConsoleTabsScroll(tabsHost, savedTabScrollLeft);
                 window.requestAnimationFrame(syncPlaceConsoleTabsScrollButtons);
             });
         }
@@ -12754,6 +12986,10 @@
                 }
                 placeActiveConsoleIndex = index;
                 renderPlaceConsoleTabs();
+                scrollActivePlaceConsoleTabIntoView();
+                window.requestAnimationFrame(function () {
+                    scrollActivePlaceConsoleTabIntoView();
+                });
                 var targetEl = placeFindConsoleTargetElement(target);
                 if (!targetEl) {
                     return true;
@@ -12825,11 +13061,12 @@
         }
 
         function startAutomationsLive() {
-            loadAutomations();
+            var initialLoad = loadAutomations();
             if (automationListPollTimer) {
-                return;
+                return initialLoad;
             }
             automationListPollTimer = window.setInterval(loadAutomations, 1000);
+            return initialLoad;
         }
 
         function stopAutomationsLive() {
@@ -13016,7 +13253,7 @@
         }
 
         function loadAutomations() {
-            fetch("/api/automations", { cache: "no-store" }).then(function (response) {
+            return fetch("/api/automations", { cache: "no-store" }).then(function (response) {
                 return response.text().then(function (text) {
                     if (!response.ok) {
                         throw new Error(text || ("HTTP " + response.status));
@@ -13346,6 +13583,7 @@
                 var row = rows[index];
                 var timer = row.timer || {};
                 var tableRow = document.createElement("tr");
+                tableRow.setAttribute("data-automation-name", row.name || "");
                 tableRow.onclick = (function (storedName) {
                     return function () {
                         openAutomationEditDialog(storedName);
@@ -13378,6 +13616,7 @@
                 tableRow.appendChild(lastCell);
                 body.appendChild(tableRow);
             }
+            applyActiveFoundRowHighlight();
         }
 
         function exportAllAutomations() {
@@ -15940,7 +16179,7 @@
 
         function loadScenes() {
             setScenesError("");
-            fetch("/api/scenes", { cache: "no-store" }).then(function (response) {
+            return fetch("/api/scenes", { cache: "no-store" }).then(function (response) {
                 return response.text().then(function (text) {
                     if (!response.ok) {
                         throw new Error(text || ("HTTP " + response.status));
@@ -15955,6 +16194,7 @@
                 body.innerHTML = "";
                 (Array.isArray(rows) ? rows : []).forEach(function (row) {
                     var tr = document.createElement("tr");
+                    tr.setAttribute("data-scene-id", row.id || "");
                     tr.style.cursor = "pointer";
                     tr.onclick = function () {
                         openSceneDialog(row.id || "");
@@ -15967,6 +16207,7 @@
                     tr.appendChild(bakeTd);
                     body.appendChild(tr);
                 });
+                applyActiveFoundRowHighlight();
             }).catch(function (error) {
                 setScenesError(error && error.message ? error.message : "Scenes load failed");
             });
@@ -19036,7 +19277,7 @@
             if (errorLine) {
                 errorLine.hidden = true;
             }
-            fetch("/api/cameras", { cache: "no-store" }).then(function (response) {
+            return fetch("/api/cameras", { cache: "no-store" }).then(function (response) {
                 return response.text().then(function (text) {
                     if (!response.ok) {
                         throw new Error(text || ("HTTP " + response.status));
@@ -19064,6 +19305,7 @@
             for (index = 0; index < rows.length; index++) {
                 var camera = rows[index];
                 var tableRow = document.createElement("tr");
+                tableRow.setAttribute("data-camera-id", camera.id || "");
                 tableRow.onclick = (function (stored) {
                     return function () {
                         openCameraDialog(stored.id);
@@ -19101,6 +19343,7 @@
                 tableRow.appendChild(statusCell);
                 body.appendChild(tableRow);
             }
+            applyActiveFoundRowHighlight();
         }
 
         function cameraUrlLooksOnvif(url) {
@@ -19847,7 +20090,7 @@
             if (errorLine) {
                 errorLine.hidden = true;
             }
-            fetch("/api/consoles", { cache: "no-store" }).then(function (response) {
+            return fetch("/api/consoles", { cache: "no-store" }).then(function (response) {
                 return response.text().then(function (text) {
                     if (!response.ok) {
                         throw new Error(text || ("HTTP " + response.status));
@@ -19955,6 +20198,7 @@
             for (index = 0; index < rows.length; index++) {
                 var row = rows[index];
                 var tableRow = document.createElement("tr");
+                tableRow.setAttribute("data-console-id", row.id || "");
                 tableRow.onclick = (function (stored) {
                     return function () {
                         openConsoleEditDialog(stored.id);
@@ -19972,6 +20216,7 @@
                 tableRow.appendChild(usersCell);
                 body.appendChild(tableRow);
             }
+            applyActiveFoundRowHighlight();
         }
 
         function cloneConsoleDraft(source) {
@@ -27993,6 +28238,7 @@
                         <button type="button" class="btn btn-secondary is-active" data-history-hours="24" onclick="setHistoryChartPreset(24)">24h</button>
                         <button type="button" class="btn btn-secondary" data-history-hours="48" onclick="setHistoryChartPreset(48)">2d</button>
                         <button type="button" class="btn btn-secondary" data-history-hours="168" onclick="setHistoryChartPreset(168)">7d</button>
+                        <button type="button" class="btn btn-secondary" data-history-hours="360" onclick="setHistoryChartPreset(360)">15d</button>
                     </div>
                     <div id="historyChartSmoothControls" class="history-chart-smooth">
                         <div class="field-check">
@@ -28451,6 +28697,54 @@
             if (on && button.scrollIntoView) { button.scrollIntoView({ block: "nearest" }); }
         });
     }
+    function paletteAttrSelectorValue(value) {
+        var text = String(value == null ? "" : value);
+        if (window.CSS && typeof window.CSS.escape === "function") {
+            return window.CSS.escape(text);
+        }
+        return text.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    }
+    function revealFoundRow(section, selector, fallbackLoad) {
+        showMainSection(section);
+        var started = Date.now();
+        var fallbackTried = false;
+        function attempt() {
+            var row = document.querySelector(selector);
+            if (row && row.hidden && typeof window.atlasRegisterClearFilter === "function") {
+                window.atlasRegisterClearFilter();
+                row = document.querySelector(selector) || row;
+            }
+            if (row && !row.hidden) {
+                row.scrollIntoView({ block: "center", inline: "nearest" });
+                blinkFoundTableRow(row, selector);
+                return;
+            }
+            var elapsed = Date.now() - started;
+            if (!row && !fallbackTried && typeof fallbackLoad === "function" && elapsed >= 300) {
+                fallbackTried = true;
+                Promise.resolve(fallbackLoad()).then(function () {
+                    window.setTimeout(attempt, 0);
+                }, function () {
+                    window.setTimeout(attempt, 0);
+                });
+                return;
+            }
+            if (elapsed > 3000) {
+                return;
+            }
+            window.setTimeout(attempt, 60);
+        }
+        var pending = sectionLoadPromises[section];
+        if (pending && typeof pending.then === "function") {
+            pending.then(function () {
+                window.setTimeout(attempt, 0);
+            }, function () {
+                window.setTimeout(attempt, 0);
+            });
+        } else {
+            attempt();
+        }
+    }
     function activatePaletteItem(item) {
         if (!item) { return; }
         closePalette();
@@ -28461,37 +28755,62 @@
         if (item.action === "add-console") { showMainSection("consoles"); window.setTimeout(function () { if (typeof window.openNewConsoleEditDialog === "function") { window.openNewConsoleEditDialog(); } }, 350); return; }
         if (item.action === "add-user") { showMainSection("security"); window.setTimeout(function () { if (typeof window.openUserDialog === "function") { window.openUserDialog(); } }, 350); return; }
         if (item.device) {
-            showMainSection("devices");
-            window.setTimeout(function () {
-                var row = document.querySelector('#deviceTableBody tr[data-ieee="' + String(item.device.ieee || "").replace(/"/g, '\\"') + '"]');
-                if (row) { row.click(); }
-            }, 700);
+            revealFoundRow(
+                "devices",
+                '#deviceTableBody tr[data-ieee="' + paletteAttrSelectorValue(item.device.ieee) + '"]',
+                function () { return typeof window.loadDevices === "function" ? window.loadDevices() : null; }
+            );
             return;
         }
-        if (item.camera) { showMainSection("cameras"); window.setTimeout(function () { if (typeof window.openCameraDialog === "function") { window.openCameraDialog(item.camera.id); } }, 500); return; }
-        if (item.automation) { showMainSection("automation"); window.setTimeout(function () { if (typeof window.openAutomationEditDialog === "function") { window.openAutomationEditDialog(item.automation.name); } }, 500); return; }
-        if (item.scene) { showMainSection("scenes"); window.setTimeout(function () { if (typeof window.openSceneDialog === "function") { window.openSceneDialog(item.scene.id); } }, 500); return; }
+        if (item.camera) {
+            revealFoundRow(
+                "cameras",
+                '#camerasTableBody tr[data-camera-id="' + paletteAttrSelectorValue(item.camera.id) + '"]'
+            );
+            return;
+        }
+        if (item.automation) {
+            revealFoundRow(
+                "automation",
+                '#automationTableBody tr[data-automation-name="' + paletteAttrSelectorValue(item.automation.name) + '"]'
+            );
+            return;
+        }
+        if (item.scene) {
+            revealFoundRow(
+                "scenes",
+                '#scenesTableBody tr[data-scene-id="' + paletteAttrSelectorValue(item.scene.id) + '"]'
+            );
+            return;
+        }
         if (item.consoleRow) {
             var consoleId = item.consoleRow.id;
-            if (paletteConsoleIsInPlace(consoleId)
+            if (item.consoleTarget
+                && paletteConsoleIsInPlace(consoleId)
                 && typeof placeNavigateToConsoleElement === "function") {
-                placeNavigateToConsoleElement(consoleId, item.consoleTarget || null).then(function (navigated) {
+                placeNavigateToConsoleElement(consoleId, item.consoleTarget).then(function (navigated) {
                     if (!navigated) {
-                        showMainSection("consoles");
-                        window.setTimeout(function () {
-                            if (typeof window.openConsoleEditDialog === "function") {
-                                window.openConsoleEditDialog(consoleId);
-                            }
-                        }, 500);
+                        revealFoundRow(
+                            "consoles",
+                            '#consoleTableBody tr[data-console-id="' + paletteAttrSelectorValue(consoleId) + '"]'
+                        );
                     }
                 });
                 return;
             }
-            showMainSection("consoles");
-            window.setTimeout(function () { if (typeof window.openConsoleEditDialog === "function") { window.openConsoleEditDialog(consoleId); } }, 500);
+            revealFoundRow(
+                "consoles",
+                '#consoleTableBody tr[data-console-id="' + paletteAttrSelectorValue(consoleId) + '"]'
+            );
             return;
         }
-        if (item.user) { showMainSection("security"); window.setTimeout(function () { if (typeof window.openUserDialog === "function") { window.openUserDialog(item.user); } }, 500); return; }
+        if (item.user) {
+            revealFoundRow(
+                "security",
+                '#userTableBody tr[data-user-name="' + paletteAttrSelectorValue(item.user.userName) + '"]'
+            );
+            return;
+        }
         showMainSection(item.section);
         if (item.systemTab) { window.setTimeout(function () { if (typeof window.showSystemTab === "function") { window.showSystemTab(item.systemTab); } }, 60); }
         if (item.networkTab) { window.setTimeout(function () { if (typeof window.showNetworkTab === "function") { window.showNetworkTab(item.networkTab); } }, 60); }
@@ -29101,6 +29420,22 @@
         });
         observer.observe(document.getElementById("deviceTableBody") || section, { childList: true });
     }
+    window.atlasRegisterClearFilter = function () {
+        state.query = "";
+        state.filter = "all";
+        if (searchEl) {
+            searchEl.value = "";
+        }
+        var section = document.getElementById("section-devices");
+        if (section) {
+            section.querySelectorAll(".atlas-filter-btn").forEach(function (button) {
+                var on = button.getAttribute("data-device-filter") === "all";
+                button.classList.toggle("is-active", on);
+                button.setAttribute("aria-pressed", on ? "true" : "false");
+            });
+        }
+        applyFilter();
+    };
     function boot() {
         buildTools();
         if (typeof window.renderDeviceTable === "function" && !window.renderDeviceTable.__atlasFilterWrapped) {

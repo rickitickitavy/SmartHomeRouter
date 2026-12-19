@@ -971,6 +971,21 @@ static esp_err_t handleHistoryGet(httpd_req_t *request) {
             maxPoints = (uint16_t)parsedMax;
         }
     }
+    uint8_t beforeCount = 0;
+    uint8_t afterCount = 0;
+    String contextText;
+    if (queryParam(request, "before", contextText)) {
+        const int parsedBefore = contextText.toInt();
+        if (parsedBefore > 0) {
+            beforeCount = (uint8_t)(parsedBefore > 64 ? 64 : parsedBefore);
+        }
+    }
+    if (queryParam(request, "after", contextText)) {
+        const int parsedAfter = contextText.toInt();
+        if (parsedAfter > 0) {
+            afterCount = (uint8_t)(parsedAfter > 64 ? 64 : parsedAfter);
+        }
+    }
     HistoryValueType valueType = HistoryValueFloat;
     if (!s_history->seriesValueType(key, &valueType)) {
         valueType = HistoryValueFloat;
@@ -997,19 +1012,23 @@ static esp_err_t handleHistoryGet(httpd_req_t *request) {
     bool queried = false;
     if (valueType == HistoryValueBool) {
         queried = s_history->queryBool(
-            key, fromEpoch, toEpoch, maxPoints, (HistoryBoolSample *)samples, &sampleCount
+            key, fromEpoch, toEpoch, maxPoints, (HistoryBoolSample *)samples, &sampleCount,
+            beforeCount, afterCount
         );
     } else if (valueType == HistoryValueInt) {
         queried = s_history->queryInt(
-            key, fromEpoch, toEpoch, maxPoints, (HistoryIntSample *)samples, &sampleCount
+            key, fromEpoch, toEpoch, maxPoints, (HistoryIntSample *)samples, &sampleCount,
+            beforeCount, afterCount
         );
     } else if (valueType == HistoryValueString) {
         queried = s_history->queryString(
-            key, fromEpoch, toEpoch, maxPoints, (HistoryStringSample *)samples, &sampleCount
+            key, fromEpoch, toEpoch, maxPoints, (HistoryStringSample *)samples, &sampleCount,
+            beforeCount, afterCount
         );
     } else {
         queried = s_history->queryFloat(
-            key, fromEpoch, toEpoch, maxPoints, (HistoryFloatSample *)samples, &sampleCount
+            key, fromEpoch, toEpoch, maxPoints, (HistoryFloatSample *)samples, &sampleCount,
+            beforeCount, afterCount
         );
     }
     if (!queried) {

@@ -3994,6 +3994,20 @@ void WebConsole::handleHistoryGet(AsyncWebServerRequest *request) {
             maxPoints = (uint16_t)parsedMax;
         }
     }
+    uint8_t beforeCount = 0;
+    uint8_t afterCount = 0;
+    if (request->hasParam("before")) {
+        const int parsedBefore = request->getParam("before")->value().toInt();
+        if (parsedBefore > 0) {
+            beforeCount = (uint8_t)(parsedBefore > 64 ? 64 : parsedBefore);
+        }
+    }
+    if (request->hasParam("after")) {
+        const int parsedAfter = request->getParam("after")->value().toInt();
+        if (parsedAfter > 0) {
+            afterCount = (uint8_t)(parsedAfter > 64 ? 64 : parsedAfter);
+        }
+    }
     HistoryValueType valueType = HistoryValueFloat;
     if (!historyStore->seriesValueType(key, &valueType)) {
         // Unknown series: empty float series keeps chart clients stable.
@@ -4027,7 +4041,9 @@ void WebConsole::handleHistoryGet(AsyncWebServerRequest *request) {
             toEpoch,
             maxPoints,
             (HistoryBoolSample *)samples,
-            &sampleCount
+            &sampleCount,
+            beforeCount,
+            afterCount
         );
     } else if (valueType == HistoryValueInt) {
         queried = historyStore->queryInt(
@@ -4036,7 +4052,9 @@ void WebConsole::handleHistoryGet(AsyncWebServerRequest *request) {
             toEpoch,
             maxPoints,
             (HistoryIntSample *)samples,
-            &sampleCount
+            &sampleCount,
+            beforeCount,
+            afterCount
         );
     } else if (valueType == HistoryValueString) {
         queried = historyStore->queryString(
@@ -4045,7 +4063,9 @@ void WebConsole::handleHistoryGet(AsyncWebServerRequest *request) {
             toEpoch,
             maxPoints,
             (HistoryStringSample *)samples,
-            &sampleCount
+            &sampleCount,
+            beforeCount,
+            afterCount
         );
     } else {
         queried = historyStore->queryFloat(
@@ -4054,7 +4074,9 @@ void WebConsole::handleHistoryGet(AsyncWebServerRequest *request) {
             toEpoch,
             maxPoints,
             (HistoryFloatSample *)samples,
-            &sampleCount
+            &sampleCount,
+            beforeCount,
+            afterCount
         );
     }
     if (!queried) {

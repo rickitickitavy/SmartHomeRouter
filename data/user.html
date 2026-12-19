@@ -94,7 +94,10 @@
             payload: null,
             layout: null,
             smooth: false,
-            smoothWindow: 3
+            smoothWindow: 3,
+            contextPadding: 0,
+            fetchToken: 0,
+            refetchTimer: null
         };
         var HISTORY_STATE_COLORS = [
             "#03a9f4", "#4caf50", "#ff9800", "#f44336", "#9c27b0",
@@ -328,14 +331,45 @@
                 else button.classList.remove("is-active");
             }
         }
+        function historyChartCancelSmoothRefetch() {
+            if (historyChartState.refetchTimer) {
+                window.clearTimeout(historyChartState.refetchTimer);
+                historyChartState.refetchTimer = null;
+            }
+        }
+        function historyChartInitPresetRowWidth() {
+            var presets = document.querySelector("#historyChartOverlay .history-chart-presets");
+            if (!presets || presets._fixedNineApplied) return;
+            var extra = presets.querySelector('[data-history-hours="360"]');
+            if (!extra) return;
+            presets._fixedNineApplied = true;
+            var parent = presets.parentElement;
+            var parentWidth = parent ? parent.getBoundingClientRect().width : 0;
+            presets.style.flex = "0 0 auto";
+            presets.style.maxWidth = "none";
+            var previousDisplay = extra.style.display;
+            extra.style.display = "none";
+            var rowWidth = presets.getBoundingClientRect().width;
+            extra.style.display = previousDisplay;
+            presets.style.flex = "";
+            presets.style.maxWidth = "";
+            if (parentWidth > 0 && rowWidth > parentWidth) rowWidth = parentWidth;
+            presets.classList.add("is-fixed-nine");
+            if (rowWidth > 0) presets.style.width = rowWidth + "px";
+        }
         function historyFetchAndDraw() {
             var canvas = document.getElementById("historyChartCanvas");
             var query = historyChartState.query;
             if (!canvas || !query) return;
+            historyChartCancelSmoothRefetch();
             var endUnix = historyChartState.rangeEndUnix || Math.floor(Date.now() / 1000);
             var startUnix = endUnix - Math.floor(historyChartState.hours * 3600);
             if (startUnix < 0) startUnix = 0;
             historySyncRangeControls();
+            var padCount = historyChartState.smooth ? historySmoothWindowSize() : 1;
+            if (!isFinite(padCount) || padCount < 1) padCount = 1;
+            if (padCount > 64) padCount = 64;
+            historyChartState.contextPadding = padCount;
             var params = new URLSearchParams();
             params.set("ieee", query.ieee || "");
             params.set("kind", query.kind || "main");
@@ -344,13 +378,17 @@
             if (query.attribute != null) params.set("attribute", String(query.attribute));
             params.set("from", String(historyUnixToEpoch2010(startUnix)));
             params.set("to", String(historyUnixToEpoch2010(endUnix)));
+            params.set("before", String(padCount));
+            params.set("after", String(padCount));
             params.set("maxPoints", "256");
+            var token = ++historyChartState.fetchToken;
             fetch("/api/history?" + params.toString(), { cache: "no-store" })
                 .then(function (r) {
                     if (!r.ok) throw new Error("history " + r.status);
                     return r.json();
                 })
                 .then(function (payload) {
+                    if (token !== historyChartState.fetchToken) return;
                     historyChartState.payload = payload || { valueType: "float", points: [] };
                     historySyncSmoothControls();
                     drawHistoryChart(canvas, historyChartState.payload, startUnix, endUnix);
@@ -359,6 +397,7 @@
                     });
                 })
                 .catch(function () {
+                    if (token !== historyChartState.fetchToken) return;
                     historyChartState.payload = { valueType: "float", points: [] };
                     historySyncSmoothControls();
                     drawHistoryChart(canvas, historyChartState.payload, startUnix, endUnix);
@@ -401,11 +440,16 @@
         }
         function onHistoryChartSmoothChange() {
             if (!historyChartAllowsSmooth()) return;
+            historyChartCancelSmoothRefetch();
             var flag = document.getElementById("historyChartSmooth");
             historyChartState.smooth = !!(flag && flag.checked);
-            historySmoothWindowSize();
+            var needed = historySmoothWindowSize();
             historySyncSmoothControls();
-            historyRedrawFromPayload();
+            if (historyChartState.smooth && needed > historyChartState.contextPadding) {
+                historyFetchAndDraw();
+            } else {
+                historyRedrawFromPayload();
+            }
         }
         function onHistoryChartSmoothWindowInput() {
             if (!historyChartAllowsSmooth() || !historyChartState.smooth) return;
@@ -413,6 +457,15 @@
             var value = input ? Number(input.value) : NaN;
             if (!isFinite(value) || value < 1) return;
             historyChartState.smoothWindow = Math.min(64, Math.floor(value));
+            if (historyChartState.smoothWindow > historyChartState.contextPadding) {
+                historyChartCancelSmoothRefetch();
+                historyChartState.refetchTimer = window.setTimeout(function () {
+                    historyChartState.refetchTimer = null;
+                    historyFetchAndDraw();
+                }, 220);
+                return;
+            }
+            historyChartCancelSmoothRefetch();
             historyRedrawFromPayload();
         }
         function historySmoothSeriesGaussian(series, userSamples) {
@@ -460,14 +513,17 @@
             var overlay = document.getElementById("historyChartOverlay");
             var title = document.getElementById("historyChartTitle");
             if (!overlay || !query) return;
+            historyChartCancelSmoothRefetch();
             historyChartState.query = query;
             historyChartState.payload = null;
             historyChartState.hours = 24;
             historyChartState.rangeEndUnix = Math.floor(Date.now() / 1000);
+            historyChartState.contextPadding = 0;
             if (historyChartState.smoothWindow < 1) historyChartState.smoothWindow = 3;
             historySyncSmoothControls();
             if (title) title.textContent = query.title || "History";
             overlay.hidden = false;
+            historyChartInitPresetRowWidth();
             historyChartEnsureResizeObserver();
             historyFetchAndDraw();
         }
@@ -476,9 +532,12 @@
             var tip = document.getElementById("historyChartTooltip");
             if (overlay) overlay.hidden = true;
             if (tip) tip.hidden = true;
+            historyChartCancelSmoothRefetch();
+            historyChartState.fetchToken++;
             historyChartState.query = null;
             historyChartState.payload = null;
             historyChartState.layout = null;
+            historyChartState.contextPadding = 0;
         }
         function setHistoryChartPreset(hours) {
             var value = Number(hours);
@@ -596,7 +655,13 @@
                 legend.hidden = true;
             }
             if (tip) tip.hidden = true;
-            if (!points.length) {
+            var allPoints = points.map(function (point) {
+                return { unix: historyEpoch2010ToUnix(point.t), value: point.v };
+            });
+            var visiblePoints = allPoints.filter(function (point) {
+                return point.unix >= t0 && point.unix <= t1;
+            });
+            if (!visiblePoints.length) {
                 ctx.fillStyle = muted; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.font = "13px sans-serif";
                 ctx.fillText("No history samples in this range", padLeft + 8, padTop + plotH / 2);
                 historyChartState.layout = null;
@@ -606,30 +671,42 @@
                 var bandTop = padTop + plotH * 0.28;
                 var bandH = Math.max(28, plotH * 0.44);
                 var segments = [];
-                for (var pointIndex = 0; pointIndex < points.length; pointIndex++) {
-                    var pointUnix = historyEpoch2010ToUnix(points[pointIndex].t);
-                    var label = historyDiscreteLabel(points[pointIndex].v);
-                    var nextUnix = pointIndex + 1 < points.length ? historyEpoch2010ToUnix(points[pointIndex + 1].t) : t1;
+                for (var pointIndex = 0; pointIndex < visiblePoints.length; pointIndex++) {
+                    var pointUnix = visiblePoints[pointIndex].unix;
+                    var label = historyDiscreteLabel(visiblePoints[pointIndex].value);
+                    var nextUnix = pointIndex + 1 < visiblePoints.length ? visiblePoints[pointIndex + 1].unix : t1;
                     var segStart = Math.max(t0, pointUnix);
                     var segEnd = Math.min(t1, nextUnix);
                     if (segEnd <= segStart) continue;
                     segments.push({ start: segStart, end: segEnd, label: label, color: historyColorForState(label) });
                 }
-                if (points.length && historyEpoch2010ToUnix(points[0].t) > t0) {
-                    var leadLabel = historyDiscreteLabel(points[0].v);
+                if (visiblePoints[0].unix > t0) {
+                    var leadSource = visiblePoints[0];
+                    for (var priorIndex = allPoints.length - 1; priorIndex >= 0; priorIndex--) {
+                        if (allPoints[priorIndex].unix < t0) {
+                            leadSource = allPoints[priorIndex];
+                            break;
+                        }
+                    }
+                    var leadLabel = historyDiscreteLabel(leadSource.value);
                     segments.unshift({
                         start: t0,
-                        end: Math.min(t1, historyEpoch2010ToUnix(points[0].t)),
+                        end: Math.min(t1, visiblePoints[0].unix),
                         label: leadLabel,
                         color: historyColorForState(leadLabel)
                     });
                 }
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(padLeft, padTop, plotW, plotH);
+                ctx.clip();
                 segments.forEach(function (segment) {
                     var x0 = xForUnix(segment.start), x1 = xForUnix(segment.end);
                     ctx.fillStyle = segment.color;
                     ctx.fillRect(x0, bandTop, Math.max(1, x1 - x0), bandH);
                 });
                 ctx.strokeStyle = border; ctx.strokeRect(padLeft, bandTop, plotW, bandH);
+                ctx.restore();
                 var seen = {};
                 segments.forEach(function (segment) {
                     if (seen[segment.label] || !legend) return;
@@ -650,16 +727,34 @@
                 };
                 return;
             }
-            var series = points.map(function (point) {
-                return { unix: historyEpoch2010ToUnix(point.t), value: Number(point.v) };
+            var series = allPoints.map(function (point) {
+                return { unix: point.unix, value: Number(point.value) };
             }).filter(function (point) { return isFinite(point.value); });
             if (historyChartState.smooth && historyChartAllowsSmooth()) {
                 series = historySmoothSeries(series, historySmoothWindowSize());
             }
             if (!series.length) { historyChartState.layout = null; return; }
-            var values = series.map(function (point) { return point.value; });
-            var dataMin = Math.min.apply(null, values);
-            var dataMax = Math.max.apply(null, values);
+            var visibleSeries = series.filter(function (point) {
+                return point.unix >= t0 && point.unix <= t1;
+            });
+            if (!visibleSeries.length) { historyChartState.layout = null; return; }
+            var axisValues = visibleSeries.map(function (point) { return point.value; });
+            for (var boundaryIndex = 1; boundaryIndex < series.length; boundaryIndex++) {
+                var prevPoint = series[boundaryIndex - 1];
+                var nextPoint = series[boundaryIndex];
+                if (nextPoint.unix > prevPoint.unix) {
+                    if (prevPoint.unix < t0 && nextPoint.unix > t0) {
+                        var leftRatio = (t0 - prevPoint.unix) / (nextPoint.unix - prevPoint.unix);
+                        axisValues.push(prevPoint.value + (nextPoint.value - prevPoint.value) * leftRatio);
+                    }
+                    if (prevPoint.unix < t1 && nextPoint.unix > t1) {
+                        var rightRatio = (t1 - prevPoint.unix) / (nextPoint.unix - prevPoint.unix);
+                        axisValues.push(prevPoint.value + (nextPoint.value - prevPoint.value) * rightRatio);
+                    }
+                }
+            }
+            var dataMin = Math.min.apply(null, axisValues);
+            var dataMax = Math.max.apply(null, axisValues);
             var axis = historyComputeNumericAxis(dataMin, dataMax);
             var minV = axis.minV;
             var maxV = axis.maxV;
@@ -676,35 +771,33 @@
                 ctx.globalAlpha = 1; ctx.fillStyle = muted;
                 ctx.fillText(historyFormatAxisValue(yValue, axisStep), padLeft - 6, y);
             }
-            var firstX = xForUnix(Math.max(t0, Math.min(t1, series[0].unix)));
-            var firstY = yForValue(series[0].value);
-            var lastX = firstX;
-            var lastY = firstY;
+            ctx.save();
             ctx.beginPath();
-            ctx.moveTo(firstX, padTop + plotH);
-            ctx.lineTo(firstX, firstY);
-            for (var seriesIndex = 1; seriesIndex < series.length; seriesIndex++) {
-                lastX = xForUnix(Math.max(t0, Math.min(t1, series[seriesIndex].unix)));
-                lastY = yForValue(series[seriesIndex].value);
-                ctx.lineTo(lastX, lastY);
+            ctx.rect(padLeft, padTop, plotW, plotH);
+            ctx.clip();
+            ctx.beginPath();
+            ctx.moveTo(xForUnix(series[0].unix), padTop + plotH);
+            for (var seriesIndex = 0; seriesIndex < series.length; seriesIndex++) {
+                ctx.lineTo(xForUnix(series[seriesIndex].unix), yForValue(series[seriesIndex].value));
             }
-            ctx.lineTo(lastX, padTop + plotH);
+            ctx.lineTo(xForUnix(series[series.length - 1].unix), padTop + plotH);
             ctx.closePath();
             ctx.fillStyle = accent; ctx.globalAlpha = 0.15; ctx.fill(); ctx.globalAlpha = 1;
             ctx.beginPath();
-            ctx.moveTo(firstX, firstY);
+            ctx.moveTo(xForUnix(series[0].unix), yForValue(series[0].value));
             for (seriesIndex = 1; seriesIndex < series.length; seriesIndex++) {
                 ctx.lineTo(
-                    xForUnix(Math.max(t0, Math.min(t1, series[seriesIndex].unix))),
+                    xForUnix(series[seriesIndex].unix),
                     yForValue(series[seriesIndex].value)
                 );
             }
             ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.stroke();
+            ctx.restore();
             /* Single numeric series: title is already the dialog caption — no legend. */
             historyChartSyncLegendVisibility(legend);
             historyChartState.layout = {
                 kind: "numeric", padLeft: padLeft, padTop: padTop, plotW: plotW, plotH: plotH,
-                t0: t0, t1: t1, minV: minV, maxV: maxV, series: series
+                t0: t0, t1: t1, minV: minV, maxV: maxV, series: visibleSeries
             };
         }
         function onHistoryChartPointer(event) {
@@ -2424,6 +2517,31 @@
             tabsHost.appendChild(accountButton);
         }
 
+        function restoreUserConsoleTabsScroll(tabsHost, savedLeft) {
+            if (!tabsHost) {
+                return;
+            }
+            function applyScroll() {
+                var maxScroll = Math.max(0, tabsHost.scrollWidth - tabsHost.clientWidth);
+                tabsHost.scrollLeft = Math.max(0, Math.min(Number(savedLeft) || 0, maxScroll));
+            }
+            applyScroll();
+            if (typeof window.requestAnimationFrame === "function") {
+                window.requestAnimationFrame(applyScroll);
+            }
+        }
+
+        function scrollActiveUserConsoleTabIntoView() {
+            var tabsHost = document.getElementById("consoleTabs");
+            if (!tabsHost) {
+                return;
+            }
+            var active = tabsHost.querySelector(".tab-btn.active");
+            if (active && typeof active.scrollIntoView === "function") {
+                active.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }
+        }
+
         function renderConsoleTabs() {
             var tabChrome = document.getElementById("consoleTabChrome");
             var tabsHost = document.getElementById("consoleTabs");
@@ -2432,6 +2550,7 @@
             if (!tabsHost || !panelsHost) {
                 return;
             }
+            var savedTabScrollLeft = tabsHost.scrollLeft;
             if (!showingAccountTab && displayedConsoleIndex === activeConsoleIndex) {
                 consoleScrollByIndex[activeConsoleIndex] =
                     captureConsolePanelScroll(panelsHost);
@@ -2458,6 +2577,7 @@
                 tabsHost.appendChild(tabButton);
             }
             appendUserConsoleAccountTab(tabsHost);
+            restoreUserConsoleTabsScroll(tabsHost, savedTabScrollLeft);
             if (showingAccountTab) {
                 displayedConsoleIndex = -1;
                 if (emptyState) {
@@ -3052,6 +3172,10 @@
             }
             consoleScrollByIndex[consoleIndex] = { top: 0, left: 0 };
             selectConsoleTab(consoleIndex);
+            scrollActiveUserConsoleTabIntoView();
+            window.requestAnimationFrame(function () {
+                scrollActiveUserConsoleTabIntoView();
+            });
             var panelsHost = document.getElementById("consolePanels");
             var target = item.consoleTarget || null;
             function applyTarget() {
@@ -4286,6 +4410,7 @@
             if (!tabsHost) {
                 return;
             }
+            var savedTabScrollLeft = tabsHost.scrollLeft;
             tabsHost.innerHTML = "";
             var tabIndex;
             for (tabIndex = 0; tabIndex < assignedConsoles.length; tabIndex++) {
@@ -4301,6 +4426,7 @@
                 tabsHost.appendChild(tabButton);
             }
             appendUserConsoleAccountTab(tabsHost);
+            restoreUserConsoleTabsScroll(tabsHost, savedTabScrollLeft);
         }
 
         function refreshConsoleControls() {
@@ -6840,6 +6966,7 @@
                         <button type="button" class="btn btn-secondary is-active" data-history-hours="24" onclick="setHistoryChartPreset(24)">24h</button>
                         <button type="button" class="btn btn-secondary" data-history-hours="48" onclick="setHistoryChartPreset(48)">2d</button>
                         <button type="button" class="btn btn-secondary" data-history-hours="168" onclick="setHistoryChartPreset(168)">7d</button>
+                        <button type="button" class="btn btn-secondary" data-history-hours="360" onclick="setHistoryChartPreset(360)">15d</button>
                     </div>
                     <div id="historyChartSmoothControls" class="history-chart-smooth">
                         <div class="field-check">

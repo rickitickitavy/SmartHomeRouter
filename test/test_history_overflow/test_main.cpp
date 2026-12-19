@@ -36,6 +36,22 @@ void fillPages(HistoryStore &store, const HistorySeriesKey &key, uint16_t pageTa
     *valueOut = value;
 }
 
+void seedSamples(
+    HistoryStore &store,
+    const HistorySeriesKey &key,
+    uint32_t count,
+    time_t startUnix,
+    float startValue
+) {
+    for (uint32_t index = 0; index < count; index++) {
+        HistoryStore::setTestUnixNow(startUnix + (time_t)index);
+        TEST_ASSERT_TRUE_MESSAGE(
+            store.noteFloat(key, startValue + (float)index, 0.0f, HistoryValueFloat),
+            "noteFloat failed while seeding samples"
+        );
+    }
+}
+
 } // namespace
 
 void setUp() {
@@ -220,6 +236,136 @@ void test_snapshot_round_trip_and_shrink_entry_size() {
     smaller.end();
 }
 
+void test_query_returns_one_context_sample_each_side() {
+    HistoryStore store;
+    TEST_ASSERT_TRUE(store.begin(128, kEntrySize));
+    store.setRetention(20, 10);
+    const HistorySeriesKey key = makeKey();
+    seedSamples(store, key, 10, kBaseUnix, 1.0f);
+
+    HistoryFloatSample samples[16];
+    uint16_t count = 0;
+    const uint32_t from = HistoryStore::unixToEpoch2010(kBaseUnix + 3);
+    const uint32_t to = HistoryStore::unixToEpoch2010(kBaseUnix + 6);
+    TEST_ASSERT_TRUE(store.queryFloat(key, from, to, 256, samples, &count, 1, 1));
+    TEST_ASSERT_EQUAL_UINT16(6, count);
+    for (uint16_t index = 0; index < count; index++) {
+        TEST_ASSERT_EQUAL_UINT32(
+            HistoryStore::unixToEpoch2010(kBaseUnix + 2 + index),
+            samples[index].epoch2010
+        );
+        TEST_ASSERT_EQUAL_FLOAT((float)(3 + index), samples[index].value);
+    }
+    store.end();
+}
+
+void test_query_returns_exact_smooth_window_context() {
+    HistoryStore store;
+    TEST_ASSERT_TRUE(store.begin(128, kEntrySize));
+    store.setRetention(20, 10);
+    const HistorySeriesKey key = makeKey();
+    seedSamples(store, key, 20, kBaseUnix, 1.0f);
+
+    HistoryFloatSample samples[32];
+    uint16_t count = 0;
+    const uint32_t from = HistoryStore::unixToEpoch2010(kBaseUnix + 8);
+    const uint32_t to = HistoryStore::unixToEpoch2010(kBaseUnix + 10);
+    TEST_ASSERT_TRUE(store.queryFloat(key, from, to, 256, samples, &count, 4, 4));
+    TEST_ASSERT_EQUAL_UINT16(11, count);
+    for (uint16_t index = 0; index < count; index++) {
+        TEST_ASSERT_EQUAL_UINT32(
+            HistoryStore::unixToEpoch2010(kBaseUnix + 4 + index),
+            samples[index].epoch2010
+        );
+        TEST_ASSERT_EQUAL_FLOAT((float)(5 + index), samples[index].value);
+    }
+    store.end();
+}
+
+void test_query_context_respects_max_points_and_keeps_range() {
+    HistoryStore store;
+    TEST_ASSERT_TRUE(store.begin(128, kEntrySize));
+    store.setRetention(20, 10);
+    const HistorySeriesKey key = makeKey();
+    seedSamples(store, key, 30, kBaseUnix, 1.0f);
+
+    HistoryFloatSample samples[32];
+    uint16_t count = 0;
+    const uint32_t from = HistoryStore::unixToEpoch2010(kBaseUnix + 10);
+    const uint32_t to = HistoryStore::unixToEpoch2010(kBaseUnix + 20);
+    TEST_ASSERT_TRUE(store.queryFloat(key, from, to, 8, samples, &count, 5, 5));
+    TEST_ASSERT_EQUAL_UINT16(8, count);
+    bool sawInRange = false;
+    for (uint16_t index = 0; index < count; index++) {
+        if (samples[index].epoch2010 >= from && samples[index].epoch2010 <= to) {
+            sawInRange = true;
+        }
+        if (index > 0) {
+            TEST_ASSERT_TRUE(samples[index].epoch2010 > samples[index - 1].epoch2010);
+        }
+    }
+    TEST_ASSERT_TRUE(sawInRange);
+    TEST_ASSERT_EQUAL_UINT32(HistoryStore::unixToEpoch2010(kBaseUnix + 5), samples[0].epoch2010);
+    TEST_ASSERT_EQUAL_UINT32(HistoryStore::unixToEpoch2010(kBaseUnix + 22), samples[7].epoch2010);
+
+    count = 0;
+    TEST_ASSERT_TRUE(store.queryFloat(key, from, to, 2, samples, &count, 4, 4));
+    TEST_ASSERT_EQUAL_UINT16(2, count);
+    TEST_ASSERT_TRUE(samples[1].epoch2010 >= from && samples[1].epoch2010 <= to);
+    TEST_ASSERT_TRUE(samples[0].epoch2010 < from);
+    store.end();
+}
+
+void test_query_context_boundary_timestamps_stay_in_range() {
+    HistoryStore store;
+    TEST_ASSERT_TRUE(store.begin(128, kEntrySize));
+    store.setRetention(20, 10);
+    const HistorySeriesKey key = makeKey();
+    seedSamples(store, key, 10, kBaseUnix, 1.0f);
+
+    HistoryFloatSample samples[16];
+    uint16_t count = 0;
+    const uint32_t from = HistoryStore::unixToEpoch2010(kBaseUnix + 4);
+    const uint32_t to = HistoryStore::unixToEpoch2010(kBaseUnix + 6);
+    TEST_ASSERT_TRUE(store.queryFloat(key, from, to, 256, samples, &count, 1, 1));
+    TEST_ASSERT_EQUAL_UINT16(5, count);
+    for (uint16_t index = 0; index < count; index++) {
+        TEST_ASSERT_EQUAL_UINT32(
+            HistoryStore::unixToEpoch2010(kBaseUnix + 3 + index),
+            samples[index].epoch2010
+        );
+    }
+    TEST_ASSERT_EQUAL_UINT32(from, samples[1].epoch2010);
+    TEST_ASSERT_EQUAL_UINT32(to, samples[3].epoch2010);
+    store.end();
+}
+
+void test_query_default_context_and_missing_side() {
+    HistoryStore store;
+    TEST_ASSERT_TRUE(store.begin(128, kEntrySize));
+    store.setRetention(20, 10);
+    const HistorySeriesKey key = makeKey();
+    seedSamples(store, key, 10, kBaseUnix, 1.0f);
+
+    HistoryFloatSample samples[16];
+    uint16_t count = 0;
+    const uint32_t from = HistoryStore::unixToEpoch2010(kBaseUnix + 3);
+    const uint32_t to = HistoryStore::unixToEpoch2010(kBaseUnix + 6);
+    TEST_ASSERT_TRUE(store.queryFloat(key, from, to, 256, samples, &count));
+    TEST_ASSERT_EQUAL_UINT16(4, count);
+    TEST_ASSERT_EQUAL_UINT32(from, samples[0].epoch2010);
+    TEST_ASSERT_EQUAL_UINT32(to, samples[3].epoch2010);
+
+    count = 0;
+    const uint32_t earliestFrom = HistoryStore::unixToEpoch2010(kBaseUnix);
+    const uint32_t earliestTo = HistoryStore::unixToEpoch2010(kBaseUnix + 2);
+    TEST_ASSERT_TRUE(store.queryFloat(key, earliestFrom, earliestTo, 256, samples, &count, 2, 2));
+    TEST_ASSERT_EQUAL_UINT16(5, count);
+    TEST_ASSERT_EQUAL_UINT32(earliestFrom, samples[0].epoch2010);
+    TEST_ASSERT_EQUAL_UINT32(HistoryStore::unixToEpoch2010(kBaseUnix + 4), samples[4].epoch2010);
+    store.end();
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_max_pages_for_entry_size_256);
@@ -228,5 +374,10 @@ int main(int, char **) {
     RUN_TEST(test_sixty_day_retention_keeps_45_day_page_and_purges_older);
     RUN_TEST(test_slab_overflow_reclaims_by_purging_oldest);
     RUN_TEST(test_snapshot_round_trip_and_shrink_entry_size);
+    RUN_TEST(test_query_returns_one_context_sample_each_side);
+    RUN_TEST(test_query_returns_exact_smooth_window_context);
+    RUN_TEST(test_query_context_respects_max_points_and_keeps_range);
+    RUN_TEST(test_query_context_boundary_timestamps_stay_in_range);
+    RUN_TEST(test_query_default_context_and_missing_side);
     return UNITY_END();
 }
