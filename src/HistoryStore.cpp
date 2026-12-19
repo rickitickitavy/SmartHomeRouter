@@ -1496,7 +1496,9 @@ bool HistoryStore::queryFloat(
     uint32_t toEpoch2010,
     uint16_t maxPoints,
     HistoryFloatSample *outSamples,
-    uint16_t *outCount
+    uint16_t *outCount,
+    uint8_t beforeCount,
+    uint8_t afterCount
 ) const {
     return queryRecords(
         key,
@@ -1506,7 +1508,9 @@ bool HistoryStore::queryFloat(
         maxPoints,
         outSamples,
         sizeof(HistoryFloatSample),
-        outCount
+        outCount,
+        beforeCount,
+        afterCount
     );
 }
 
@@ -1516,7 +1520,9 @@ bool HistoryStore::queryInt(
     uint32_t toEpoch2010,
     uint16_t maxPoints,
     HistoryIntSample *outSamples,
-    uint16_t *outCount
+    uint16_t *outCount,
+    uint8_t beforeCount,
+    uint8_t afterCount
 ) const {
     return queryRecords(
         key,
@@ -1526,7 +1532,9 @@ bool HistoryStore::queryInt(
         maxPoints,
         outSamples,
         sizeof(HistoryIntSample),
-        outCount
+        outCount,
+        beforeCount,
+        afterCount
     );
 }
 
@@ -1536,7 +1544,9 @@ bool HistoryStore::queryBool(
     uint32_t toEpoch2010,
     uint16_t maxPoints,
     HistoryBoolSample *outSamples,
-    uint16_t *outCount
+    uint16_t *outCount,
+    uint8_t beforeCount,
+    uint8_t afterCount
 ) const {
     return queryRecords(
         key,
@@ -1546,7 +1556,9 @@ bool HistoryStore::queryBool(
         maxPoints,
         outSamples,
         sizeof(HistoryBoolSample),
-        outCount
+        outCount,
+        beforeCount,
+        afterCount
     );
 }
 
@@ -1556,7 +1568,9 @@ bool HistoryStore::queryString(
     uint32_t toEpoch2010,
     uint16_t maxPoints,
     HistoryStringSample *outSamples,
-    uint16_t *outCount
+    uint16_t *outCount,
+    uint8_t beforeCount,
+    uint8_t afterCount
 ) const {
     return queryRecords(
         key,
@@ -1566,7 +1580,9 @@ bool HistoryStore::queryString(
         maxPoints,
         outSamples,
         sizeof(HistoryStringSample),
-        outCount
+        outCount,
+        beforeCount,
+        afterCount
     );
 }
 
@@ -1578,7 +1594,9 @@ bool HistoryStore::queryRecords(
     uint16_t maxPoints,
     void *outSamples,
     size_t sampleBytes,
-    uint16_t *outCount
+    uint16_t *outCount,
+    uint8_t beforeCount,
+    uint8_t afterCount
 ) const {
     if (outSamples == nullptr || outCount == nullptr || sampleBytes == 0) {
         return false;
@@ -1593,6 +1611,12 @@ bool HistoryStore::queryRecords(
     }
     if (maxPoints == 0) {
         return true;
+    }
+    if (beforeCount > 64) {
+        beforeCount = 64;
+    }
+    if (afterCount > 64) {
+        afterCount = 64;
     }
     const EntryHeader *header = (const EntryHeader *)runtime->entryBytes;
     const PageRecord *records =
@@ -1628,8 +1652,10 @@ bool HistoryStore::queryRecords(
         }
     };
 
-    // Pass 1: count in-range samples (no large stack buffer).
+    // Pass 1: count in-range and context samples (no large stack buffer).
     uint32_t matchCount = 0;
+    uint32_t beforeMatches = 0;
+    uint32_t afterMatches = 0;
     uint16_t pageIndex = header->oldestIndex;
     for (uint16_t seen = 0; seen < pageCountLocal; seen++) {
         const PageRecord &record = records[pageIndex];
@@ -1652,7 +1678,11 @@ bool HistoryStore::queryRecords(
                         page + sizeof(PageHeader) + (size_t)recordIndex * recordBytes;
                     uint32_t epoch2010 = 0;
                     memcpy(&epoch2010, recordPtr, 4);
-                    if (epoch2010 >= fromEpoch2010 && epoch2010 <= toEpoch2010) {
+                    if (epoch2010 < fromEpoch2010) {
+                        beforeMatches++;
+                    } else if (epoch2010 > toEpoch2010) {
+                        afterMatches++;
+                    } else {
                         matchCount++;
                     }
                 }
@@ -1660,17 +1690,42 @@ bool HistoryStore::queryRecords(
         }
         pageIndex = (uint16_t)((pageIndex + 1) % maxPagesPerEntry);
     }
-    if (matchCount == 0) {
+
+    uint32_t actualBefore = beforeCount < beforeMatches ? beforeCount : beforeMatches;
+    uint32_t actualAfter = afterCount < afterMatches ? afterCount : afterMatches;
+    uint32_t contextBudget = maxPoints;
+    if (matchCount > 0) {
+        contextBudget = maxPoints > 1 ? (uint32_t)maxPoints - 1u : 0u;
+    }
+    if (actualBefore + actualAfter > contextBudget) {
+        uint32_t excess = actualBefore + actualAfter - contextBudget;
+        uint32_t trimAfter = actualAfter < excess ? actualAfter : excess;
+        actualAfter -= trimAfter;
+        excess -= trimAfter;
+        uint32_t trimBefore = actualBefore < excess ? actualBefore : excess;
+        actualBefore -= trimBefore;
+    }
+    const uint32_t inRangeBudget = (uint32_t)maxPoints - actualBefore - actualAfter;
+    const uint32_t inRangeOut = matchCount < inRangeBudget ? matchCount : inRangeBudget;
+    const uint32_t totalOut = actualBefore + inRangeOut + actualAfter;
+    if (totalOut == 0) {
         return true;
     }
 
-    const uint16_t outN =
-        matchCount <= (uint32_t)maxPoints ? (uint16_t)matchCount : maxPoints;
+    // Pass 2: fill immediate before context, sampled in-range points, then
+    // immediate after context, in ascending time order.
+    const uint32_t beforeSkip = beforeMatches > actualBefore ? beforeMatches - actualBefore : 0;
+    const uint32_t afterBase = actualBefore + inRangeOut;
+    uint32_t beforeSeen = 0;
+    uint32_t beforeOut = 0;
     uint32_t matchIndex = 0;
-    uint16_t outIndex = 0;
+    uint32_t rangeOut = 0;
+    uint32_t afterOut = 0;
     uint32_t nextTake = 0;
     pageIndex = header->oldestIndex;
-    for (uint16_t seen = 0; seen < pageCountLocal && outIndex < outN; seen++) {
+    for (uint16_t seen = 0;
+         seen < pageCountLocal && (beforeOut + rangeOut + afterOut) < totalOut;
+         seen++) {
         const PageRecord &record = records[pageIndex];
         if (record.pageSlot != 0xFFFFFFFFu && record.pageSlot < pageCount) {
             uint8_t *page = pagePtr((uint16_t)record.pageSlot);
@@ -1691,20 +1746,41 @@ bool HistoryStore::queryRecords(
                         page + sizeof(PageHeader) + (size_t)recordIndex * recordBytes;
                     uint32_t epoch2010 = 0;
                     memcpy(&epoch2010, recordPtr, 4);
-                    if (epoch2010 < fromEpoch2010 || epoch2010 > toEpoch2010) {
+                    if (epoch2010 < fromEpoch2010) {
+                        if (beforeSeen >= beforeSkip && beforeOut < actualBefore) {
+                            uint8_t *sampleSlot =
+                                (uint8_t *)outSamples + (size_t)beforeOut * sampleBytes;
+                            fillSample(sampleSlot, epoch2010, recordPtr + 4);
+                            beforeOut++;
+                        }
+                        beforeSeen++;
                         continue;
                     }
-                    const bool take =
-                        (outN == (uint16_t)matchCount)
-                        || (matchIndex == nextTake)
-                        || (outIndex + 1 == outN && matchIndex + 1 == matchCount);
-                    if (take && outIndex < outN) {
-                        uint8_t *sampleSlot =
-                            (uint8_t *)outSamples + (size_t)outIndex * sampleBytes;
-                        fillSample(sampleSlot, epoch2010, recordPtr + 4);
-                        outIndex++;
-                        if (outN > 1 && matchCount > 1) {
-                            nextTake = (uint32_t)outIndex * (matchCount - 1) / (outN - 1);
+                    if (epoch2010 > toEpoch2010) {
+                        if (afterOut < actualAfter) {
+                            uint8_t *sampleSlot =
+                                (uint8_t *)outSamples
+                                + (size_t)(afterBase + afterOut) * sampleBytes;
+                            fillSample(sampleSlot, epoch2010, recordPtr + 4);
+                            afterOut++;
+                        }
+                        continue;
+                    }
+                    if (rangeOut < inRangeOut) {
+                        const bool take =
+                            (inRangeOut == matchCount)
+                            || (matchIndex == nextTake)
+                            || (rangeOut + 1 == inRangeOut && matchIndex + 1 == matchCount);
+                        if (take) {
+                            uint8_t *sampleSlot =
+                                (uint8_t *)outSamples
+                                + (size_t)(actualBefore + rangeOut) * sampleBytes;
+                            fillSample(sampleSlot, epoch2010, recordPtr + 4);
+                            rangeOut++;
+                            if (inRangeOut > 1 && matchCount > 1) {
+                                nextTake =
+                                    rangeOut * (matchCount - 1) / (inRangeOut - 1);
+                            }
                         }
                     }
                     matchIndex++;
@@ -1713,7 +1789,7 @@ bool HistoryStore::queryRecords(
         }
         pageIndex = (uint16_t)((pageIndex + 1) % maxPagesPerEntry);
     }
-    *outCount = outIndex;
+    *outCount = (uint16_t)(beforeOut + rangeOut + afterOut);
     return true;
 }
 

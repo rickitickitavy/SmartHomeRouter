@@ -126,7 +126,9 @@ public:
         uint32_t toEpoch2010,
         uint16_t maxPoints,
         HistoryFloatSample *outSamples,
-        uint16_t *outCount
+        uint16_t *outCount,
+        uint8_t beforeCount = 0,
+        uint8_t afterCount = 0
     ) const;
     bool queryInt(
         const HistorySeriesKey &key,
@@ -134,7 +136,9 @@ public:
         uint32_t toEpoch2010,
         uint16_t maxPoints,
         HistoryIntSample *outSamples,
-        uint16_t *outCount
+        uint16_t *outCount,
+        uint8_t beforeCount = 0,
+        uint8_t afterCount = 0
     ) const;
     bool queryBool(
         const HistorySeriesKey &key,
@@ -142,7 +146,9 @@ public:
         uint32_t toEpoch2010,
         uint16_t maxPoints,
         HistoryBoolSample *outSamples,
-        uint16_t *outCount
+        uint16_t *outCount,
+        uint8_t beforeCount = 0,
+        uint8_t afterCount = 0
     ) const;
     bool queryString(
         const HistorySeriesKey &key,
@@ -150,7 +156,9 @@ public:
         uint32_t toEpoch2010,
         uint16_t maxPoints,
         HistoryStringSample *outSamples,
-        uint16_t *outCount
+        uint16_t *outCount,
+        uint8_t beforeCount = 0,
+        uint8_t afterCount = 0
     ) const;
 
     // Walk series that already have a last sample in RAM (after restore / notes).
@@ -283,7 +291,9 @@ private:
         uint16_t maxPoints,
         void *outSamples,
         size_t sampleBytes,
-        uint16_t *outCount
+        uint16_t *outCount,
+        uint8_t beforeCount,
+        uint8_t afterCount
     ) const;
     bool purgeOldestPage(SeriesRuntime *runtime);
     void purgeOutdated(SeriesRuntime *runtime, uint32_t nowEpoch2010);
