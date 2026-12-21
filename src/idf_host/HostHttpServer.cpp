@@ -62,8 +62,8 @@ static void hostHttpArmDeviceLiveFlushTimer(void);
 static void statusWsClearAll(void);
 static void statusWsForgetClient(int fd);
 static int statusWsActiveClientCount(void);
-static bool hostHttpStatusCopyCached(PsramJsonBuffer *out);
-static void hostHttpStatusPrimeCache(void);
+// 1 = cached snapshot copied, 0 = snapshot not built yet, -1 = allocation failure.
+static int hostHttpStatusCopyCached(PsramJsonBuffer *out);
 
 struct WebActivityLedHold {
     WebActivityLedHold() {
@@ -300,7 +300,6 @@ static size_t s_statusSnapshotLen = 0;
 static uint32_t s_statusSnapshotMs = 0;
 static uint32_t s_statusSeq = 0;
 static bool s_statusRefreshRequested = true;
-static bool s_statusInitialRefreshPending = false;
 static StatusMemberSpan s_statusMembersA[kStatusMaxJsonFields];
 static StatusMemberSpan s_statusMembersB[kStatusMaxJsonFields];
 
@@ -959,16 +958,16 @@ static void statusWsTrySendClient(int fd, uint32_t generation) {
     }
 }
 
-static bool hostHttpStatusCopyCached(PsramJsonBuffer *out) {
+static int hostHttpStatusCopyCached(PsramJsonBuffer *out) {
     if (out == nullptr) {
-        return false;
+        return -1;
     }
     const uint32_t nowMs = hostHttpNowMs();
     statusLockTake();
     if (s_statusSnapshot == nullptr || s_statusSnapshotLen == 0) {
         s_statusRefreshRequested = true;
         statusUnlock();
-        return false;
+        return 0;
     }
     if ((uint32_t)(nowMs - s_statusSnapshotMs) >= kStatusCompatStaleMs) {
         s_statusRefreshRequested = true;
@@ -978,36 +977,7 @@ static bool hostHttpStatusCopyCached(PsramJsonBuffer *out) {
     const bool ok = out->reserve(s_statusSnapshotLen + 1)
         && out->appendBytes(s_statusSnapshot, s_statusSnapshotLen);
     statusUnlock();
-    return ok;
-}
-
-static void hostHttpStatusPrimeCache(void) {
-    if (s_statusSnapshot != nullptr) {
-        return;
-    }
-    PsramJsonBuffer json;
-    if (!hostProductBuildGatewayStatusJson(&json) || !json.ok()) {
-        return;
-    }
-    size_t length = 0;
-    char *snapshot = json.detach(&length);
-    if (snapshot == nullptr || length == 0) {
-        free(snapshot);
-        return;
-    }
-    const uint32_t nowMs = hostHttpNowMs();
-    statusLockTake();
-    if (s_statusSnapshot == nullptr) {
-        s_statusSnapshot = snapshot;
-        s_statusSnapshotLen = length;
-        s_statusSnapshotMs = nowMs;
-        s_statusSeq = 1;
-        s_statusRefreshRequested = false;
-        s_statusInitialRefreshPending = true;
-        snapshot = nullptr;
-    }
-    statusUnlock();
-    free(snapshot);
+    return ok ? 1 : -1;
 }
 #endif
 
@@ -1023,11 +993,8 @@ static int statusWsActiveClientCount(void) {
     return 0;
 }
 
-static bool hostHttpStatusCopyCached(PsramJsonBuffer *out) {
-    return hostProductBuildGatewayStatusJson(out);
-}
-
-static void hostHttpStatusPrimeCache(void) {
+static int hostHttpStatusCopyCached(PsramJsonBuffer *out) {
+    return hostProductBuildGatewayStatusJson(out) ? 1 : -1;
 }
 #endif
 
@@ -1051,13 +1018,12 @@ void hostHttpStatusServiceTick(void) {
         }
     }
     refreshRequested = s_statusRefreshRequested;
-    const bool initialRefreshPending = s_statusInitialRefreshPending;
     const bool snapshotMissing = s_statusSnapshot == nullptr;
     const uint32_t snapshotAge = snapshotMissing
         ? 0xFFFFFFFFu
         : (uint32_t)(nowMs - s_statusSnapshotMs);
-    const bool due = snapshotMissing || initialRefreshPending || refreshRequested
-        || anyNeedSnapshot || (hasClients && snapshotAge >= kStatusServiceIntervalMs);
+    const bool due = snapshotMissing || refreshRequested || anyNeedSnapshot
+        || (hasClients && snapshotAge >= kStatusServiceIntervalMs);
     if (!due) {
         statusUnlock();
         return;
@@ -1105,7 +1071,6 @@ void hostHttpStatusServiceTick(void) {
     s_statusSnapshot = nextStr;
     s_statusSnapshotLen = nextLen;
     s_statusSnapshotMs = nowMs;
-    s_statusInitialRefreshPending = false;
     s_statusSeq++;
     const uint32_t seq = s_statusSeq;
     for (int i = 0; i < kStatusWsClientMax; i++) {
@@ -1611,7 +1576,12 @@ static esp_err_t handleAuthLogoutPost(httpd_req_t *request) {
 
 static esp_err_t handleGatewayStatusGet(httpd_req_t *request) {
     PsramJsonBuffer json;
-    if (!hostHttpStatusCopyCached(&json) || !json.ok()) {
+    const int copied = hostHttpStatusCopyCached(&json);
+    if (copied != 1 || !json.ok()) {
+        if (copied == 0) {
+            httpd_resp_set_status(request, "503 Service Unavailable");
+            return httpd_resp_send(request, "Status warming up", HTTPD_RESP_USE_STRLEN);
+        }
         hostLogJsonAllocOom("gateway_status");
         httpd_resp_set_status(request, "507 Insufficient Storage");
         return httpd_resp_send(request, "Out of memory", HTTPD_RESP_USE_STRLEN);
@@ -2096,7 +2066,6 @@ bool hostHttpBegin(void) {
     hostHttpEnsureDeviceLiveFlushTimer();
 #if CONFIG_HTTPD_WS_SUPPORT
     statusEnsureLock();
-    hostHttpStatusPrimeCache();
 #endif
     return startServerOnce();
 }
