@@ -4,7 +4,7 @@
 
 Maintains the router's single outbound authenticated WebSocket-over-TLS connection to one
 cloud, publishes bounded router and device state/events, executes authorized console
-action/login RPCs, and supplies persisted connection settings for remote access.
+action/role-lookup RPCs, and supplies persisted connection settings for remote access.
 
 ## Requirements
 
@@ -124,51 +124,50 @@ material, or enrollment secrets, and never block the host service loop.
 - **THEN** it contains no user password hashes, camera credentials, Wi-Fi credentials, SSH material, or enrollment secret
 
 ### Requirement: Cloud can run console actions through bounded RPC
-The cloud SHALL be able to send bounded request/response messages for console actions,
-settings changes, device or automation commands, and router login/logout/remember-me proof
-handling. The router SHALL execute only operations supported by the local console under
-the router session and RBAC rights, return a bounded result with resulting state/events,
-and reject malformed, oversized, unauthenticated, or unauthorized requests without applying
-changes.
+The cloud SHALL send bounded request/response messages for console actions, settings changes,
+device/automation operations, and router role lookups over the authenticated tunnel. The
+router SHALL execute only operations supported by the local console under the mapped router
+user's rights, return bounded results with resulting state/events, and reject malformed,
+oversized, unauthenticated, or unauthorized requests without applying changes.
 
-#### Scenario: Router login succeeds over tunnel
-- **WHEN** the cloud sends router login credentials over an authenticated tunnel
-- **THEN** the router validates them against its users table and returns the resulting session/rights or a login failure
+#### Scenario: Role lookup returns mapped router user rights
+- **WHEN** the cloud sends the router username derived from a cloud user's username suffix
+- **THEN** the router returns that local user's role/rights/availability or unknown/blocked without password hashes or credentials
 
 #### Scenario: Authorized action applies
-- **WHEN** the cloud sends a valid command for a router session that has the required role or right
+- **WHEN** the cloud sends a valid command for a router user whose mapped role has the required right
 - **THEN** the router applies the action through the same local console logic used locally and returns success plus resulting state/events
 
-#### Scenario: Unauthorized or logged-out action rejected
-- **WHEN** the cloud sends an action without a valid router session or with insufficient rights
+#### Scenario: Unauthorized action rejected
+- **WHEN** the cloud sends an action whose mapped router role lacks the required right
 - **THEN** the router rejects the request with an error and applies no change
 
 #### Scenario: Malformed or oversized RPC rejected
 - **WHEN** the cloud sends an unknown operation, malformed payload, or payload exceeding the message bound
 - **THEN** the router rejects it safely without changing state or crashing
 
-### Requirement: Router login RPC supports remembered base-user sessions
-The router SHALL support router login RPC for password credentials and, for router simple
-users (the router role used by cloud base users), SHALL offer the existing remember-me proof
-on login and accept that proof to restore a router session. Router remember-me rules remain
-unchanged: roles that ignore remember-me (including admin) SHALL NOT receive or accept a
-remembered session; proofs SHALL be invalidated on router password change or block.
+### Requirement: Cloud tunnel trusts mapped roles without router password login
+The router SHALL trust the authenticated TLS-protected cloud tunnel to resolve local user
+roles by username and perform cloud-originated console operations under that mapped user's
+router role without a router password or router session login. Local LAN console password
+login and RBAC SHALL remain unchanged, and optional separate router login for cloud access
+is not required in v1.
 
-#### Scenario: Simple-user login returns remember-me proof
-- **WHEN** the cloud sends a valid router simple-user login with remember-me requested over the authenticated tunnel
-- **THEN** the router returns a router-issued remember-me proof and the resulting session/rights
+#### Scenario: Trusted cloud operation uses mapped role
+- **WHEN** an authenticated cloud tunnel sends a role-mapped operation for an existing router user
+- **THEN** the router authorizes it using that user's router role without a router password or session login
 
-#### Scenario: Remember-me proof restores router session
-- **WHEN** the cloud sends a valid router simple-user remember-me proof over the authenticated tunnel
-- **THEN** the router validates it and returns the restored session/rights without the password
+#### Scenario: Unknown or blocked router user denied
+- **WHEN** the cloud requests a username with no matching router user or a blocked router user
+- **THEN** the router denies role lookup/operations for that username
 
-#### Scenario: Admin remember-me is ignored
-- **WHEN** the cloud requests remember-me for a router user with an admin-inclusive role that ignores remember-me
-- **THEN** the router does not issue or accept a remembered session for that user
+#### Scenario: Local LAN console login remains unchanged
+- **WHEN** a local LAN browser or USB console user signs in to the router
+- **THEN** the router still requires its normal password login and applies its normal roles/RBAC
 
-#### Scenario: Router password change or block invalidates proof
-- **WHEN** the router user's password changes or the user is blocked, and the cloud later presents an old proof
-- **THEN** the router rejects the proof and the cloud must prompt for login again
+#### Scenario: No router password material crosses tunnel
+- **WHEN** roles are resolved or cloud operations run
+- **THEN** the router does not transmit password hashes/credentials and the cloud does not send a router password
 
 ### Requirement: Tunnel resources are bounded and preserve local responsiveness
 The cloud tunnel SHALL use one outbound socket and bounded message, frame, and queue sizes
@@ -298,24 +297,26 @@ MUST NOT appear in settings, export, or backup.
 - **WHEN** settings export or full backup is generated after any onboarding attempt
 - **THEN** no SSH password or private key appears anywhere in the file
 
-### Requirement: Local console behavior and router authentication remain authoritative
-The local console SHALL keep its existing HTTP APIs, sessions, roles, and local LAN behavior
-unchanged while cloud is configured. Online cloud actions SHALL be evaluated under the
-router login session and RBAC rights returned through the tunnel; the tunnel MUST NOT bypass
-login, synthesize admin rights, or grant cloud users operations their router session lacks.
+### Requirement: Local console behavior and router RBAC remain authoritative for cloud actions
+The local console SHALL keep its HTTP APIs, password sessions, roles, and LAN behavior
+unchanged while cloud is configured. Cloud-originated actions SHALL use the mapped router
+user's role/rights returned through the trusted tunnel; the tunnel MUST NOT synthesize admin
+rights or grant operations the mapped role lacks. Cloud access uses cloud login plus
+username mapping and requires no router password in v1; optional separate router login may
+be added later.
 
 #### Scenario: Local console behavior unchanged
 - **WHEN** cloud is configured and connected
-- **THEN** local LAN users see and use the existing router console with unchanged APIs, sessions, and roles
-
-#### Scenario: Cloud user must sign in to router
-- **WHEN** a cloud user attempts an online router action without a valid router session
-- **THEN** the router rejects the action until the user signs in through the cloud UI
+- **THEN** local LAN users see and use the existing router console with unchanged APIs, password sessions, and roles
 
 #### Scenario: Router RBAC is enforced for cloud actions
-- **WHEN** a cloud user signed in to the router with a simple-user or limited role sends an admin-only action
+- **WHEN** a cloud user's mapped router role lacks the right for a requested action
 - **THEN** the router rejects the action without applying it
+
+#### Scenario: Cloud action requires no router password login
+- **WHEN** an authenticated cloud user mapped to a router user invokes an allowed operation over the trusted tunnel
+- **THEN** the router authorizes it under the mapped role without prompting for a router password
 
 #### Scenario: Local and cloud clients coexist
 - **WHEN** a local LAN browser and a cloud-hosted browser use the router at the same time
-- **THEN** both follow the router's normal login and role rules and neither loses access because the other is connected
+- **THEN** both follow the router's normal role rules and neither loses access because the other is connected
