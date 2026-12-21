@@ -50,6 +50,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <utility>
 
 static const char *kLogTag = "host_product";
 
@@ -971,6 +972,21 @@ static esp_err_t handleHistoryGet(httpd_req_t *request) {
             maxPoints = (uint16_t)parsedMax;
         }
     }
+    uint8_t beforeCount = 0;
+    uint8_t afterCount = 0;
+    String contextText;
+    if (queryParam(request, "before", contextText)) {
+        const int parsedBefore = contextText.toInt();
+        if (parsedBefore > 0) {
+            beforeCount = (uint8_t)(parsedBefore > 64 ? 64 : parsedBefore);
+        }
+    }
+    if (queryParam(request, "after", contextText)) {
+        const int parsedAfter = contextText.toInt();
+        if (parsedAfter > 0) {
+            afterCount = (uint8_t)(parsedAfter > 64 ? 64 : parsedAfter);
+        }
+    }
     HistoryValueType valueType = HistoryValueFloat;
     if (!s_history->seriesValueType(key, &valueType)) {
         valueType = HistoryValueFloat;
@@ -997,19 +1013,23 @@ static esp_err_t handleHistoryGet(httpd_req_t *request) {
     bool queried = false;
     if (valueType == HistoryValueBool) {
         queried = s_history->queryBool(
-            key, fromEpoch, toEpoch, maxPoints, (HistoryBoolSample *)samples, &sampleCount
+            key, fromEpoch, toEpoch, maxPoints, (HistoryBoolSample *)samples, &sampleCount,
+            beforeCount, afterCount
         );
     } else if (valueType == HistoryValueInt) {
         queried = s_history->queryInt(
-            key, fromEpoch, toEpoch, maxPoints, (HistoryIntSample *)samples, &sampleCount
+            key, fromEpoch, toEpoch, maxPoints, (HistoryIntSample *)samples, &sampleCount,
+            beforeCount, afterCount
         );
     } else if (valueType == HistoryValueString) {
         queried = s_history->queryString(
-            key, fromEpoch, toEpoch, maxPoints, (HistoryStringSample *)samples, &sampleCount
+            key, fromEpoch, toEpoch, maxPoints, (HistoryStringSample *)samples, &sampleCount,
+            beforeCount, afterCount
         );
     } else {
         queried = s_history->queryFloat(
-            key, fromEpoch, toEpoch, maxPoints, (HistoryFloatSample *)samples, &sampleCount
+            key, fromEpoch, toEpoch, maxPoints, (HistoryFloatSample *)samples, &sampleCount,
+            beforeCount, afterCount
         );
     }
     if (!queried) {
@@ -1554,6 +1574,59 @@ static esp_err_t handleInterconnectPost(httpd_req_t *request) {
             }
             hostHttpBroadcastInterconnectLive();
             return sendText(request, "200 OK", "application/json", "{\"ok\":true}");
+        }
+        if (action == "setPeerLogTraffic") {
+            if (s_interconnect->settings().role != InterconnectRoleMain) {
+                return sendText(
+                    request,
+                    "400 Bad Request",
+                    "text/plain",
+                    "setPeerLogTraffic is Main-only"
+                );
+            }
+            String macText;
+            if (!extractJsonString(body.c_str(), "mac", macText) || macText.length() == 0) {
+                return sendText(request, "400 Bad Request", "text/plain", "Need mac");
+            }
+            uint8_t mac[6];
+            if (!InterconnectStore::parseMacText(macText.c_str(), mac)) {
+                return sendText(request, "400 Bad Request", "text/plain", "Bad mac");
+            }
+            bool enabled = false;
+            if (!extractJsonBool(body.c_str(), "enabled", enabled)) {
+                return sendText(request, "400 Bad Request", "text/plain", "Need enabled boolean");
+            }
+            InterconnectPeer *peer = s_interconnect->findByMac(mac);
+            if (peer == nullptr) {
+                return sendText(request, "404 Not Found", "text/plain", "Peer not found");
+            }
+            peer->logTraffic = enabled;
+            s_interconnect->requestPersist();
+            if (s_routerIc != nullptr) {
+                s_routerIc->pushSharedVariablesToPeer(peer->mac);
+            }
+            hostHttpBroadcastInterconnectLive();
+            char macNorm[18];
+            snprintf(
+                macNorm,
+                sizeof(macNorm),
+                "%02x:%02x:%02x:%02x:%02x:%02x",
+                peer->mac[0],
+                peer->mac[1],
+                peer->mac[2],
+                peer->mac[3],
+                peer->mac[4],
+                peer->mac[5]
+            );
+            char response[96];
+            snprintf(
+                response,
+                sizeof(response),
+                "{\"ok\":true,\"mac\":\"%s\",\"logTraffic\":%s}",
+                macNorm,
+                enabled ? "true" : "false"
+            );
+            return sendText(request, "200 OK", "application/json", response);
         }
         if (action == "rePair") {
             if (s_interconnect->settings().role != InterconnectRoleMain) {
@@ -2610,6 +2683,11 @@ bool hostProductBegin(void) {
     ZIGBEE_SPI_PROXY.setDeviceLiveChangedHandler([](const uint8_t ieee[8]) {
         hostHttpNotifyDeviceLiveChanged(ieee);
     });
+    ZIGBEE_SPI_PROXY.setBootPermitJoinSecProvider([]() -> uint8_t {
+        SettingsManager *settings = hostProductSettingsManager();
+        return settings != nullptr ? settings->getSettings()->zigbee.permitJoinOnBootSec : 0;
+    });
+    ZIGBEE_SPI_PROXY.armBootPermitJoin();
     ZIGBEE_SPI_PROXY.setStatusValueChangedHandler(
         [](const uint8_t ieee[8],
            uint8_t endpoint,
@@ -2853,9 +2931,118 @@ static size_t littleFsConfigSizeBytes() {
         + littleFsFileSizeBytes(SCENES_STORE_PATH);
 }
 
-static void appendHostDiagnosticsJson(PsramJsonBuffer *out) {
+static constexpr uint32_t kStatusSlowCacheTtlMs = 2000;
+
+static uint32_t statusCacheNowMs() {
+    return (uint32_t)(esp_timer_get_time() / 1000ULL);
+}
+
+static bool statusCacheDue(uint32_t nowMs, uint32_t updatedMs, bool valid) {
+    return !valid || (uint32_t)(nowMs - updatedMs) >= kStatusSlowCacheTtlMs;
+}
+
+static HostForensicsSnapshot s_statusDiagSnapshot = {};
+static bool s_statusDiagCoredumpPresent = false;
+static uint32_t s_statusDiagCoredumpSize = 0;
+static bool s_statusDiagValid = false;
+static uint32_t s_statusDiagUpdatedMs = 0;
+
+static void refreshStatusDiagnosticsCacheIfDue() {
+    const uint32_t nowMs = statusCacheNowMs();
+    if (!statusCacheDue(nowMs, s_statusDiagUpdatedMs, s_statusDiagValid)) {
+        return;
+    }
     HostForensicsSnapshot snapshot = {};
     hostForensicsSnapshot(&snapshot);
+    uint32_t coredumpSize = 0;
+    const bool coredumpPresent = hostForensicsCoredumpInfo(&coredumpSize);
+    s_statusDiagSnapshot = snapshot;
+    s_statusDiagCoredumpPresent = coredumpPresent;
+    s_statusDiagCoredumpSize = coredumpSize;
+    s_statusDiagValid = true;
+    s_statusDiagUpdatedMs = nowMs;
+}
+
+static HistoryStoreStats statusHistoryStatsCached() {
+    static HistoryStoreStats cache = {};
+    static bool valid = false;
+    static uint32_t updatedMs = 0;
+    if (s_history == nullptr) {
+        return {};
+    }
+    const uint32_t nowMs = statusCacheNowMs();
+    if (statusCacheDue(nowMs, updatedMs, valid)) {
+        cache = s_history->stats();
+        updatedMs = nowMs;
+        valid = true;
+    }
+    return cache;
+}
+
+static void statusFsSizesCached(
+    size_t *totalOut,
+    size_t *freeOut,
+    size_t *configOut,
+    size_t *sceneOut
+) {
+    static bool valid = false;
+    static uint32_t updatedMs = 0;
+    static size_t cachedTotal = 0;
+    static size_t cachedFree = 0;
+    static size_t cachedConfig = 0;
+    static size_t cachedScene = 0;
+    const uint32_t nowMs = statusCacheNowMs();
+    if (statusCacheDue(nowMs, updatedMs, valid)) {
+        const size_t fsTotal = LittleFS.totalBytes();
+        const size_t fsUsed = LittleFS.usedBytes();
+        cachedTotal = fsTotal;
+        cachedFree = fsTotal > fsUsed ? (fsTotal - fsUsed) : 0;
+        cachedConfig = littleFsConfigSizeBytes();
+        cachedScene = littleFsDirSizeBytes(SCENE_BAKES_DIR);
+        updatedMs = nowMs;
+        valid = true;
+    }
+    if (totalOut != nullptr) {
+        *totalOut = cachedTotal;
+    }
+    if (freeOut != nullptr) {
+        *freeOut = cachedFree;
+    }
+    if (configOut != nullptr) {
+        *configOut = cachedConfig;
+    }
+    if (sceneOut != nullptr) {
+        *sceneOut = cachedScene;
+    }
+}
+
+static PsramJsonBuffer s_statusInterconnectCache;
+static bool s_statusInterconnectCacheValid = false;
+static uint32_t s_statusInterconnectCacheUpdatedMs = 0;
+
+static const PsramJsonBuffer *statusInterconnectJsonCached() {
+    if (s_interconnect == nullptr) {
+        return nullptr;
+    }
+    const uint32_t nowMs = statusCacheNowMs();
+    if (statusCacheDue(nowMs, s_statusInterconnectCacheUpdatedMs, s_statusInterconnectCacheValid)) {
+        if (s_settings != nullptr) {
+            s_interconnect->refreshDeviceCounts(s_settings->deviceMap());
+        }
+        PsramJsonBuffer fresh =
+            s_interconnect->statusJson(hostInterconnectPairingWaitRemainingMs());
+        if (fresh.ok() && fresh.length() > 0) {
+            s_statusInterconnectCache = std::move(fresh);
+            s_statusInterconnectCacheValid = true;
+        }
+        s_statusInterconnectCacheUpdatedMs = nowMs;
+    }
+    return s_statusInterconnectCacheValid ? &s_statusInterconnectCache : nullptr;
+}
+
+static void appendHostDiagnosticsJson(PsramJsonBuffer *out) {
+    refreshStatusDiagnosticsCacheIfDue();
+    const HostForensicsSnapshot &snapshot = s_statusDiagSnapshot;
     char digits[32];
     *out += "{\"resetReason\":\"";
     appendJsonEscaped(*out, hostForensicsResetReasonLabel(), 64);
@@ -2920,8 +3107,8 @@ static void appendHostDiagnosticsJson(PsramJsonBuffer *out) {
         *out += "\"";
     }
     *out += "]";
-    uint32_t coredumpSize = 0;
-    const bool coredumpPresent = hostForensicsCoredumpInfo(&coredumpSize);
+    const uint32_t coredumpSize = s_statusDiagCoredumpSize;
+    const bool coredumpPresent = s_statusDiagCoredumpPresent;
     *out += ",\"coredump\":{\"present\":";
     *out += coredumpPresent ? "true" : "false";
     *out += ",\"size\":";
@@ -3077,6 +3264,20 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
     *out += digits;
     *out += ",\"packetsTx\":";
     snprintf(digits, sizeof(digits), "%lu", (unsigned long)ZIGBEE_SPI_PROXY.packetsSent());
+    *out += digits;
+    *out += ",\"spiZigbeePacketsRx\":";
+    snprintf(digits, sizeof(digits), "%lu", (unsigned long)INTER_CHIP_HOST.spiZigbeePacketsReceived());
+    *out += digits;
+    const uint32_t spiSpeedHz =
+        s_settings != nullptr ? s_settings->spiSpeedHz() : (uint32_t)DEFAULT_SPI_SPEED_HZ;
+    const uint32_t rfUpdateSpiSpeedHz = s_settings != nullptr
+        ? s_settings->rfUpdateSpiSpeedHz()
+        : (uint32_t)DEFAULT_RF_UPDATE_SPI_SPEED_HZ;
+    *out += ",\"spiSpeedHz\":";
+    snprintf(digits, sizeof(digits), "%lu", (unsigned long)spiSpeedHz);
+    *out += digits;
+    *out += ",\"rfUpdateSpiSpeedHz\":";
+    snprintf(digits, sizeof(digits), "%lu", (unsigned long)rfUpdateSpiSpeedHz);
     *out += digits;
     *out += ",\"mqttPacketsRx\":";
     snprintf(digits, sizeof(digits), "%lu", (unsigned long)hostMqttProductClientPacketsRx());
@@ -3272,10 +3473,7 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
     snprintf(digits, sizeof(digits), "%lu", (unsigned long)actionCommandQueue.busyCount());
     *out += digits;
     {
-        HistoryStoreStats historyStats = {};
-        if (s_history != nullptr) {
-            historyStats = s_history->stats();
-        }
+        HistoryStoreStats historyStats = statusHistoryStatsCached();
         *out += ",\"historyEntries\":";
         snprintf(digits, sizeof(digits), "%u", (unsigned)historyStats.entriesCount);
         *out += digits;
@@ -3317,26 +3515,43 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
     }
 #if defined(BOARD_HOST_P4)
     {
-        const char *sdStatus = s_sdCard.statusText();
+        static bool sdValid = false;
+        static uint32_t sdUpdatedMs = 0;
+        static char sdStatus[16] = "absent";
+        static bool sdUsable = false;
+        static uint32_t sdCapacity = 0;
+        static uint32_t sdFree = 0;
+        static uint32_t sdUserData = 0;
+        const uint32_t nowMs = statusCacheNowMs();
+        if (statusCacheDue(nowMs, sdUpdatedMs, sdValid)) {
+            const char *status = s_sdCard.statusText();
+            snprintf(sdStatus, sizeof(sdStatus), "%s", status != nullptr ? status : "absent");
+            sdUsable = s_sdCard.usable();
+            sdCapacity = sdUsable ? (uint32_t)s_sdCard.capacityMb() : 0;
+            sdFree = sdUsable ? (uint32_t)s_sdCard.freeMb() : 0;
+            sdUserData = sdUsable ? (uint32_t)s_sdCard.userDataKiB() : 0;
+            sdValid = true;
+            sdUpdatedMs = nowMs;
+        }
         *out += ",\"sdStatus\":\"";
-        *out += sdStatus != nullptr ? sdStatus : "absent";
+        *out += sdStatus;
         *out += "\",\"sdCapacityMb\":";
-        if (s_sdCard.usable()) {
-            snprintf(digits, sizeof(digits), "%lu", (unsigned long)s_sdCard.capacityMb());
+        if (sdUsable) {
+            snprintf(digits, sizeof(digits), "%lu", (unsigned long)sdCapacity);
             *out += digits;
         } else {
             *out += "null";
         }
         *out += ",\"sdFreeMb\":";
-        if (s_sdCard.usable()) {
-            snprintf(digits, sizeof(digits), "%lu", (unsigned long)s_sdCard.freeMb());
+        if (sdUsable) {
+            snprintf(digits, sizeof(digits), "%lu", (unsigned long)sdFree);
             *out += digits;
         } else {
             *out += "null";
         }
         *out += ",\"sdUserDataKb\":";
-        if (s_sdCard.usable()) {
-            snprintf(digits, sizeof(digits), "%lu", (unsigned long)s_sdCard.userDataKiB());
+        if (sdUsable) {
+            snprintf(digits, sizeof(digits), "%lu", (unsigned long)sdUserData);
             *out += digits;
         } else {
             *out += "null";
@@ -3344,17 +3559,17 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
     }
 #endif
     {
-        const size_t fsTotal = LittleFS.totalBytes();
-        const size_t fsUsed = LittleFS.usedBytes();
-        const size_t fsFree = fsTotal > fsUsed ? (fsTotal - fsUsed) : 0;
+        size_t fsTotal = 0;
+        size_t fsFree = 0;
+        size_t fsConfig = 0;
+        size_t fsScene = 0;
+        statusFsSizesCached(&fsTotal, &fsFree, &fsConfig, &fsScene);
         *out += ",\"fsTotalKb\":";
         snprintf(digits, sizeof(digits), "%lu", (unsigned long)((fsTotal + 512) / 1024));
         *out += digits;
         *out += ",\"fsFreeKb\":";
         snprintf(digits, sizeof(digits), "%lu", (unsigned long)((fsFree + 512) / 1024));
         *out += digits;
-        const size_t fsConfig = littleFsConfigSizeBytes();
-        const size_t fsScene = littleFsDirSizeBytes(SCENE_BAKES_DIR);
         *out += ",\"fsConfigKb\":";
         snprintf(digits, sizeof(digits), "%lu", (unsigned long)((fsConfig + 512) / 1024));
         *out += digits;
@@ -3363,19 +3578,13 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
         *out += digits;
     }
     *out += ",\"interconnect\":";
-    if (s_interconnect != nullptr) {
-        if (s_settings != nullptr) {
-            s_interconnect->refreshDeviceCounts(s_settings->deviceMap());
-        }
-        PsramJsonBuffer interconnectJson =
-            s_interconnect->statusJson(hostInterconnectPairingWaitRemainingMs());
-        if (interconnectJson.ok()) {
-            *out += interconnectJson.c_str();
+    {
+        const PsramJsonBuffer *interconnectJson = statusInterconnectJsonCached();
+        if (interconnectJson != nullptr && interconnectJson->ok()) {
+            *out += interconnectJson->c_str();
         } else {
             *out += "null";
         }
-    } else {
-        *out += "null";
     }
     *out += ",\"diagnostics\":";
     appendHostDiagnosticsJson(out);
@@ -3391,6 +3600,7 @@ void hostProductTick(void) {
     ZIGBEE_SPI_PROXY.pumpOnlineWindows();
     ZIGBEE_SPI_PROXY.pumpRegistrySync();
     hostHttpPumpDeviceLiveBroadcasts();
+    hostHttpStatusServiceTick();
     actionCommandQueue.tick();
     FIRMWARE_OTA.pump();
     if (FIRMWARE_OTA.consumeHostRestart()) {

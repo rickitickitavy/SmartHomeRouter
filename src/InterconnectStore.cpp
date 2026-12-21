@@ -277,6 +277,7 @@ void InterconnectStore::clearPeers() {
     settingsState.mainLastAliveMs = 0;
     settingsState.mainPacketsIn = 0;
     settingsState.mainPacketsOut = 0;
+    settingsState.logTraffic = false;
     memset(settingsState.mainSecret, 0, sizeof(settingsState.mainSecret));
     requestPersist();
 }
@@ -293,6 +294,11 @@ bool InterconnectStore::setMainPeer(
     }
     if (strlen(name) > INTERCONNECT_NAME_MAX) {
         return false;
+    }
+    const bool sameMain =
+        settingsState.hasMain && memcmp(settingsState.mainMac, mac, 6) == 0;
+    if (!sameMain) {
+        settingsState.logTraffic = false;
     }
     strncpy(settingsState.mainName, name, INTERCONNECT_NAME_MAX);
     settingsState.mainName[INTERCONNECT_NAME_MAX] = '\0';
@@ -525,6 +531,8 @@ PsramJsonBuffer InterconnectStore::statusJson(uint32_t pairingWaitRemainingMs) c
         json += String((unsigned long)peers[i].routerId);
         json += ",\"zigbeeChannel\":";
         json += String(peers[i].zigbeeChannel);
+        json += ",\"logTraffic\":";
+        json += peers[i].logTraffic ? "true" : "false";
         json += ",\"hostVersion\":\"";
         appendJsonEscaped(json, peers[i].hostVersion, strlen(peers[i].hostVersion) + 1);
         json += "\",\"online\":";
@@ -551,6 +559,10 @@ PsramJsonBuffer InterconnectStore::exportJson() const {
     json += String(settingsState.port);
     json += ",\"checkAliveSec\":";
     json += String(settingsState.checkAliveSec);
+    if (settingsState.role == InterconnectRoleExtender) {
+        json += ",\"logTraffic\":";
+        json += settingsState.logTraffic ? "true" : "false";
+    }
     if (settingsState.hasMain) {
         char macText[18];
         formatMac(settingsState.mainMac, macText);
@@ -590,6 +602,8 @@ PsramJsonBuffer InterconnectStore::exportJson() const {
         json += String((unsigned long)peers[i].routerId);
         json += ",\"zigbeeChannel\":";
         json += String(peers[i].zigbeeChannel);
+        json += ",\"logTraffic\":";
+        json += peers[i].logTraffic ? "true" : "false";
         json += ",\"hostVersion\":\"";
         appendJsonEscaped(json, peers[i].hostVersion, strlen(peers[i].hostVersion) + 1);
         json += "\",\"secret\":\"";
@@ -641,6 +655,11 @@ bool InterconnectStore::importJson(const char *json, bool keepExistingMacAuthori
 
     clearPeers();
     setLocalIdentity(name.c_str(), role, (uint16_t)port, (uint16_t)checkAlive);
+    if (role == InterconnectRoleExtender) {
+        bool localLogTraffic = false;
+        extractJsonBoolRoot(json, "logTraffic", localLogTraffic);
+        settingsState.logTraffic = localLogTraffic;
+    }
 
     String peersSlice;
     if (extractJsonKeyedSlice(json, "peers", '[', peersSlice)) {
@@ -685,6 +704,8 @@ bool InterconnectStore::importJson(const char *json, bool keepExistingMacAuthori
                 extractJsonString(object.c_str(), "ip", ipText);
                 String hostVersion;
                 extractJsonString(object.c_str(), "hostVersion", hostVersion);
+                bool peerLogTraffic = false;
+                extractJsonBool(object.c_str(), "logTraffic", peerLogTraffic);
                 uint8_t mac[6];
                 uint8_t secret[INTERCONNECT_SECRET_LEN];
                 if (parseMac(macText.c_str(), mac) && parseHex(secretText.c_str(), secret, INTERCONNECT_SECRET_LEN)) {
@@ -708,6 +729,7 @@ bool InterconnectStore::importJson(const char *json, bool keepExistingMacAuthori
                                         INTERCONNECT_FW_VERSION_MAX
                                     );
                                     kept->hostVersion[INTERCONNECT_FW_VERSION_MAX] = '\0';
+                                    kept->logTraffic = keep[i].logTraffic;
                                 }
                                 skipped = true;
                                 break;
@@ -724,13 +746,16 @@ bool InterconnectStore::importJson(const char *json, bool keepExistingMacAuthori
                             (uint8_t)channel,
                             secret
                         );
-                        if (added != nullptr && hostVersion.length() > 0) {
-                            strncpy(
-                                added->hostVersion,
-                                hostVersion.c_str(),
-                                INTERCONNECT_FW_VERSION_MAX
-                            );
-                            added->hostVersion[INTERCONNECT_FW_VERSION_MAX] = '\0';
+                        if (added != nullptr) {
+                            added->logTraffic = peerLogTraffic;
+                            if (hostVersion.length() > 0) {
+                                strncpy(
+                                    added->hostVersion,
+                                    hostVersion.c_str(),
+                                    INTERCONNECT_FW_VERSION_MAX
+                                );
+                                added->hostVersion[INTERCONNECT_FW_VERSION_MAX] = '\0';
+                            }
                         }
                     }
                 }
@@ -754,6 +779,7 @@ bool InterconnectStore::importJson(const char *json, bool keepExistingMacAuthori
                 if (kept != nullptr) {
                     strncpy(kept->hostVersion, keep[i].hostVersion, INTERCONNECT_FW_VERSION_MAX);
                     kept->hostVersion[INTERCONNECT_FW_VERSION_MAX] = '\0';
+                    kept->logTraffic = keep[i].logTraffic;
                 }
             }
         }

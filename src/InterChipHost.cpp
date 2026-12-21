@@ -154,6 +154,10 @@ const char *InterChipHost::slaveFirmwareVersion() const {
     return slaveVersionText;
 }
 
+uint32_t InterChipHost::spiZigbeePacketsReceived() const {
+    return spiZigbeePacketsRxCount;
+}
+
 void InterChipHost::clearSlaveFirmwareVersion() {
     slaveVersionText[0] = '\0';
     lastStatusMs = 0;
@@ -181,6 +185,21 @@ bool InterChipHost::isKeepaliveCommand(uint8_t cmd) {
 
 bool InterChipHost::isSpiEventCommand(uint8_t cmd) {
     return cmd >= 0x80;
+}
+
+static bool isReceivedZigbeeSpiEvent(uint8_t cmd) {
+    switch (cmd) {
+        case SpiEvtDeviceJoin:
+        case SpiEvtDeviceLeave:
+        case SpiEvtAttrReport:
+        case SpiEvtCmdResult:
+        case SpiEvtJoinClosed:
+        case SpiEvtRebindResult:
+        case SpiEvtConfigRequest:
+            return true;
+        default:
+            return false;
+    }
 }
 
 void InterChipHost::noteKeepaliveSuccess() {
@@ -435,6 +454,9 @@ void InterChipHost::maybePushSettings() {
 }
 
 void InterChipHost::handleInbound(const SpiFrame &frame) {
+    if (isReceivedZigbeeSpiEvent(frame.cmd)) {
+        spiZigbeePacketsRxCount++;
+    }
     lastPongMs = millis();
     // Only SPI events complete a pending command. Echo of our own TX (same cmd+seq
     // on MISO) must not clear pending or the keepalive fail streak.

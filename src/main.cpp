@@ -1348,6 +1348,17 @@ static String hostGatewayStatusJson() {
     json += String((unsigned long)ZIGBEE_SPI_PROXY.packetsReceived());
     json += ",\"packetsTx\":";
     json += String((unsigned long)ZIGBEE_SPI_PROXY.packetsSent());
+    json += ",\"spiZigbeePacketsRx\":";
+    json += String((unsigned long)INTER_CHIP_HOST.spiZigbeePacketsReceived());
+    const uint32_t spiSpeedHz =
+        settingsManager != nullptr ? settingsManager->spiSpeedHz() : (uint32_t)DEFAULT_SPI_SPEED_HZ;
+    const uint32_t rfUpdateSpiSpeedHz = settingsManager != nullptr
+        ? settingsManager->rfUpdateSpiSpeedHz()
+        : (uint32_t)DEFAULT_RF_UPDATE_SPI_SPEED_HZ;
+    json += ",\"spiSpeedHz\":";
+    json += String((unsigned long)spiSpeedHz);
+    json += ",\"rfUpdateSpiSpeedHz\":";
+    json += String((unsigned long)rfUpdateSpiSpeedHz);
     json += ",\"mqttPacketsRx\":";
     json += String((unsigned long)mqttPacketsRx);
     json += ",\"mqttPacketsTx\":";
@@ -2725,6 +2736,28 @@ static void setupHost() {
             }
             return;
         }
+        if (strcmp(name, "logTraffic") == 0 && interconnectStore != nullptr) {
+            if (interconnectStore->settings().role != InterconnectRoleExtender
+                || !interconnectStore->settings().hasMain) {
+                return;
+            }
+            String text(value);
+            text.toLowerCase();
+            bool next = false;
+            if (text == "1" || text == "true") {
+                next = true;
+            } else if (text == "0" || text == "false") {
+                next = false;
+            } else {
+                return;
+            }
+            if (interconnectStore->settings().logTraffic == next) {
+                return;
+            }
+            interconnectStore->settingsMutable().logTraffic = next;
+            interconnectStore->requestPersist();
+            return;
+        }
         if (strcmp(name, "permitJoinOnBootSec") == 0) {
             const int sec = atoi(value);
             if (sec >= 0 && sec <= 254) {
@@ -2779,9 +2812,32 @@ static void setupHost() {
             }
             if (!peer->online) {
                 LOGGER.warning("Remote command blocked: Extender offline");
+                uint8_t body[INTERCONNECT_AEAD_MAX_PAYLOAD];
+                uint16_t bodyLen = 0;
+                if (1u + payloadLen <= INTERCONNECT_AEAD_MAX_PAYLOAD) {
+                    body[0] = spiCmd;
+                    if (payloadLen > 0 && payload != nullptr) {
+                        memcpy(body + 1, payload, payloadLen);
+                    }
+                    bodyLen = (uint16_t)(1u + payloadLen);
+                }
+                routerInterconnect->logRejectedRemoteExchange(
+                    peer->routerId,
+                    InterconnectMsgZigbeePacket,
+                    bodyLen > 0 ? body : nullptr,
+                    bodyLen,
+                    "peer_offline"
+                );
                 return false;
             }
             if (1u + payloadLen > INTERCONNECT_AEAD_MAX_PAYLOAD) {
+                routerInterconnect->logRejectedRemoteExchange(
+                    peer->routerId,
+                    InterconnectMsgZigbeePacket,
+                    nullptr,
+                    (uint16_t)(1u + payloadLen),
+                    "oversize_payload"
+                );
                 return false;
             }
             uint8_t body[INTERCONNECT_AEAD_MAX_PAYLOAD];
@@ -2942,6 +2998,12 @@ static void setupHost() {
     ZIGBEE_SPI_PROXY.setRegistryPullDoneHandler([]() {
         requestHostMqttCommandResubscribe();
     });
+    ZIGBEE_SPI_PROXY.setBootPermitJoinSecProvider([]() -> uint8_t {
+        return settingsManager != nullptr
+            ? settingsManager->getSettings()->zigbee.permitJoinOnBootSec
+            : 0;
+    });
+    ZIGBEE_SPI_PROXY.armBootPermitJoin();
 
     GlobalSettings *settings = settingsManager->getSettings();
     INTER_CHIP_HOST.setSettingsSource(settings->zigbee.channel, settings->zigbee.permitJoinOnBootSec);

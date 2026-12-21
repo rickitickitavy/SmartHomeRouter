@@ -28,6 +28,7 @@ public:
     void holdForFirmwareOta();
     bool isOutboundIdle() const;
     const char *slaveFirmwareVersion() const;
+    uint32_t spiZigbeePacketsReceived() const;
     void clearSlaveFirmwareVersion();
     bool isSlaveResetPaused() const;
     uint32_t slaveResetPauseRemainingMs() const;
@@ -93,6 +94,7 @@ private:
     uint8_t bringupFailStreak = 0;
     bool bootResetCompleted = false;
     unsigned long slaveResetPauseUntilMs = 0;
+    uint32_t spiZigbeePacketsRxCount = 0;
 
     void pulseResetStart();
     void pulseResetFinishIfDue();

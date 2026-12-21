@@ -7,6 +7,57 @@
     <link rel="stylesheet" type="text/css" href="css/all.css"/>
     <script src="/js/scene.js"></script>
     <script>
+        var sectionLoadPromises = {};
+        var activeFoundRowHighlight = null;
+
+        function clearFoundRowHighlight() {
+            if (!activeFoundRowHighlight) {
+                return;
+            }
+            if (activeFoundRowHighlight.timer) {
+                window.clearTimeout(activeFoundRowHighlight.timer);
+            }
+            activeFoundRowHighlight = null;
+            var rows = document.querySelectorAll("tr.console-search-target");
+            var index;
+            for (index = 0; index < rows.length; index++) {
+                rows[index].classList.remove("console-search-target");
+                rows[index].style.removeProperty("--search-highlight-delay");
+            }
+        }
+
+        function applyActiveFoundRowHighlight() {
+            if (!activeFoundRowHighlight) {
+                return;
+            }
+            var row = document.querySelector(activeFoundRowHighlight.selector);
+            if (!row || row.hidden || row.classList.contains("console-search-target")) {
+                return;
+            }
+            var elapsed = Date.now() - activeFoundRowHighlight.startedAt;
+            if (elapsed >= 1800) {
+                return;
+            }
+            row.style.setProperty("--search-highlight-delay", (-elapsed / 1000).toFixed(3) + "s");
+            row.classList.add("console-search-target");
+        }
+
+        function blinkFoundTableRow(row, selector) {
+            if (!row) {
+                return;
+            }
+            clearFoundRowHighlight();
+            row.classList.remove("console-search-target");
+            row.style.removeProperty("--search-highlight-delay");
+            void row.offsetWidth;
+            activeFoundRowHighlight = {
+                selector: selector,
+                startedAt: Date.now(),
+                timer: window.setTimeout(clearFoundRowHighlight, 1900)
+            };
+            row.classList.add("console-search-target");
+        }
+
         function showMainSection(name) {
             if (name !== "status") {
                 closeWebConnectionsDialog();
@@ -46,9 +97,9 @@
                 stopInterconnectLive();
             }
             if (name == "status") {
-                startStatusPolling();
+                startStatusLive();
             } else {
-                stopStatusPolling();
+                stopStatusLive();
             }
             if (name == "network") {
                 showNetworkTab("wifi");
@@ -56,12 +107,12 @@
             if (name == "devices") {
                 if (!isInterconnectExtender()) {
                     ensureDeviceTypeCatalog();
-                    startDevicesLive();
+                    sectionLoadPromises.devices = startDevicesLive();
                 }
             } else if (name == "place") {
                 if (!isInterconnectExtender()) {
                     startDevicesLive();
-                    loadPlaceConsoles();
+                    sectionLoadPromises.place = loadPlaceConsoles();
                 }
             } else {
                 stopDevicesLive();
@@ -71,21 +122,21 @@
                 }
             }
             if (name == "security" && !isInterconnectExtender()) {
-                loadUsers();
+                sectionLoadPromises.security = loadUsers();
             }
             if (name == "consoles" && !isInterconnectExtender()) {
-                loadConsoles();
+                sectionLoadPromises.consoles = loadConsoles();
             }
             if (name == "automation" && !isInterconnectExtender()) {
-                startAutomationsLive();
+                sectionLoadPromises.automation = startAutomationsLive();
             } else {
                 stopAutomationsLive();
             }
             if (name == "cameras" && !isInterconnectExtender()) {
-                loadCameras();
+                sectionLoadPromises.cameras = loadCameras();
             }
             if (name == "scenes" && !isInterconnectExtender()) {
-                loadScenes();
+                sectionLoadPromises.scenes = loadScenes();
             }
         }
 
@@ -300,27 +351,35 @@
             logPollTimer = window.setInterval(refreshLog, 2000);
         }
 
-        var statusPollTimer = null;
+        var statusLiveSocket = null;
+        var statusLiveWanted = false;
+        var statusLiveReconnectTimer = null;
+        var statusLiveConnectTimer = null;
+        var statusLiveLiveness = null;
+        var statusLiveErrorMessage = "";
         var lastGoodGatewayStatus = null;
 
+        function statusLiveLivenessController() {
+            if (!statusLiveLiveness) {
+                statusLiveLiveness = createLiveSocketLiveness(function () {
+                    return statusLiveWanted && !firmwareRebootWaitActive;
+                });
+            }
+            return statusLiveLiveness;
+        }
+
         function setStatusFetchError(message) {
+            statusLiveErrorMessage = message ? String(message) : "";
             var banner = document.getElementById("statusFetchError");
             if (!banner) {
                 return;
             }
-            if (message) {
+            if (statusLiveErrorMessage) {
                 banner.hidden = false;
-                banner.textContent = message;
+                banner.textContent = statusLiveErrorMessage;
             } else {
                 banner.hidden = true;
                 banner.textContent = "";
-            }
-        }
-
-        function stopStatusPolling() {
-            if (statusPollTimer != null) {
-                window.clearInterval(statusPollTimer);
-                statusPollTimer = null;
             }
         }
 
@@ -356,6 +415,23 @@
             if (label) {
                 label.textContent = value;
             }
+        }
+
+        function formatSpiSpeedHz(value) {
+            if (value == null || value === "") {
+                return "—";
+            }
+            var hz = Number(value);
+            if (!isFinite(hz) || hz <= 0) {
+                return "—";
+            }
+            if (hz >= 1000000 && hz % 1000000 === 0) {
+                return (hz / 1000000) + " MHz";
+            }
+            if (hz >= 1000) {
+                return (hz / 1000) + " kHz";
+            }
+            return hz + " Hz";
         }
 
         function formatMqttServerType(serverType) {
@@ -657,6 +733,20 @@
                 setStatusText("statusWifiSignal", "—");
             }
             setStatusText(
+                "statusSpiZigbeeRx",
+                payload && payload.spiZigbeePacketsRx != null
+                    ? String(payload.spiZigbeePacketsRx)
+                    : "—"
+            );
+            setStatusText(
+                "statusSpiSpeed",
+                payload ? formatSpiSpeedHz(payload.spiSpeedHz) : "—"
+            );
+            setStatusText(
+                "statusSpiUpdateSpeed",
+                payload ? formatSpiSpeedHz(payload.rfUpdateSpiSpeedHz) : "—"
+            );
+            setStatusText(
                 "statusEmailStatus",
                 payload && payload.emailStatus ? String(payload.emailStatus) : "—"
             );
@@ -798,44 +888,150 @@
             return two(hours) + ":" + two(minutes) + ":" + two(seconds);
         }
 
-        function refreshGatewayStatus() {
-            fetch("/api/status", { cache: "no-store" }).then(function (response) {
-                if (!response.ok) {
-                    var statusCode = response.status;
-                    return response.text().then(function (text) {
-                        var detail = (text || "").trim();
-                        var message = "Status unavailable (HTTP " + statusCode + ")";
-                        if (statusCode === 507 || /out of memory/i.test(detail)) {
-                            message = "Status unavailable: out of memory";
-                        } else if (detail) {
-                            message = "Status unavailable: " + detail.slice(0, 80);
-                        }
-                        throw new Error(message);
-                    });
-                }
-                return response.json();
-            }).then(function (payload) {
-                lastGoodGatewayStatus = payload;
-                setStatusFetchError(null);
-                applyGatewayStatus(payload);
-            }).catch(function (error) {
-                if (lastGoodGatewayStatus) {
-                    applyGatewayStatus(lastGoodGatewayStatus);
-                }
-                setStatusFetchError(
-                    error && error.message
-                        ? String(error.message)
-                        : "Status unavailable"
-                );
-            });
+        function clearStatusLiveConnectTimer() {
+            if (statusLiveConnectTimer != null) {
+                window.clearTimeout(statusLiveConnectTimer);
+                statusLiveConnectTimer = null;
+            }
         }
 
-        function startStatusPolling() {
-            refreshGatewayStatus();
-            if (statusPollTimer != null) {
+        function closeStatusLiveSocket() {
+            clearStatusLiveConnectTimer();
+            if (statusLiveLiveness) {
+                statusLiveLiveness.stop();
+            }
+            if (statusLiveSocket != null) {
+                var staleSocket = statusLiveSocket;
+                statusLiveSocket = null;
+                staleSocket.onopen = null;
+                staleSocket.onmessage = null;
+                staleSocket.onclose = null;
+                staleSocket.onerror = null;
+                try {
+                    staleSocket.close();
+                } catch (closeError) {
+                }
+            }
+        }
+
+        function stopStatusLive() {
+            statusLiveWanted = false;
+            if (statusLiveReconnectTimer != null) {
+                window.clearTimeout(statusLiveReconnectTimer);
+                statusLiveReconnectTimer = null;
+            }
+            closeStatusLiveSocket();
+        }
+
+        function applyStatusLiveMessage(text) {
+            var message;
+            try {
+                message = JSON.parse(text);
+            } catch (parseError) {
                 return;
             }
-            statusPollTimer = window.setInterval(refreshGatewayStatus, 2000);
+            if (!message || !message.op) {
+                return;
+            }
+            if (message.op === "pong") {
+                statusLiveLivenessController().notePong();
+                return;
+            }
+            if (message.op !== "snapshot" && message.op !== "patch") {
+                return;
+            }
+            if (!message.data || typeof message.data !== "object" || Array.isArray(message.data)) {
+                return;
+            }
+            if (message.op === "snapshot") {
+                lastGoodGatewayStatus = message.data;
+            } else {
+                if (!lastGoodGatewayStatus || typeof lastGoodGatewayStatus !== "object") {
+                    lastGoodGatewayStatus = {};
+                }
+                var keys = Object.keys(message.data);
+                for (var keyIndex = 0; keyIndex < keys.length; keyIndex++) {
+                    lastGoodGatewayStatus[keys[keyIndex]] = message.data[keys[keyIndex]];
+                }
+            }
+            setStatusFetchError(null);
+            applyGatewayStatus(lastGoodGatewayStatus);
+        }
+
+        function openStatusLiveSocket() {
+            if (!statusLiveWanted || !signedInUser || firmwareRebootWaitActive) {
+                return;
+            }
+            if (statusLiveSocket != null
+                && (statusLiveSocket.readyState === WebSocket.OPEN
+                    || statusLiveSocket.readyState === WebSocket.CONNECTING)) {
+                return;
+            }
+            if (statusLiveSocket != null) {
+                closeStatusLiveSocket();
+            }
+            var protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+            var socket = new WebSocket(protocol + "//" + window.location.host + "/ws/status");
+            statusLiveSocket = socket;
+            clearStatusLiveConnectTimer();
+            statusLiveConnectTimer = window.setTimeout(function () {
+                statusLiveConnectTimer = null;
+                if (statusLiveSocket === socket && socket.readyState === WebSocket.CONNECTING) {
+                    try {
+                        socket.close();
+                    } catch (closeError) {
+                    }
+                }
+            }, 5000);
+            socket.onopen = function () {
+                if (statusLiveSocket !== socket) {
+                    try { socket.close(); } catch (closeError) {}
+                    return;
+                }
+                clearStatusLiveConnectTimer();
+                statusLiveLivenessController().bind(socket);
+            };
+            socket.onmessage = function (event) {
+                if (statusLiveSocket !== socket) {
+                    return;
+                }
+                applyStatusLiveMessage(event.data);
+            };
+            socket.onerror = function () {
+            };
+            socket.onclose = function () {
+                if (statusLiveSocket !== socket) {
+                    return;
+                }
+                clearStatusLiveConnectTimer();
+                if (statusLiveLiveness) {
+                    statusLiveLiveness.stop();
+                }
+                statusLiveSocket = null;
+                if (!statusLiveWanted || !signedInUser || firmwareRebootWaitActive) {
+                    return;
+                }
+                setStatusFetchError("Status unavailable");
+                if (statusLiveReconnectTimer == null) {
+                    statusLiveReconnectTimer = window.setTimeout(function () {
+                        statusLiveReconnectTimer = null;
+                        openStatusLiveSocket();
+                    }, 2000);
+                }
+            };
+        }
+
+        function startStatusLive() {
+            statusLiveWanted = true;
+            if (lastGoodGatewayStatus) {
+                applyGatewayStatus(lastGoodGatewayStatus);
+            }
+            setStatusFetchError(statusLiveErrorMessage || null);
+            if (statusLiveReconnectTimer != null) {
+                window.clearTimeout(statusLiveReconnectTimer);
+                statusLiveReconnectTimer = null;
+            }
+            openStatusLiveSocket();
         }
 
         var webConnectionsPollTimer = null;
@@ -1344,7 +1540,7 @@
             setHidden(document.getElementById("appShell"), true);
             setHidden(document.getElementById("loginOverlay"), false);
             closeWebConnectionsDialog();
-            stopStatusPolling();
+            stopStatusLive();
             stopLogPolling();
             stopDevicesLive();
             stopConsolesLive();
@@ -1509,7 +1705,7 @@
             if (errorLine) {
                 errorLine.hidden = true;
             }
-            fetch("/api/users", { cache: "no-store" }).then(function (response) {
+            return fetch("/api/users", { cache: "no-store" }).then(function (response) {
                 return response.text().then(function (text) {
                     if (!response.ok) {
                         throw new Error(text || ("HTTP " + response.status));
@@ -1536,13 +1732,22 @@
             for (index = 0; index < rows.length; index++) {
                 var user = rows[index];
                 var row = document.createElement("tr");
+                row.setAttribute("data-user-name", user.userName || "");
+                row.onclick = (function (stored) {
+                    return function () { openUserDialog(stored); };
+                })(user);
                 var nameCell = document.createElement("td");
                 var nameButton = document.createElement("button");
                 nameButton.type = "button";
                 nameButton.className = "atlas-user-name";
                 nameButton.textContent = user.userName || "";
                 nameButton.onclick = (function (stored) {
-                    return function () { openUserDialog(stored); };
+                    return function (event) {
+                        if (event && event.stopPropagation) {
+                            event.stopPropagation();
+                        }
+                        openUserDialog(stored);
+                    };
                 })(user);
                 nameCell.appendChild(nameButton);
                 var addedCell = document.createElement("td");
@@ -1560,6 +1765,7 @@
                 row.appendChild(themeCell);
                 body.appendChild(row);
             }
+            applyActiveFoundRowHighlight();
         }
 
         function setUserDialogAdminLocked(locked) {
@@ -2164,7 +2370,10 @@
             payload: null,
             layout: null,
             smooth: false,
-            smoothWindow: 3
+            smoothWindow: 3,
+            contextPadding: 0,
+            fetchToken: 0,
+            refetchTimer: null
         };
         var HISTORY_RANGE_PRESETS = [
             { hours: 1, label: "1h" },
@@ -2174,7 +2383,8 @@
             { hours: 12, label: "12h" },
             { hours: 24, label: "24h" },
             { hours: 48, label: "2d" },
-            { hours: 168, label: "7d" }
+            { hours: 168, label: "7d" },
+            { hours: 360, label: "15d" }
         ];
         var HISTORY_STATE_COLORS = [
             "#03a9f4", "#4caf50", "#ff9800", "#f44336", "#9c27b0",
@@ -2511,18 +2721,63 @@
             }
         }
 
+        function historyChartCancelSmoothRefetch() {
+            if (historyChartState.refetchTimer) {
+                window.clearTimeout(historyChartState.refetchTimer);
+                historyChartState.refetchTimer = null;
+            }
+        }
+
+        function historyChartInitPresetRowWidth() {
+            var presets = document.querySelector("#historyChartOverlay .history-chart-presets");
+            if (!presets || presets._fixedNineApplied) {
+                return;
+            }
+            var extra = presets.querySelector('[data-history-hours="360"]');
+            if (!extra) {
+                return;
+            }
+            presets._fixedNineApplied = true;
+            var parent = presets.parentElement;
+            var parentWidth = parent ? parent.getBoundingClientRect().width : 0;
+            presets.style.flex = "0 0 auto";
+            presets.style.maxWidth = "none";
+            var previousDisplay = extra.style.display;
+            extra.style.display = "none";
+            var rowWidth = presets.getBoundingClientRect().width;
+            extra.style.display = previousDisplay;
+            presets.style.flex = "";
+            presets.style.maxWidth = "";
+            if (parentWidth > 0 && rowWidth > parentWidth) {
+                rowWidth = parentWidth;
+            }
+            presets.classList.add("is-fixed-nine");
+            if (rowWidth > 0) {
+                presets.style.width = rowWidth + "px";
+            }
+        }
+
         function historyFetchAndDraw() {
             var canvas = document.getElementById("historyChartCanvas");
             var query = historyChartState.query;
             if (!canvas || !query) {
                 return;
             }
+            historyChartCancelSmoothRefetch();
             var endUnix = historyChartState.rangeEndUnix || Math.floor(Date.now() / 1000);
             var startUnix = endUnix - Math.floor(historyChartState.hours * 3600);
             if (startUnix < 0) {
                 startUnix = 0;
             }
             historySyncRangeControls();
+            var padCount = historyChartState.smooth ? historySmoothWindowSize() : 1;
+            if (!isFinite(padCount) || padCount < 1) {
+                padCount = 1;
+            }
+            if (padCount > 64) {
+                padCount = 64;
+            }
+            historyChartState.contextPadding = padCount;
             var params = new URLSearchParams();
             params.set("ieee", query.ieee || "");
             params.set("kind", query.kind || "main");
@@ -2537,13 +2792,19 @@
             }
             params.set("from", String(historyUnixToEpoch2010(startUnix)));
             params.set("to", String(historyUnixToEpoch2010(endUnix)));
+            params.set("before", String(padCount));
+            params.set("after", String(padCount));
             params.set("maxPoints", "256");
+            var token = ++historyChartState.fetchToken;
             fetch("/api/history?" + params.toString(), { cache: "no-store" }).then(function (response) {
                 if (!response.ok) {
                     throw new Error("history " + response.status);
                 }
                 return response.json();
             }).then(function (payload) {
+                if (token !== historyChartState.fetchToken) {
+                    return;
+                }
                 historyChartState.payload = payload || { valueType: "float", points: [] };
                 historySyncSmoothControls();
                 drawHistoryChart(canvas, historyChartState.payload, startUnix, endUnix);
@@ -2551,6 +2812,9 @@
                     historyRedrawFromPayload();
                 });
             }).catch(function () {
+                if (token !== historyChartState.fetchToken) {
+                    return;
+                }
                 historyChartState.payload = { valueType: "float", points: [] };
                 historySyncSmoothControls();
                 drawHistoryChart(canvas, historyChartState.payload, startUnix, endUnix);
@@ -2566,10 +2830,12 @@
             if (!overlay || !query) {
                 return;
             }
+            historyChartCancelSmoothRefetch();
             historyChartState.query = query;
             historyChartState.payload = null;
             historyChartState.hours = 24;
             historyChartState.rangeEndUnix = Math.floor(Date.now() / 1000);
+            historyChartState.contextPadding = 0;
             if (historyChartState.smoothWindow < 1) {
                 historyChartState.smoothWindow = 3;
             }
@@ -2578,6 +2844,7 @@
                 title.textContent = query.title || "History";
             }
             overlay.hidden = false;
+            historyChartInitPresetRowWidth();
             historyChartEnsureResizeObserver();
             historyFetchAndDraw();
         }
@@ -2591,9 +2858,12 @@
             if (tip) {
                 tip.hidden = true;
             }
+            historyChartCancelSmoothRefetch();
+            historyChartState.fetchToken++;
             historyChartState.query = null;
             historyChartState.payload = null;
             historyChartState.layout = null;
+            historyChartState.contextPadding = 0;
         }
 
         function setHistoryChartPreset(hours) {
@@ -2670,11 +2940,16 @@
             if (!historyChartAllowsSmooth()) {
                 return;
             }
+            historyChartCancelSmoothRefetch();
             var flag = document.getElementById("historyChartSmooth");
             historyChartState.smooth = !!(flag && flag.checked);
-            historySmoothWindowSize();
+            var needed = historySmoothWindowSize();
             historySyncSmoothControls();
-            historyRedrawFromPayload();
+            if (historyChartState.smooth && needed > historyChartState.contextPadding) {
+                historyFetchAndDraw();
+            } else {
+                historyRedrawFromPayload();
+            }
         }
 
         function onHistoryChartSmoothWindowInput() {
@@ -2687,6 +2962,15 @@
                 return;
             }
             historyChartState.smoothWindow = Math.min(64, Math.floor(value));
+            if (historyChartState.smoothWindow > historyChartState.contextPadding) {
+                historyChartCancelSmoothRefetch();
+                historyChartState.refetchTimer = window.setTimeout(function () {
+                    historyChartState.refetchTimer = null;
+                    historyFetchAndDraw();
+                }, 220);
+                return;
+            }
+            historyChartCancelSmoothRefetch();
             historyRedrawFromPayload();
         }
 
@@ -2888,7 +3172,16 @@
                 tip.hidden = true;
             }
 
-            if (!points.length) {
+            var allPoints = points.map(function (point) {
+                return {
+                    unix: historyEpoch2010ToUnix(point.t),
+                    value: point.v
+                };
+            });
+            var visiblePoints = allPoints.filter(function (point) {
+                return point.unix >= t0 && point.unix <= t1;
+            });
+            if (!visiblePoints.length) {
                 ctx.fillStyle = muted;
                 ctx.textAlign = "left";
                 ctx.textBaseline = "middle";
@@ -2903,11 +3196,11 @@
                 var bandH = Math.max(28, plotH * 0.44);
                 var segments = [];
                 var pointIndex;
-                for (pointIndex = 0; pointIndex < points.length; pointIndex++) {
-                    var pointUnix = historyEpoch2010ToUnix(points[pointIndex].t);
-                    var label = historyDiscreteLabel(points[pointIndex].v);
-                    var nextUnix = pointIndex + 1 < points.length
-                        ? historyEpoch2010ToUnix(points[pointIndex + 1].t)
+                for (pointIndex = 0; pointIndex < visiblePoints.length; pointIndex++) {
+                    var pointUnix = visiblePoints[pointIndex].unix;
+                    var label = historyDiscreteLabel(visiblePoints[pointIndex].value);
+                    var nextUnix = pointIndex + 1 < visiblePoints.length
+                        ? visiblePoints[pointIndex + 1].unix
                         : t1;
                     var segStart = Math.max(t0, pointUnix);
                     var segEnd = Math.min(t1, nextUnix);
@@ -2921,15 +3214,27 @@
                         color: historyColorForState(label)
                     });
                 }
-                if (points.length && historyEpoch2010ToUnix(points[0].t) > t0) {
-                    var leadLabel = historyDiscreteLabel(points[0].v);
+                if (visiblePoints[0].unix > t0) {
+                    var leadSource = visiblePoints[0];
+                    var priorIndex;
+                    for (priorIndex = allPoints.length - 1; priorIndex >= 0; priorIndex--) {
+                        if (allPoints[priorIndex].unix < t0) {
+                            leadSource = allPoints[priorIndex];
+                            break;
+                        }
+                    }
+                    var leadLabel = historyDiscreteLabel(leadSource.value);
                     segments.unshift({
                         start: t0,
-                        end: Math.min(t1, historyEpoch2010ToUnix(points[0].t)),
+                        end: Math.min(t1, visiblePoints[0].unix),
                         label: leadLabel,
                         color: historyColorForState(leadLabel)
                     });
                 }
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(padLeft, padTop, plotW, plotH);
+                ctx.clip();
                 segments.forEach(function (segment) {
                     var x0 = xForUnix(segment.start);
                     var x1 = xForUnix(segment.end);
@@ -2938,6 +3243,7 @@
                 });
                 ctx.strokeStyle = border;
                 ctx.strokeRect(padLeft, bandTop, plotW, bandH);
+                ctx.restore();
                 var seen = {};
                 segments.forEach(function (segment) {
                     if (seen[segment.label] || !legend) {
@@ -2967,10 +3273,10 @@
                 return;
             }
 
-            var series = points.map(function (point) {
+            var series = allPoints.map(function (point) {
                 return {
-                    unix: historyEpoch2010ToUnix(point.t),
-                    value: Number(point.v)
+                    unix: point.unix,
+                    value: Number(point.value)
                 };
             }).filter(function (point) {
                 return isFinite(point.value);
@@ -2982,9 +3288,37 @@
                 historyChartState.layout = null;
                 return;
             }
-            var values = series.map(function (point) { return point.value; });
-            var dataMin = Math.min.apply(null, values);
-            var dataMax = Math.max.apply(null, values);
+            var visibleSeries = series.filter(function (point) {
+                return point.unix >= t0 && point.unix <= t1;
+            });
+            if (!visibleSeries.length) {
+                historyChartState.layout = null;
+                return;
+            }
+            var axisValues = visibleSeries.map(function (point) { return point.value; });
+            var boundaryIndex;
+            for (boundaryIndex = 1; boundaryIndex < series.length; boundaryIndex++) {
+                var prevPoint = series[boundaryIndex - 1];
+                var nextPoint = series[boundaryIndex];
+                if (nextPoint.unix > prevPoint.unix) {
+                    if (prevPoint.unix < t0 && nextPoint.unix > t0) {
+                        var leftRatio =
+                            (t0 - prevPoint.unix) / (nextPoint.unix - prevPoint.unix);
+                        axisValues.push(
+                            prevPoint.value + (nextPoint.value - prevPoint.value) * leftRatio
+                        );
+                    }
+                    if (prevPoint.unix < t1 && nextPoint.unix > t1) {
+                        var rightRatio =
+                            (t1 - prevPoint.unix) / (nextPoint.unix - prevPoint.unix);
+                        axisValues.push(
+                            prevPoint.value + (nextPoint.value - prevPoint.value) * rightRatio
+                        );
+                    }
+                }
+            }
+            var dataMin = Math.min.apply(null, axisValues);
+            var dataMax = Math.max.apply(null, axisValues);
             var axis = historyComputeNumericAxis(dataMin, dataMax);
             var minV = axis.minV;
             var maxV = axis.maxV;
@@ -3010,36 +3344,37 @@
                 ctx.fillStyle = muted;
                 ctx.fillText(historyFormatAxisValue(yValue, axisStep), padLeft - 6, y);
             }
-            ctx.beginPath();
-            var firstX = xForUnix(Math.max(t0, Math.min(t1, series[0].unix)));
-            var firstY = yForValue(series[0].value);
-            var lastX = firstX;
-            var lastY = firstY;
             var seriesIndex;
-            ctx.moveTo(firstX, padTop + plotH);
-            ctx.lineTo(firstX, firstY);
-            for (seriesIndex = 1; seriesIndex < series.length; seriesIndex++) {
-                lastX = xForUnix(Math.max(t0, Math.min(t1, series[seriesIndex].unix)));
-                lastY = yForValue(series[seriesIndex].value);
-                ctx.lineTo(lastX, lastY);
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(padLeft, padTop, plotW, plotH);
+            ctx.clip();
+            ctx.beginPath();
+            ctx.moveTo(xForUnix(series[0].unix), padTop + plotH);
+            for (seriesIndex = 0; seriesIndex < series.length; seriesIndex++) {
+                ctx.lineTo(
+                    xForUnix(series[seriesIndex].unix),
+                    yForValue(series[seriesIndex].value)
+                );
             }
-            ctx.lineTo(lastX, padTop + plotH);
+            ctx.lineTo(xForUnix(series[series.length - 1].unix), padTop + plotH);
             ctx.closePath();
             ctx.fillStyle = accent;
             ctx.globalAlpha = 0.15;
             ctx.fill();
             ctx.globalAlpha = 1;
             ctx.beginPath();
-            ctx.moveTo(firstX, firstY);
+            ctx.moveTo(xForUnix(series[0].unix), yForValue(series[0].value));
             for (seriesIndex = 1; seriesIndex < series.length; seriesIndex++) {
                 ctx.lineTo(
-                    xForUnix(Math.max(t0, Math.min(t1, series[seriesIndex].unix))),
+                    xForUnix(series[seriesIndex].unix),
                     yForValue(series[seriesIndex].value)
                 );
             }
             ctx.strokeStyle = accent;
             ctx.lineWidth = 2;
             ctx.stroke();
+            ctx.restore();
             /* Single numeric series: title is already the dialog caption — no legend. */
             historyChartSyncLegendVisibility(legend);
             historyChartState.layout = {
@@ -3052,7 +3387,7 @@
                 t1: t1,
                 minV: minV,
                 maxV: maxV,
-                series: series
+                series: visibleSeries
             };
         }
 
@@ -5152,6 +5487,9 @@
             if (interconnectLiveWanted) {
                 openInterconnectLiveSocket();
             }
+            if (statusLiveWanted) {
+                startStatusLive();
+            }
             checkSession();
         }
 
@@ -5178,6 +5516,9 @@
             }
             if (interconnectLiveWanted) {
                 openInterconnectLiveSocket();
+            }
+            if (statusLiveWanted) {
+                startStatusLive();
             }
             checkSession();
         }
@@ -7191,14 +7532,30 @@
                 return;
             }
             registeredDeviceRows = rows;
+            var sortedRows = (Array.isArray(rows) ? rows : []).slice();
+            sortedRows.sort(function (left, right) {
+                var leftName = String((left && (left.name || left.friendlyName)) || "");
+                var rightName = String((right && (right.name || right.friendlyName)) || "");
+                var byName = leftName.localeCompare(
+                    rightName,
+                    undefined,
+                    { numeric: true, sensitivity: "base" }
+                );
+                if (byName !== 0) {
+                    return byName;
+                }
+                return String((left && left.ieee) || "").localeCompare(
+                    String((right && right.ieee) || "")
+                );
+            });
             var reopenActionsIeee = deviceActionsMenuIeee;
             deviceActionsMenuIeee = "";
             body.innerHTML = "";
             var stillSelected = false;
             var index;
-            for (index = 0; index < rows.length; index++) {
+            for (index = 0; index < sortedRows.length; index++) {
                 var row = document.createElement("tr");
-                var ieee = rows[index].ieee || "";
+                var ieee = sortedRows[index].ieee || "";
                 row.setAttribute("data-ieee", ieee);
                 if (selectedRegisteredIeee && selectedRegisteredIeee == ieee) {
                     row.className = "selected";
@@ -7222,31 +7579,31 @@
                 var onlineCell = document.createElement("td");
                 onlineCell.className = "device-online-cell";
                 var onlineDot = document.createElement("span");
-                onlineDot.className = rows[index].online ? "device-online-dot is-online" : "device-online-dot";
-                onlineDot.title = rows[index].online ? "Online" : "Offline";
+                onlineDot.className = sortedRows[index].online ? "device-online-dot is-online" : "device-online-dot";
+                onlineDot.title = sortedRows[index].online ? "Online" : "Offline";
                 onlineCell.appendChild(onlineDot);
                 var nameCell = document.createElement("td");
-                nameCell.textContent = rows[index].name || rows[index].friendlyName || "";
+                nameCell.textContent = sortedRows[index].name || sortedRows[index].friendlyName || "";
                 var typeCell = document.createElement("td");
-                typeCell.textContent = zigbeeDeviceTypeLabel(rows[index].type);
+                typeCell.textContent = zigbeeDeviceTypeLabel(sortedRows[index].type);
                 var routerCell = document.createElement("td");
-                var routerId = rows[index].routerId || 0;
+                var routerId = sortedRows[index].routerId || 0;
                 routerCell.textContent = routerId ? ("#" + String(routerId)) : "local";
-                if (!rows[index].online) {
+                if (!sortedRows[index].online) {
                     row.classList.add("is-offline");
                 }
                 var statusCell = document.createElement("td");
                 statusCell.className = "device-status-cell";
-                fillDeviceStatusCell(statusCell, rows[index]);
+                fillDeviceStatusCell(statusCell, sortedRows[index]);
                 var batteryCell = document.createElement("td");
-                if (rows[index].battery !== undefined && rows[index].battery !== null && rows[index].battery !== "") {
-                    batteryCell.textContent = String(rows[index].battery);
+                if (sortedRows[index].battery !== undefined && sortedRows[index].battery !== null && sortedRows[index].battery !== "") {
+                    batteryCell.textContent = String(sortedRows[index].battery);
                 }
                 var rssiCell = document.createElement("td");
-                if (rows[index].rssi === undefined || rows[index].rssi === null || rows[index].rssi === "") {
+                if (sortedRows[index].rssi === undefined || sortedRows[index].rssi === null || sortedRows[index].rssi === "") {
                     rssiCell.textContent = "";
                 } else {
-                    rssiCell.textContent = String(rows[index].rssi) + " dBm";
+                    rssiCell.textContent = String(sortedRows[index].rssi) + " dBm";
                 }
                 row.appendChild(onlineCell);
                 row.appendChild(nameCell);
@@ -7255,12 +7612,13 @@
                 row.appendChild(statusCell);
                 row.appendChild(batteryCell);
                 row.appendChild(rssiCell);
-                attachDeviceRowActions(row, rows[index], reopenActionsIeee);
+                attachDeviceRowActions(row, sortedRows[index], reopenActionsIeee);
                 body.appendChild(row);
             }
             if (!stillSelected) {
                 selectedRegisteredIeee = "";
             }
+            applyActiveFoundRowHighlight();
         }
 
         function applyDevicesLiveMessage(text) {
@@ -7291,7 +7649,7 @@
                     }
                 }
                 renderDeviceTable(keptRows);
-                refreshPlaceConsolesIfActive();
+                refreshPlaceConsolesIfActive({ deviceIeee: [removedIeee] });
                 return;
             }
             if (message.op === "upsert") {
@@ -7305,6 +7663,7 @@
                     return;
                 }
                 var upsertIndex;
+                var changedIeees = [];
                 for (upsertIndex = 0; upsertIndex < upsertList.length; upsertIndex++) {
                     var nextDevice = upsertList[upsertIndex];
                     if (!nextDevice) {
@@ -7322,13 +7681,16 @@
                     if (!replaced) {
                         registeredDeviceRows.push(nextDevice);
                     }
+                    if (nextDevice.ieee) {
+                        changedIeees.push(nextDevice.ieee);
+                    }
                     reconcileActuatorOptimisticFromDevice(nextDevice);
                     if (manualCommandIeee && (nextDevice.ieee || "") === manualCommandIeee) {
                         appendManualAnswers(nextDevice);
                     }
                 }
                 renderDeviceTable(registeredDeviceRows);
-                refreshPlaceConsolesIfActive();
+                refreshPlaceConsolesIfActive({ deviceIeee: changedIeees });
             }
         }
 
@@ -7401,9 +7763,10 @@
 
         function startDevicesLive() {
             devicesLiveWanted = true;
-            loadDevices();
+            var initialLoad = loadDevices();
             openDevicesLiveSocket();
             refreshConnectionOverlay();
+            return initialLoad;
         }
 
         var consolesLiveWanted = false;
@@ -7577,7 +7940,7 @@
             startSessionWatch();
             var statusSection = document.getElementById("section-status");
             if (statusSection && statusSection.classList.contains("active")) {
-                startStatusPolling();
+                startStatusLive();
             }
             var systemSection = document.getElementById("section-system");
             var logTab = document.getElementById("system-tab-log");
@@ -7622,7 +7985,7 @@
 
         function loadDevices() {
             var saveError = document.getElementById("devicesSaveError");
-            fetch("/api/devices", { cache: "no-store" }).then(function (response) {
+            return fetch("/api/devices", { cache: "no-store" }).then(function (response) {
                 return response.text().then(function (text) {
                     if (!response.ok) {
                         throw new Error("HTTP " + response.status);
@@ -9666,6 +10029,7 @@
         }
 
         var interconnectPeerDialogMac = "";
+        var interconnectPeerLogTrafficStored = false;
 
         function renderInterconnectPeers(peers) {
             var body = document.getElementById("interconnectPeersBody");
@@ -9696,7 +10060,8 @@
                     "",
                     String(peer.deviceCount != null ? peer.deviceCount : 0),
                     String(peer.packetsIn != null ? peer.packetsIn : 0),
-                    String(peer.packetsOut != null ? peer.packetsOut : 0)
+                    String(peer.packetsOut != null ? peer.packetsOut : 0),
+                    peer.logTraffic ? "On" : "Off"
                 ];
                 var cellIndex;
                 for (cellIndex = 0; cellIndex < cells.length; cellIndex++) {
@@ -9716,6 +10081,14 @@
             }
         }
 
+        function interconnectPeerDialogHasUnsavedChanges() {
+            var box = document.getElementById("interconnectPeerLogTraffic");
+            if (!box) {
+                return false;
+            }
+            return !!box.checked !== !!interconnectPeerLogTrafficStored;
+        }
+
         function fillInterconnectPeerDialog(peer) {
             var setText = function (id, value) {
                 var el = document.getElementById(id);
@@ -9733,6 +10106,13 @@
                 "interconnectPeerChannel",
                 peer.zigbeeChannel != null ? peer.zigbeeChannel : ""
             );
+            var box = document.getElementById("interconnectPeerLogTraffic");
+            var wasDirty = box ? (!!box.checked !== !!interconnectPeerLogTrafficStored) : false;
+            var nextStored = !!peer.logTraffic;
+            interconnectPeerLogTrafficStored = nextStored;
+            if (box && !wasDirty) {
+                box.checked = nextStored;
+            }
             interconnectPeerDialogMac = peer.mac || "";
         }
 
@@ -9743,6 +10123,11 @@
             stopInterconnectRePairPoll();
             setInterconnectPeerDialogBusy(false);
             setInterconnectPeerDialogMessages("", "");
+            interconnectPeerLogTrafficStored = !!peer.logTraffic;
+            var box = document.getElementById("interconnectPeerLogTraffic");
+            if (box) {
+                box.checked = !!peer.logTraffic;
+            }
             fillInterconnectPeerDialog(peer);
             var dialog = document.getElementById("interconnectPeerDialog");
             if (dialog) {
@@ -9750,16 +10135,59 @@
             }
         }
 
-        function closeInterconnectPeerDialog() {
+        function onInterconnectPeerLogTrafficChanged() {
+            setInterconnectPeerDialogMessages("", "");
+        }
+
+        function saveInterconnectPeerLogTraffic() {
+            var mac = interconnectPeerDialogMac;
+            var box = document.getElementById("interconnectPeerLogTraffic");
+            if (!mac || !box || interconnectPeerDialogBusy) {
+                return;
+            }
+            var enabled = !!box.checked;
+            setInterconnectPeerDialogMessages("", "");
+            setInterconnectPeerDialogBusy(true);
+            postInterconnectJson({ action: "setPeerLogTraffic", mac: mac, enabled: enabled })
+                .then(function () {
+                    setInterconnectPeerDialogBusy(false);
+                    interconnectPeerLogTrafficStored = enabled;
+                    var index;
+                    for (index = 0; index < interconnectPeersCache.length; index++) {
+                        if ((interconnectPeersCache[index].mac || "") === mac) {
+                            interconnectPeersCache[index].logTraffic = enabled;
+                            break;
+                        }
+                    }
+                    renderInterconnectPeers(interconnectPeersCache);
+                    setInterconnectMessages("", "Saved");
+                    forceCloseInterconnectPeerDialog();
+                })
+                .catch(function () {
+                    setInterconnectPeerDialogBusy(false);
+                    setInterconnectPeerDialogMessages("Save failed", "");
+                });
+        }
+
+        function forceCloseInterconnectPeerDialog() {
             stopInterconnectRePairPoll();
             setInterconnectPeerDialogBusy(false);
             setInterconnectPeerDialogMessages("", "");
             interconnectPeerDialogMac = "";
+            interconnectPeerLogTrafficStored = false;
             interconnectReplaceRouterId = 0;
             var dialog = document.getElementById("interconnectPeerDialog");
             if (dialog) {
                 dialog.hidden = true;
             }
+        }
+
+        function requestCloseInterconnectPeerDialog() {
+            if (interconnectPeerDialogHasUnsavedChanges()) {
+                openUnsavedChangesDialog(forceCloseInterconnectPeerDialog);
+                return;
+            }
+            forceCloseInterconnectPeerDialog();
         }
 
         function deleteInterconnectPeerFromDialog() {
@@ -9775,7 +10203,7 @@
                 onConfirm: function () {
                     postInterconnectJson({ action: "deletePeer", mac: mac })
                         .then(function () {
-                            closeInterconnectPeerDialog();
+                            forceCloseInterconnectPeerDialog();
                             return loadInterconnect();
                         })
                         .catch(function (error) {
@@ -9824,6 +10252,8 @@
             var rePairBtn = document.getElementById("interconnectPeerRePairBtn");
             var rePairNewBtn = document.getElementById("interconnectPeerRePairNewBtn");
             var deleteBtn = document.getElementById("interconnectPeerDeleteBtn");
+            var saveBtn = document.getElementById("interconnectPeerLogTrafficSaveBtn");
+            var logBox = document.getElementById("interconnectPeerLogTraffic");
             if (rePairBtn) {
                 rePairBtn.disabled = interconnectPeerDialogBusy;
             }
@@ -9832,6 +10262,12 @@
             }
             if (deleteBtn) {
                 deleteBtn.disabled = interconnectPeerDialogBusy;
+            }
+            if (saveBtn) {
+                saveBtn.disabled = interconnectPeerDialogBusy;
+            }
+            if (logBox) {
+                logBox.disabled = interconnectPeerDialogBusy;
             }
         }
 
@@ -10010,6 +10446,8 @@
             setHidden(document.getElementById("interconnectMainBlock"), !isMain);
             setHidden(document.getElementById("interconnectExtenderBlock"), isMain);
             setHidden(document.getElementById("interconnectCheckAliveField"), false);
+            setHidden(document.getElementById("interconnectPeerLogTrafficField"), !isMain);
+            setHidden(document.getElementById("interconnectPeerLogTrafficSaveBtn"), !isMain);
             var aliveInput = document.getElementById("interconnectCheckAliveSec");
             if (aliveInput) {
                 aliveInput.readOnly = !isMain;
@@ -11027,13 +11465,229 @@
             }, 2500);
         }
 
-        function refreshPlaceConsolesIfActive() {
-            var placeSection = document.getElementById("section-place");
-            if (placeSection && placeSection.classList.contains("active")) {
-                loadPlaceAutomationStatuses().finally(function () {
-                    renderPlaceConsoleTabs();
+        function placeBindingHasAutomation(binding) {
+            return !!(binding && binding.automation);
+        }
+
+        function placeConsoleLayoutHasAutomationBindings(consoleLayout) {
+            if (!consoleLayout) {
+                return false;
+            }
+            var widgets = Array.isArray(consoleLayout.widgets) ? consoleLayout.widgets : [];
+            var widgetIndex;
+            for (widgetIndex = 0; widgetIndex < widgets.length; widgetIndex++) {
+                var widget = widgets[widgetIndex];
+                if (!widget) {
+                    continue;
+                }
+                var devices = Array.isArray(widget.devices) ? widget.devices : [];
+                var deviceIndex;
+                for (deviceIndex = 0; deviceIndex < devices.length; deviceIndex++) {
+                    if (placeBindingHasAutomation(devices[deviceIndex])) {
+                        return true;
+                    }
+                }
+                var rows = Array.isArray(widget.compositeRows) ? widget.compositeRows : [];
+                var rowIndex;
+                for (rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+                    var cells = rows[rowIndex] && Array.isArray(rows[rowIndex].cells)
+                        ? rows[rowIndex].cells
+                        : [];
+                    var cellIndex;
+                    for (cellIndex = 0; cellIndex < cells.length; cellIndex++) {
+                        var cell = cells[cellIndex];
+                        if (cell && cell.content === "device"
+                            && placeBindingHasAutomation(cell.binding)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        function placeAssignedConsolesHaveAutomationBindings() {
+            if (!Array.isArray(placeAssignedConsoles)) {
+                return false;
+            }
+            var index;
+            for (index = 0; index < placeAssignedConsoles.length; index++) {
+                if (placeConsoleLayoutHasAutomationBindings(placeAssignedConsoles[index])) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function placeActiveConsoleHasAutomationBindings() {
+            if (!Array.isArray(placeAssignedConsoles)
+                || placeActiveConsoleIndex < 0
+                || placeActiveConsoleIndex >= placeAssignedConsoles.length) {
+                return false;
+            }
+            return placeConsoleLayoutHasAutomationBindings(
+                placeAssignedConsoles[placeActiveConsoleIndex]
+            );
+        }
+
+        function placeReplaceRenderedBindingRow(row) {
+            if (!row || !row.parentNode || !row.__placeBinding) {
+                return;
+            }
+            var replacement = placeBuildDeviceRow(
+                row.__placeBinding,
+                row.__placeLayoutOptions || null
+            );
+            var preservedAttrs = [
+                "data-console-binding-index",
+                "data-console-widget-index"
+            ];
+            var attrIndex;
+            for (attrIndex = 0; attrIndex < preservedAttrs.length; attrIndex++) {
+                var name = preservedAttrs[attrIndex];
+                var value = row.getAttribute(name);
+                if (value != null) {
+                    replacement.setAttribute(name, value);
+                }
+            }
+            var compositeRoot = row.closest ? row.closest(".console-composite") : null;
+            row.parentNode.replaceChild(replacement, row);
+            if (compositeRoot && compositeRoot.__compositeWidget) {
+                var widget = compositeRoot.__compositeWidget;
+                window.requestAnimationFrame(function () {
+                    if (compositeRoot.isConnected) {
+                        applyCompositeLayoutSizes(compositeRoot, widget);
+                    }
                 });
             }
+        }
+
+        function placeRefreshSceneCellZoneStates() {
+            if (!window.SceneKit || typeof SceneKit.refreshSceneCellZones !== "function") {
+                return;
+            }
+            var root = document.getElementById("placeConsolePanels");
+            if (!root) {
+                return;
+            }
+            var hosts = root.querySelectorAll(".scene-cell-host");
+            var hostIndex;
+            for (hostIndex = 0; hostIndex < hosts.length; hostIndex++) {
+                SceneKit.refreshSceneCellZones(hosts[hostIndex]);
+            }
+        }
+
+        function placeRefreshConsoleGroupSwitches() {
+            if (!Array.isArray(placeAssignedConsoles)
+                || placeActiveConsoleIndex < 0
+                || placeActiveConsoleIndex >= placeAssignedConsoles.length) {
+                return;
+            }
+            var root = document.getElementById("placeConsolePanels");
+            if (!root) {
+                return;
+            }
+            var widgets = placeAssignedConsoles[placeActiveConsoleIndex].widgets || [];
+            var widgetIndex;
+            for (widgetIndex = 0; widgetIndex < widgets.length; widgetIndex++) {
+                var widget = widgets[widgetIndex];
+                if (!widget || !widget.showGroupOnOff) {
+                    continue;
+                }
+                var card = root.querySelector(
+                    '.console-widget[data-console-widget-index="' + String(widgetIndex) + '"]'
+                );
+                if (!card) {
+                    continue;
+                }
+                var groupSwitch = card.querySelector(
+                    ".console-widget-group .console-switch"
+                );
+                if (groupSwitch) {
+                    groupSwitch.className = "console-switch"
+                        + (placeWidgetGroupOn(widget) ? " is-on" : "");
+                }
+            }
+        }
+
+        function placeRefreshDeviceBindings(ieeeList) {
+            var root = document.getElementById("placeConsolePanels");
+            if (!root) {
+                return;
+            }
+            var wanted = null;
+            if (Array.isArray(ieeeList)) {
+                if (ieeeList.length === 0) {
+                    return;
+                }
+                wanted = {};
+                var listIndex;
+                for (listIndex = 0; listIndex < ieeeList.length; listIndex++) {
+                    var normalized = normalizeIeeeText(ieeeList[listIndex]);
+                    if (normalized) {
+                        wanted[normalized] = true;
+                    }
+                }
+                if (!Object.keys(wanted).length) {
+                    return;
+                }
+            }
+            var rows = root.querySelectorAll("[data-place-binding-ieee]");
+            var rowIndex;
+            for (rowIndex = rows.length - 1; rowIndex >= 0; rowIndex--) {
+                var row = rows[rowIndex];
+                if (wanted) {
+                    var rowIeee = normalizeIeeeText(
+                        row.getAttribute("data-place-binding-ieee")
+                    );
+                    if (!wanted[rowIeee]) {
+                        continue;
+                    }
+                }
+                placeReplaceRenderedBindingRow(row);
+            }
+            placeRefreshConsoleGroupSwitches();
+            placeRefreshSceneCellZoneStates();
+        }
+
+        function placeRefreshAutomationRows() {
+            var root = document.getElementById("placeConsolePanels");
+            if (!root) {
+                return;
+            }
+            var rows = root.querySelectorAll("[data-place-binding-automation]");
+            var rowIndex;
+            for (rowIndex = rows.length - 1; rowIndex >= 0; rowIndex--) {
+                placeReplaceRenderedBindingRow(rows[rowIndex]);
+            }
+            placeRefreshSceneCellZoneStates();
+        }
+
+        function placeRefreshAutomationViews() {
+            if (!placeActiveConsoleHasAutomationBindings()) {
+                placeRefreshAutomationRows();
+                return;
+            }
+            loadPlaceAutomationStatuses().finally(function () {
+                placeRefreshAutomationRows();
+            });
+        }
+
+        function refreshPlaceConsolesIfActive(options) {
+            options = options || {};
+            var placeSection = document.getElementById("section-place");
+            if (!placeSection || !placeSection.classList.contains("active")) {
+                return;
+            }
+            if (options.includeAutomations) {
+                placeRefreshAutomationViews();
+                return;
+            }
+            if (Object.prototype.hasOwnProperty.call(options, "deviceIeee")) {
+                placeRefreshDeviceBindings(options.deviceIeee);
+                return;
+            }
+            placeRefreshDeviceBindings(null);
         }
 
         function loadPlaceAutomationStatuses() {
@@ -11518,7 +12172,7 @@
                     return;
                 }
                 delete actuatorOptimisticPending[key];
-                refreshPlaceConsolesIfActive();
+                refreshPlaceConsolesIfActive({ deviceIeee: [ieee] });
             }, ACTUATOR_OPTIMISTIC_WAIT_MS);
             actuatorOptimisticPending[key] = entry;
         }
@@ -12038,6 +12692,14 @@
                 return row;
             }
             row.className = "console-device-row";
+            row.__placeBinding = binding;
+            row.__placeLayoutOptions = layoutOptions || null;
+            if (binding && binding.ieee) {
+                row.setAttribute("data-place-binding-ieee", normalizeIeeeText(binding.ieee));
+            }
+            if (binding && binding.automation) {
+                row.setAttribute("data-place-binding-automation", String(binding.automation));
+            }
             applyBindingTitleLayout(row, binding, layoutOptions || null);
             var titleEl = appendBindingTitleElement(row, binding, "Device");
             var controls = document.createElement("div");
@@ -12057,9 +12719,9 @@
                 var automationToggle = (function (name, currentlyOn) {
                     return function () {
                         setPlaceAutomationActive(name, !currentlyOn).then(function () {
-                            refreshPlaceConsolesIfActive();
+                            refreshPlaceConsolesIfActive({ includeAutomations: true });
                         }).catch(function () {
-                            refreshPlaceConsolesIfActive();
+                            refreshPlaceConsolesIfActive({ includeAutomations: true });
                         });
                     };
                 })(automationName, automationOn);
@@ -12081,9 +12743,9 @@
                                 if (canFlash) {
                                     flashAutomationIcon(iconTarget);
                                 }
-                                refreshPlaceConsolesIfActive();
+                                refreshPlaceConsolesIfActive({ includeAutomations: true });
                             }).catch(function () {
-                                refreshPlaceConsolesIfActive();
+                                refreshPlaceConsolesIfActive({ includeAutomations: true });
                             });
                         };
                     })(automationName, controlMode);
@@ -12174,7 +12836,7 @@
                         var nextOn = !currentOn;
                         setActuatorOptimistic(ieee, ch, nextOn);
                         placeSendCommand(ieee, nextOn ? "ON" : "OFF", ch);
-                        refreshPlaceConsolesIfActive();
+                        refreshPlaceConsolesIfActive({ deviceIeee: [ieee] });
                     };
                 })(device.ieee, channel, onOffIsOn);
                 var onOffClick = useCustomClick
@@ -12506,6 +13168,26 @@
             window.addEventListener("resize", syncPlaceConsoleTabsScrollButtons);
         }
 
+        function restorePlaceConsoleTabsScroll(tabsHost, savedLeft) {
+            if (!tabsHost) {
+                return;
+            }
+            var maxScroll = Math.max(0, tabsHost.scrollWidth - tabsHost.clientWidth);
+            tabsHost.scrollLeft = Math.max(0, Math.min(Number(savedLeft) || 0, maxScroll));
+        }
+
+        function scrollActivePlaceConsoleTabIntoView() {
+            var tabsHost = document.getElementById("placeConsoleTabs");
+            if (!tabsHost) {
+                return;
+            }
+            var active = tabsHost.querySelector(".tab-btn.active");
+            if (active && typeof active.scrollIntoView === "function") {
+                active.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }
+            syncPlaceConsoleTabsScrollButtons();
+        }
+
         function renderPlaceConsoleTabs() {
             var tabChrome = document.getElementById("placeConsoleTabChrome");
             var tabsHost = document.getElementById("placeConsoleTabs");
@@ -12514,6 +13196,7 @@
             if (!tabsHost || !panelsHost) {
                 return;
             }
+            var savedTabScrollLeft = tabsHost.scrollLeft;
             if (placeDisplayedConsoleIndex === placeActiveConsoleIndex) {
                 placeConsoleScrollByIndex[placeActiveConsoleIndex] =
                     captureConsolePanelScroll(panelsHost);
@@ -12529,6 +13212,7 @@
                 if (emptyState) {
                     emptyState.hidden = false;
                 }
+                restorePlaceConsoleTabsScroll(tabsHost, 0);
                 syncPlaceConsoleTabsScrollButtons();
                 return;
             }
@@ -12560,6 +13244,7 @@
                 })(tabIndex);
                 tabsHost.appendChild(tabButton);
             }
+            restorePlaceConsoleTabsScroll(tabsHost, savedTabScrollLeft);
             var panel = document.createElement("div");
             panel.className = "tab-content place-console-panel";
             placeRenderGrid(panel, placeAssignedConsoles[placeActiveConsoleIndex]);
@@ -12570,6 +13255,7 @@
                 placeConsoleScrollByIndex[placeActiveConsoleIndex]
             );
             window.requestAnimationFrame(function () {
+                restorePlaceConsoleTabsScroll(tabsHost, savedTabScrollLeft);
                 window.requestAnimationFrame(syncPlaceConsoleTabsScrollButtons);
             });
         }
@@ -12578,18 +13264,20 @@
             if (placeConsolesLoadPromise) {
                 return placeConsolesLoadPromise;
             }
-            var request = Promise.all([
-                fetch("/api/consoles/mine", { cache: "no-store" }).then(function (response) {
-                    return response.text().then(function (text) {
-                        if (!response.ok) {
-                            throw new Error(text || ("HTTP " + response.status));
-                        }
-                        return JSON.parse(text || "[]");
-                    });
-                }),
-                loadPlaceAutomationStatuses()
-            ]).then(function (parts) {
-                placeAssignedConsoles = Array.isArray(parts[0]) ? parts[0] : [];
+            var request = fetch("/api/consoles/mine", { cache: "no-store" }).then(function (response) {
+                return response.text().then(function (text) {
+                    if (!response.ok) {
+                        throw new Error(text || ("HTTP " + response.status));
+                    }
+                    return JSON.parse(text || "[]");
+                });
+            }).then(function (rows) {
+                placeAssignedConsoles = Array.isArray(rows) ? rows : [];
+                if (placeAssignedConsolesHaveAutomationBindings()) {
+                    return loadPlaceAutomationStatuses();
+                }
+                placeAutomationStatusByName = {};
+            }).then(function () {
                 renderPlaceConsoleTabs();
                 return true;
             }).catch(function () {
@@ -12679,6 +13367,10 @@
                 }
                 placeActiveConsoleIndex = index;
                 renderPlaceConsoleTabs();
+                scrollActivePlaceConsoleTabIntoView();
+                window.requestAnimationFrame(function () {
+                    scrollActivePlaceConsoleTabIntoView();
+                });
                 var targetEl = placeFindConsoleTargetElement(target);
                 if (!targetEl) {
                     return true;
@@ -12750,11 +13442,12 @@
         }
 
         function startAutomationsLive() {
-            loadAutomations();
+            var initialLoad = loadAutomations();
             if (automationListPollTimer) {
-                return;
+                return initialLoad;
             }
             automationListPollTimer = window.setInterval(loadAutomations, 1000);
+            return initialLoad;
         }
 
         function stopAutomationsLive() {
@@ -12941,7 +13634,7 @@
         }
 
         function loadAutomations() {
-            fetch("/api/automations", { cache: "no-store" }).then(function (response) {
+            return fetch("/api/automations", { cache: "no-store" }).then(function (response) {
                 return response.text().then(function (text) {
                     if (!response.ok) {
                         throw new Error(text || ("HTTP " + response.status));
@@ -13271,6 +13964,7 @@
                 var row = rows[index];
                 var timer = row.timer || {};
                 var tableRow = document.createElement("tr");
+                tableRow.setAttribute("data-automation-name", row.name || "");
                 tableRow.onclick = (function (storedName) {
                     return function () {
                         openAutomationEditDialog(storedName);
@@ -13303,6 +13997,7 @@
                 tableRow.appendChild(lastCell);
                 body.appendChild(tableRow);
             }
+            applyActiveFoundRowHighlight();
         }
 
         function exportAllAutomations() {
@@ -15865,7 +16560,7 @@
 
         function loadScenes() {
             setScenesError("");
-            fetch("/api/scenes", { cache: "no-store" }).then(function (response) {
+            return fetch("/api/scenes", { cache: "no-store" }).then(function (response) {
                 return response.text().then(function (text) {
                     if (!response.ok) {
                         throw new Error(text || ("HTTP " + response.status));
@@ -15880,6 +16575,7 @@
                 body.innerHTML = "";
                 (Array.isArray(rows) ? rows : []).forEach(function (row) {
                     var tr = document.createElement("tr");
+                    tr.setAttribute("data-scene-id", row.id || "");
                     tr.style.cursor = "pointer";
                     tr.onclick = function () {
                         openSceneDialog(row.id || "");
@@ -15892,6 +16588,7 @@
                     tr.appendChild(bakeTd);
                     body.appendChild(tr);
                 });
+                applyActiveFoundRowHighlight();
             }).catch(function (error) {
                 setScenesError(error && error.message ? error.message : "Scenes load failed");
             });
@@ -18961,7 +19658,7 @@
             if (errorLine) {
                 errorLine.hidden = true;
             }
-            fetch("/api/cameras", { cache: "no-store" }).then(function (response) {
+            return fetch("/api/cameras", { cache: "no-store" }).then(function (response) {
                 return response.text().then(function (text) {
                     if (!response.ok) {
                         throw new Error(text || ("HTTP " + response.status));
@@ -18989,6 +19686,7 @@
             for (index = 0; index < rows.length; index++) {
                 var camera = rows[index];
                 var tableRow = document.createElement("tr");
+                tableRow.setAttribute("data-camera-id", camera.id || "");
                 tableRow.onclick = (function (stored) {
                     return function () {
                         openCameraDialog(stored.id);
@@ -19026,6 +19724,7 @@
                 tableRow.appendChild(statusCell);
                 body.appendChild(tableRow);
             }
+            applyActiveFoundRowHighlight();
         }
 
         function cameraUrlLooksOnvif(url) {
@@ -19772,7 +20471,7 @@
             if (errorLine) {
                 errorLine.hidden = true;
             }
-            fetch("/api/consoles", { cache: "no-store" }).then(function (response) {
+            return fetch("/api/consoles", { cache: "no-store" }).then(function (response) {
                 return response.text().then(function (text) {
                     if (!response.ok) {
                         throw new Error(text || ("HTTP " + response.status));
@@ -19880,6 +20579,7 @@
             for (index = 0; index < rows.length; index++) {
                 var row = rows[index];
                 var tableRow = document.createElement("tr");
+                tableRow.setAttribute("data-console-id", row.id || "");
                 tableRow.onclick = (function (stored) {
                     return function () {
                         openConsoleEditDialog(stored.id);
@@ -19897,6 +20597,7 @@
                 tableRow.appendChild(usersCell);
                 body.appendChild(tableRow);
             }
+            applyActiveFoundRowHighlight();
         }
 
         function cloneConsoleDraft(source) {
@@ -21259,7 +21960,7 @@
                 placeSendCommand(device.ieee, nextOn ? "ON" : "OFF", channel);
             }
             if (typeof refreshPlaceConsolesIfActive === "function") {
-                refreshPlaceConsolesIfActive();
+                refreshPlaceConsolesIfActive({ deviceIeee: [device.ieee] });
             }
         }
 
@@ -25396,7 +26097,7 @@
                 return true;
             }
             if (dialogId === "interconnectPeerDialog") {
-                closeInterconnectPeerDialog();
+                requestCloseInterconnectPeerDialog();
                 return true;
             }
             if (dialogId === "interconnectPairDialog") {
@@ -25807,6 +26508,21 @@
                             <div class="status-row">
                                 <span class="status-row-label">Signal strength</span>
                                 <p id="statusWifiSignal" class="status-value">—</p>
+                            </div>
+                        </div>
+                        <div class="status-group">
+                            <h3 class="group-title">Hardware</h3>
+                            <div class="status-row">
+                                <span class="status-row-label">SPI Zigbee RX</span>
+                                <p id="statusSpiZigbeeRx" class="status-value">—</p>
+                            </div>
+                            <div class="status-row">
+                                <span class="status-row-label">SPI speed</span>
+                                <p id="statusSpiSpeed" class="status-value">—</p>
+                            </div>
+                            <div class="status-row">
+                                <span class="status-row-label">Update speed</span>
+                                <p id="statusSpiUpdateSpeed" class="status-value">—</p>
                             </div>
                         </div>
                     </div>
@@ -26260,6 +26976,7 @@
                                     <th>Devices</th>
                                     <th>In</th>
                                     <th>Out</th>
+                                    <th>Log traffic</th>
                                 </tr>
                             </thead>
                             <tbody id="interconnectPeersBody"></tbody>
@@ -26497,7 +27214,7 @@
                         </div>
                         <div id="maintenanceSettingsCard" class="upload-card">
                             <h3 class="upload-title">Settings</h3>
-                            <p class="field-hint">Export MQTT, Zigbee, hardware (including time zone UTC offset, low memory threshold, Internal DB history settings, SD history backup interval on P4, and S3 flash history persist plus its interval), devices, users, consoles, automations, cameras, scenes, and interconnect (including paired Extenders). Restore replaces those groups when present in the file; interconnect peers are fully overridden from the file. Wi-Fi is never included. E-mail password is exported empty (restore keeps the current password when blank).</p>
+                            <p class="field-hint">Export MQTT, Zigbee, hardware (including time zone UTC offset, low memory threshold, Internal DB history settings, SD history backup interval on P4, and S3 flash history persist plus its interval), devices, users, consoles, automations, cameras, scenes, and interconnect (including paired Extenders and their per-Extender LOG TRAFFIC settings). Restore replaces those groups when present in the file; interconnect peers are fully overridden from the file. Wi-Fi is never included. E-mail password is exported empty (restore keeps the current password when blank).</p>
                             <p id="settingsRestoreError" class="save-error" hidden></p>
                             <input id="settingsRestoreFile" type="file" accept="application/json,.json" hidden onchange="onSettingsRestoreFileSelected(event)">
                             <div class="dialog-actions">
@@ -26542,7 +27259,7 @@
                         </div>
                         <div id="maintenanceInterconnectCard" class="upload-card">
                             <h3 class="upload-title">Interconnection</h3>
-                            <p class="field-hint">Export or import paired-router interconnect settings (MAC-authoritative import). Hidden on Extender.</p>
+                            <p class="field-hint">Export or import paired-router interconnect settings, including per-Extender LOG TRAFFIC values (MAC-authoritative import). Hidden on Extender.</p>
                             <input id="interconnectImportFile" type="file" accept="application/json,.json" hidden
                                    onchange="onInterconnectImportFileSelected(event)">
                             <div class="dialog-actions">
@@ -26956,13 +27673,18 @@
                     <label for="interconnectPeerChannel">Zigbee channel</label>
                     <input id="interconnectPeerChannel" type="text" readonly>
                 </div>
+                <div class="field-check" id="interconnectPeerLogTrafficField">
+                    <input id="interconnectPeerLogTraffic" type="checkbox" onchange="onInterconnectPeerLogTrafficChanged()">
+                    <span>LOG TRAFFIC</span>
+                </div>
                 <p class="field-hint">Re pair tries the stored IP, then scans for this MAC. Re-pair with new swaps hardware but keeps router id and device binds. Target Extender must be in Pair to host.</p>
                 <p id="interconnectPeerDialogStatus" class="field-hint" hidden></p>
                 <p id="interconnectPeerDialogError" class="save-error" hidden></p>
                 <div class="dialog-actions">
+                    <button type="button" id="interconnectPeerLogTrafficSaveBtn" class="btn btn-primary" onclick="saveInterconnectPeerLogTraffic()">Save</button>
                     <button type="button" id="interconnectPeerRePairBtn" class="btn btn-primary" onclick="rePairInterconnectPeerFromDialog()">Re pair</button>
                     <button type="button" id="interconnectPeerRePairNewBtn" class="btn btn-primary" onclick="rePairInterconnectPeerWithNewFromDialog()">Re-pair with new</button>
-                    <button type="button" class="btn btn-secondary" onclick="closeInterconnectPeerDialog()">Close</button>
+                    <button type="button" class="btn btn-secondary" onclick="requestCloseInterconnectPeerDialog()">Close</button>
                     <button type="button" id="interconnectPeerDeleteBtn" class="btn btn-secondary btn-danger dialog-action-danger" onclick="deleteInterconnectPeerFromDialog()">Delete</button>
                 </div>
             </div>
@@ -27912,6 +28634,7 @@
                         <button type="button" class="btn btn-secondary is-active" data-history-hours="24" onclick="setHistoryChartPreset(24)">24h</button>
                         <button type="button" class="btn btn-secondary" data-history-hours="48" onclick="setHistoryChartPreset(48)">2d</button>
                         <button type="button" class="btn btn-secondary" data-history-hours="168" onclick="setHistoryChartPreset(168)">7d</button>
+                        <button type="button" class="btn btn-secondary" data-history-hours="360" onclick="setHistoryChartPreset(360)">15d</button>
                     </div>
                     <div id="historyChartSmoothControls" class="history-chart-smooth">
                         <div class="field-check">
@@ -28370,6 +29093,54 @@
             if (on && button.scrollIntoView) { button.scrollIntoView({ block: "nearest" }); }
         });
     }
+    function paletteAttrSelectorValue(value) {
+        var text = String(value == null ? "" : value);
+        if (window.CSS && typeof window.CSS.escape === "function") {
+            return window.CSS.escape(text);
+        }
+        return text.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    }
+    function revealFoundRow(section, selector, fallbackLoad) {
+        showMainSection(section);
+        var started = Date.now();
+        var fallbackTried = false;
+        function attempt() {
+            var row = document.querySelector(selector);
+            if (row && row.hidden && typeof window.atlasRegisterClearFilter === "function") {
+                window.atlasRegisterClearFilter();
+                row = document.querySelector(selector) || row;
+            }
+            if (row && !row.hidden) {
+                row.scrollIntoView({ block: "center", inline: "nearest" });
+                blinkFoundTableRow(row, selector);
+                return;
+            }
+            var elapsed = Date.now() - started;
+            if (!row && !fallbackTried && typeof fallbackLoad === "function" && elapsed >= 300) {
+                fallbackTried = true;
+                Promise.resolve(fallbackLoad()).then(function () {
+                    window.setTimeout(attempt, 0);
+                }, function () {
+                    window.setTimeout(attempt, 0);
+                });
+                return;
+            }
+            if (elapsed > 3000) {
+                return;
+            }
+            window.setTimeout(attempt, 60);
+        }
+        var pending = sectionLoadPromises[section];
+        if (pending && typeof pending.then === "function") {
+            pending.then(function () {
+                window.setTimeout(attempt, 0);
+            }, function () {
+                window.setTimeout(attempt, 0);
+            });
+        } else {
+            attempt();
+        }
+    }
     function activatePaletteItem(item) {
         if (!item) { return; }
         closePalette();
@@ -28380,37 +29151,62 @@
         if (item.action === "add-console") { showMainSection("consoles"); window.setTimeout(function () { if (typeof window.openNewConsoleEditDialog === "function") { window.openNewConsoleEditDialog(); } }, 350); return; }
         if (item.action === "add-user") { showMainSection("security"); window.setTimeout(function () { if (typeof window.openUserDialog === "function") { window.openUserDialog(); } }, 350); return; }
         if (item.device) {
-            showMainSection("devices");
-            window.setTimeout(function () {
-                var row = document.querySelector('#deviceTableBody tr[data-ieee="' + String(item.device.ieee || "").replace(/"/g, '\\"') + '"]');
-                if (row) { row.click(); }
-            }, 700);
+            revealFoundRow(
+                "devices",
+                '#deviceTableBody tr[data-ieee="' + paletteAttrSelectorValue(item.device.ieee) + '"]',
+                function () { return typeof window.loadDevices === "function" ? window.loadDevices() : null; }
+            );
             return;
         }
-        if (item.camera) { showMainSection("cameras"); window.setTimeout(function () { if (typeof window.openCameraDialog === "function") { window.openCameraDialog(item.camera.id); } }, 500); return; }
-        if (item.automation) { showMainSection("automation"); window.setTimeout(function () { if (typeof window.openAutomationEditDialog === "function") { window.openAutomationEditDialog(item.automation.name); } }, 500); return; }
-        if (item.scene) { showMainSection("scenes"); window.setTimeout(function () { if (typeof window.openSceneDialog === "function") { window.openSceneDialog(item.scene.id); } }, 500); return; }
+        if (item.camera) {
+            revealFoundRow(
+                "cameras",
+                '#camerasTableBody tr[data-camera-id="' + paletteAttrSelectorValue(item.camera.id) + '"]'
+            );
+            return;
+        }
+        if (item.automation) {
+            revealFoundRow(
+                "automation",
+                '#automationTableBody tr[data-automation-name="' + paletteAttrSelectorValue(item.automation.name) + '"]'
+            );
+            return;
+        }
+        if (item.scene) {
+            revealFoundRow(
+                "scenes",
+                '#scenesTableBody tr[data-scene-id="' + paletteAttrSelectorValue(item.scene.id) + '"]'
+            );
+            return;
+        }
         if (item.consoleRow) {
             var consoleId = item.consoleRow.id;
-            if (paletteConsoleIsInPlace(consoleId)
+            if (item.consoleTarget
+                && paletteConsoleIsInPlace(consoleId)
                 && typeof placeNavigateToConsoleElement === "function") {
-                placeNavigateToConsoleElement(consoleId, item.consoleTarget || null).then(function (navigated) {
+                placeNavigateToConsoleElement(consoleId, item.consoleTarget).then(function (navigated) {
                     if (!navigated) {
-                        showMainSection("consoles");
-                        window.setTimeout(function () {
-                            if (typeof window.openConsoleEditDialog === "function") {
-                                window.openConsoleEditDialog(consoleId);
-                            }
-                        }, 500);
+                        revealFoundRow(
+                            "consoles",
+                            '#consoleTableBody tr[data-console-id="' + paletteAttrSelectorValue(consoleId) + '"]'
+                        );
                     }
                 });
                 return;
             }
-            showMainSection("consoles");
-            window.setTimeout(function () { if (typeof window.openConsoleEditDialog === "function") { window.openConsoleEditDialog(consoleId); } }, 500);
+            revealFoundRow(
+                "consoles",
+                '#consoleTableBody tr[data-console-id="' + paletteAttrSelectorValue(consoleId) + '"]'
+            );
             return;
         }
-        if (item.user) { showMainSection("security"); window.setTimeout(function () { if (typeof window.openUserDialog === "function") { window.openUserDialog(item.user); } }, 500); return; }
+        if (item.user) {
+            revealFoundRow(
+                "security",
+                '#userTableBody tr[data-user-name="' + paletteAttrSelectorValue(item.user.userName) + '"]'
+            );
+            return;
+        }
         showMainSection(item.section);
         if (item.systemTab) { window.setTimeout(function () { if (typeof window.showSystemTab === "function") { window.showSystemTab(item.systemTab); } }, 60); }
         if (item.networkTab) { window.setTimeout(function () { if (typeof window.showNetworkTab === "function") { window.showNetworkTab(item.networkTab); } }, 60); }
@@ -29020,6 +29816,22 @@
         });
         observer.observe(document.getElementById("deviceTableBody") || section, { childList: true });
     }
+    window.atlasRegisterClearFilter = function () {
+        state.query = "";
+        state.filter = "all";
+        if (searchEl) {
+            searchEl.value = "";
+        }
+        var section = document.getElementById("section-devices");
+        if (section) {
+            section.querySelectorAll(".atlas-filter-btn").forEach(function (button) {
+                var on = button.getAttribute("data-device-filter") === "all";
+                button.classList.toggle("is-active", on);
+                button.setAttribute("aria-pressed", on ? "true" : "false");
+            });
+        }
+        applyFilter();
+    };
     function boot() {
         buildTools();
         if (typeof window.renderDeviceTable === "function" && !window.renderDeviceTable.__atlasFilterWrapped) {
@@ -29250,6 +30062,8 @@
         "AVAILABILITY": "ДОСТУПНОСТЬ",
         "FULL CONTROL": "ПОЛНОЕ УПРАВЛЕНИЕ",
         "DEBUG": "ОТЛАДКА",
+        "LOG TRAFFIC": "ЖУРНАЛ ТРАФИКА",
+        "Log traffic": "Журнал трафика",
         "save history": "сохранять историю",
         "min. change": "мин. изменение",
         "Rebind": "Переназначить",
@@ -29335,6 +30149,8 @@
         "Changing role clears paired routers after two confirms.": "Смена роли очищает привязанные роутеры после двух подтверждений.",
         "Main owns this interval and pushes it to extenders. Extender marks Main dead after checkAlive + 30 s without a check, then holds outbound traffic in the interconnect queue.": "Основной роутер задаёт интервал и передаёт его расширителям. Расширитель считает основной недоступным после checkAlive + 30 с без проверки и удерживает исходящий трафик в очереди связи.",
         "Paired routers": "Привязанные роутеры",
+        "Export MQTT, Zigbee, hardware (including time zone UTC offset, low memory threshold, Internal DB history settings, SD history backup interval on P4, and S3 flash history persist plus its interval), devices, users, consoles, automations, cameras, scenes, and interconnect (including paired Extenders and their per-Extender LOG TRAFFIC settings). Restore replaces those groups when present in the file; interconnect peers are fully overridden from the file. Wi-Fi is never included. E-mail password is exported empty (restore keeps the current password when blank).": "Экспорт MQTT, Zigbee, оборудования (включая смещение часового пояса UTC, порог низкой памяти, настройки истории внутренней БД, интервал резервного копирования истории на SD для P4 и сохранение истории во флеш-память S3 с его интервалом), устройств, пользователей, консолей, автоматизаций, камер, сцен и связи (включая привязанные расширители и их настройки LOG TRAFFIC для каждого расширителя). Восстановление заменяет эти группы, если они есть в файле; привязанные роутеры полностью перезаписываются из файла. Wi-Fi никогда не включается. Пароль e-mail экспортируется пустым (при восстановлении сохраняется текущий пароль, если поле пустое).",
+        "Export or import paired-router interconnect settings, including per-Extender LOG TRAFFIC values (MAC-authoritative import). Hidden on Extender.": "Экспорт или импорт настроек связи привязанных роутеров, включая значения LOG TRAFFIC для каждого расширителя (импорт с приоритетом MAC). Скрыто на расширителе.",
         "One network name for both modes: STA joins this name, AP advertises this name.": "Одно имя сети для обоих режимов: STA подключается к нему, AP раздаёт его.",
         "Wi-Fi hostname only. Not used as the AP or STA network name.": "Только hostname Wi-Fi. Не используется как имя сети AP или STA.",
         "SoftAP address. Used only when the radio is in AP mode. Default 192.168.0.1.": "Адрес SoftAP. Используется только в режиме AP. По умолчанию 192.168.0.1.",
@@ -29523,6 +30339,9 @@
         "CPU": "CPU",
         "Host CPU0": "CPU хоста 0",
         "Host CPU1": "CPU хоста 1",
+        "SPI Zigbee RX": "SPI Zigbee получено",
+        "SPI speed": "Скорость SPI",
+        "Update speed": "Скорость обновления",
         "Internal database": "Внутренняя база",
         "Entries": "Записей",
         "Pages": "Страниц",

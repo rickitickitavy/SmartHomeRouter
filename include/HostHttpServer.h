@@ -18,6 +18,9 @@ bool hostHttpIsRunning(void);
 // httpd_query_key_value leaves %3A etc. intact — breaks ieee=aa%3Abb%3A...
 bool hostHttpQueryParam(httpd_req_t *request, const char *key, char *out, size_t outSize);
 
+// Host-side live Status snapshot/diff service (/ws/status + cached HTTP status).
+void hostHttpStatusServiceTick(void);
+
 // Arduino WebConsole WS broadcast parity.
 void hostHttpNotifyDeviceLiveChanged(const uint8_t ieee[8]);
 // Flush coalesced /ws/devices upserts when wsBroadcastRateLimitMs allows.

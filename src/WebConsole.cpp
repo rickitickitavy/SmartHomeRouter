@@ -1586,7 +1586,7 @@ void WebConsole::handleAuthLogoutPost(AsyncWebServerRequest *request) {
 
 void WebConsole::handleAuthMeGet(AsyncWebServerRequest *request) {
     const UserRecord *user = nullptr;
-    if (!requireUser(request, &user, false)) {
+    if (!requireUser(request, &user, true)) {
         return;
     }
     PsramJsonBuffer json;
@@ -3376,6 +3376,60 @@ void WebConsole::handleInterconnectPost(AsyncWebServerRequest *request) {
             request->send(200, "application/json", "{\"ok\":true}");
             return;
         }
+        if (action == "setPeerLogTraffic") {
+            if (store->settings().role != InterconnectRoleMain) {
+                request->send(400, "text/plain", "setPeerLogTraffic is Main-only");
+                return;
+            }
+            String macText;
+            if (!extractJsonString(body.c_str(), "mac", macText) || macText.length() == 0) {
+                request->send(400, "text/plain", "Need mac");
+                return;
+            }
+            uint8_t mac[6];
+            if (!InterconnectStore::parseMacText(macText.c_str(), mac)) {
+                request->send(400, "text/plain", "Bad mac");
+                return;
+            }
+            bool enabled = false;
+            if (!extractJsonBool(body.c_str(), "enabled", enabled)) {
+                request->send(400, "text/plain", "Need enabled boolean");
+                return;
+            }
+            InterconnectPeer *peer = store->findByMac(mac);
+            if (peer == nullptr) {
+                request->send(404, "text/plain", "Peer not found");
+                return;
+            }
+            peer->logTraffic = enabled;
+            store->requestPersist();
+            if (routerInterconnect != nullptr) {
+                routerInterconnect->pushSharedVariablesToPeer(peer->mac);
+            }
+            notifyInterconnectLiveChanged();
+            char macNorm[18];
+            snprintf(
+                macNorm,
+                sizeof(macNorm),
+                "%02x:%02x:%02x:%02x:%02x:%02x",
+                peer->mac[0],
+                peer->mac[1],
+                peer->mac[2],
+                peer->mac[3],
+                peer->mac[4],
+                peer->mac[5]
+            );
+            char response[96];
+            snprintf(
+                response,
+                sizeof(response),
+                "{\"ok\":true,\"mac\":\"%s\",\"logTraffic\":%s}",
+                macNorm,
+                enabled ? "true" : "false"
+            );
+            request->send(200, "application/json", response);
+            return;
+        }
         if (action == "rePair") {
             if (store->settings().role != InterconnectRoleMain) {
                 request->send(400, "text/plain", "rePair is Main-only");
@@ -3940,6 +3994,20 @@ void WebConsole::handleHistoryGet(AsyncWebServerRequest *request) {
             maxPoints = (uint16_t)parsedMax;
         }
     }
+    uint8_t beforeCount = 0;
+    uint8_t afterCount = 0;
+    if (request->hasParam("before")) {
+        const int parsedBefore = request->getParam("before")->value().toInt();
+        if (parsedBefore > 0) {
+            beforeCount = (uint8_t)(parsedBefore > 64 ? 64 : parsedBefore);
+        }
+    }
+    if (request->hasParam("after")) {
+        const int parsedAfter = request->getParam("after")->value().toInt();
+        if (parsedAfter > 0) {
+            afterCount = (uint8_t)(parsedAfter > 64 ? 64 : parsedAfter);
+        }
+    }
     HistoryValueType valueType = HistoryValueFloat;
     if (!historyStore->seriesValueType(key, &valueType)) {
         // Unknown series: empty float series keeps chart clients stable.
@@ -3973,7 +4041,9 @@ void WebConsole::handleHistoryGet(AsyncWebServerRequest *request) {
             toEpoch,
             maxPoints,
             (HistoryBoolSample *)samples,
-            &sampleCount
+            &sampleCount,
+            beforeCount,
+            afterCount
         );
     } else if (valueType == HistoryValueInt) {
         queried = historyStore->queryInt(
@@ -3982,7 +4052,9 @@ void WebConsole::handleHistoryGet(AsyncWebServerRequest *request) {
             toEpoch,
             maxPoints,
             (HistoryIntSample *)samples,
-            &sampleCount
+            &sampleCount,
+            beforeCount,
+            afterCount
         );
     } else if (valueType == HistoryValueString) {
         queried = historyStore->queryString(
@@ -3991,7 +4063,9 @@ void WebConsole::handleHistoryGet(AsyncWebServerRequest *request) {
             toEpoch,
             maxPoints,
             (HistoryStringSample *)samples,
-            &sampleCount
+            &sampleCount,
+            beforeCount,
+            afterCount
         );
     } else {
         queried = historyStore->queryFloat(
@@ -4000,7 +4074,9 @@ void WebConsole::handleHistoryGet(AsyncWebServerRequest *request) {
             toEpoch,
             maxPoints,
             (HistoryFloatSample *)samples,
-            &sampleCount
+            &sampleCount,
+            beforeCount,
+            afterCount
         );
     }
     if (!queried) {
