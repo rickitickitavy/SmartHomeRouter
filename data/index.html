@@ -409,6 +409,23 @@
             }
         }
 
+        function formatSpiSpeedHz(value) {
+            if (value == null || value === "") {
+                return "—";
+            }
+            var hz = Number(value);
+            if (!isFinite(hz) || hz <= 0) {
+                return "—";
+            }
+            if (hz >= 1000000 && hz % 1000000 === 0) {
+                return (hz / 1000000) + " MHz";
+            }
+            if (hz >= 1000) {
+                return (hz / 1000) + " kHz";
+            }
+            return hz + " Hz";
+        }
+
         function formatMqttServerType(serverType) {
             if (serverType === "remote" || serverType === "local" || serverType === "disable") {
                 return serverType;
@@ -707,6 +724,20 @@
             } else {
                 setStatusText("statusWifiSignal", "—");
             }
+            setStatusText(
+                "statusSpiZigbeeRx",
+                payload && payload.spiZigbeePacketsRx != null
+                    ? String(payload.spiZigbeePacketsRx)
+                    : "—"
+            );
+            setStatusText(
+                "statusSpiSpeed",
+                payload ? formatSpiSpeedHz(payload.spiSpeedHz) : "—"
+            );
+            setStatusText(
+                "statusSpiUpdateSpeed",
+                payload ? formatSpiSpeedHz(payload.rfUpdateSpiSpeedHz) : "—"
+            );
             setStatusText(
                 "statusEmailStatus",
                 payload && payload.emailStatus ? String(payload.emailStatus) : "—"
@@ -26129,6 +26160,21 @@
                                 <p id="statusWifiSignal" class="status-value">—</p>
                             </div>
                         </div>
+                        <div class="status-group">
+                            <h3 class="group-title">Hardware</h3>
+                            <div class="status-row">
+                                <span class="status-row-label">SPI Zigbee RX</span>
+                                <p id="statusSpiZigbeeRx" class="status-value">—</p>
+                            </div>
+                            <div class="status-row">
+                                <span class="status-row-label">SPI speed</span>
+                                <p id="statusSpiSpeed" class="status-value">—</p>
+                            </div>
+                            <div class="status-row">
+                                <span class="status-row-label">Update speed</span>
+                                <p id="statusSpiUpdateSpeed" class="status-value">—</p>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -29943,6 +29989,9 @@
         "CPU": "CPU",
         "Host CPU0": "CPU хоста 0",
         "Host CPU1": "CPU хоста 1",
+        "SPI Zigbee RX": "SPI Zigbee получено",
+        "SPI speed": "Скорость SPI",
+        "Update speed": "Скорость обновления",
         "Internal database": "Внутренняя база",
         "Entries": "Записей",
         "Pages": "Страниц",

@@ -1348,6 +1348,17 @@ static String hostGatewayStatusJson() {
     json += String((unsigned long)ZIGBEE_SPI_PROXY.packetsReceived());
     json += ",\"packetsTx\":";
     json += String((unsigned long)ZIGBEE_SPI_PROXY.packetsSent());
+    json += ",\"spiZigbeePacketsRx\":";
+    json += String((unsigned long)INTER_CHIP_HOST.spiZigbeePacketsReceived());
+    const uint32_t spiSpeedHz =
+        settingsManager != nullptr ? settingsManager->spiSpeedHz() : (uint32_t)DEFAULT_SPI_SPEED_HZ;
+    const uint32_t rfUpdateSpiSpeedHz = settingsManager != nullptr
+        ? settingsManager->rfUpdateSpiSpeedHz()
+        : (uint32_t)DEFAULT_RF_UPDATE_SPI_SPEED_HZ;
+    json += ",\"spiSpeedHz\":";
+    json += String((unsigned long)spiSpeedHz);
+    json += ",\"rfUpdateSpiSpeedHz\":";
+    json += String((unsigned long)rfUpdateSpiSpeedHz);
     json += ",\"mqttPacketsRx\":";
     json += String((unsigned long)mqttPacketsRx);
     json += ",\"mqttPacketsTx\":";

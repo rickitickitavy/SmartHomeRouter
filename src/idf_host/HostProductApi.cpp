@@ -3155,6 +3155,20 @@ bool hostProductBuildGatewayStatusJson(PsramJsonBuffer *out) {
     *out += ",\"packetsTx\":";
     snprintf(digits, sizeof(digits), "%lu", (unsigned long)ZIGBEE_SPI_PROXY.packetsSent());
     *out += digits;
+    *out += ",\"spiZigbeePacketsRx\":";
+    snprintf(digits, sizeof(digits), "%lu", (unsigned long)INTER_CHIP_HOST.spiZigbeePacketsReceived());
+    *out += digits;
+    const uint32_t spiSpeedHz =
+        s_settings != nullptr ? s_settings->spiSpeedHz() : (uint32_t)DEFAULT_SPI_SPEED_HZ;
+    const uint32_t rfUpdateSpiSpeedHz = s_settings != nullptr
+        ? s_settings->rfUpdateSpiSpeedHz()
+        : (uint32_t)DEFAULT_RF_UPDATE_SPI_SPEED_HZ;
+    *out += ",\"spiSpeedHz\":";
+    snprintf(digits, sizeof(digits), "%lu", (unsigned long)spiSpeedHz);
+    *out += digits;
+    *out += ",\"rfUpdateSpiSpeedHz\":";
+    snprintf(digits, sizeof(digits), "%lu", (unsigned long)rfUpdateSpiSpeedHz);
+    *out += digits;
     *out += ",\"mqttPacketsRx\":";
     snprintf(digits, sizeof(digits), "%lu", (unsigned long)hostMqttProductClientPacketsRx());
     *out += digits;
