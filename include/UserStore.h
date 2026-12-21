@@ -190,6 +190,7 @@ private:
     static bool isOpaqueSessionToken(const char *cookieValue);
     SessionSlot *findSession(const uint8_t token[AUTH_SESSION_TOKEN_LEN]);
     SessionSlot *findDurableSession(const char *userName);
-    SessionSlot *allocateSessionSlot();
+    bool sessionSlotExpired(const SessionSlot &slot, uint32_t nowMs) const;
+    SessionSlot *allocateSessionSlot(uint32_t nowMs);
     SessionSlot *rehydrateDurableSession(const UserRecord *user, uint32_t nowMs, uint32_t expiresAtUnix);
 };

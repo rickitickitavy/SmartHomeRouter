@@ -1126,11 +1126,55 @@ UserStore::SessionSlot *UserStore::findDurableSession(const char *userName) {
     return nullptr;
 }
 
-UserStore::SessionSlot *UserStore::allocateSessionSlot() {
-    for (int index = 0; index < AUTH_SESSION_MAX; index++) {
-        if (!sessions[index].used) {
-            return &sessions[index];
+bool UserStore::sessionSlotExpired(const SessionSlot &slot, uint32_t nowMs) const {
+    if (!slot.used) {
+        return false;
+    }
+    if ((uint32_t)(nowMs - slot.lastActivityMs) > slot.maxIdleMs) {
+        return true;
+    }
+    if (slot.durableRemember) {
+        const time_t wallClock = time(nullptr);
+        if (wallClockIsSane(wallClock) && (uint32_t)wallClock > slot.expiresAtUnix) {
+            return true;
         }
+    }
+    return false;
+}
+
+UserStore::SessionSlot *UserStore::allocateSessionSlot(uint32_t nowMs) {
+    SessionSlot *freeSlot = nullptr;
+    SessionSlot *leastRecentlyActive = nullptr;
+    uint32_t leastRecentlyActiveIdleMs = 0;
+    for (int index = 0; index < AUTH_SESSION_MAX; index++) {
+        SessionSlot &slot = sessions[index];
+        if (!slot.used) {
+            if (freeSlot == nullptr) {
+                freeSlot = &slot;
+            }
+            continue;
+        }
+        if (sessionSlotExpired(slot, nowMs)) {
+            memset(&slot, 0, sizeof(slot));
+            if (freeSlot == nullptr) {
+                freeSlot = &slot;
+            }
+            continue;
+        }
+        const uint32_t idleMs = (uint32_t)(nowMs - slot.lastActivityMs);
+        if (leastRecentlyActive == nullptr || idleMs > leastRecentlyActiveIdleMs) {
+            leastRecentlyActive = &slot;
+            leastRecentlyActiveIdleMs = idleMs;
+        }
+    }
+    if (freeSlot != nullptr) {
+        return freeSlot;
+    }
+    // Table is full of live sessions: never blindly overwrite slot 0.
+    // Evict the least-recently-active session instead.
+    if (leastRecentlyActive != nullptr) {
+        memset(leastRecentlyActive, 0, sizeof(*leastRecentlyActive));
+        return leastRecentlyActive;
     }
     return &sessions[0];
 }
@@ -1145,7 +1189,7 @@ UserStore::SessionSlot *UserStore::rehydrateDurableSession(
     }
     SessionSlot *slot = findDurableSession(user->userName);
     if (slot == nullptr) {
-        slot = allocateSessionSlot();
+        slot = allocateSessionSlot(nowMs);
     }
     memset(slot, 0, sizeof(*slot));
     strncpy(slot->userName, user->userName, sizeof(slot->userName) - 1);
@@ -1398,7 +1442,7 @@ bool UserStore::startSession(
     if (tokenHexSize < AUTH_SESSION_TOKEN_LEN * 2 + 1) {
         return false;
     }
-    SessionSlot *slot = allocateSessionSlot();
+    SessionSlot *slot = allocateSessionSlot(nowMs);
     memset(slot, 0, sizeof(*slot));
     esp_fill_random(slot->token, sizeof(slot->token));
     strncpy(slot->userName, user->userName, sizeof(slot->userName) - 1);

@@ -97,9 +97,9 @@
                 stopInterconnectLive();
             }
             if (name == "status") {
-                startStatusPolling();
+                startStatusLive();
             } else {
-                stopStatusPolling();
+                stopStatusLive();
             }
             if (name == "network") {
                 showNetworkTab("wifi");
@@ -351,27 +351,35 @@
             logPollTimer = window.setInterval(refreshLog, 2000);
         }
 
-        var statusPollTimer = null;
+        var statusLiveSocket = null;
+        var statusLiveWanted = false;
+        var statusLiveReconnectTimer = null;
+        var statusLiveConnectTimer = null;
+        var statusLiveLiveness = null;
+        var statusLiveErrorMessage = "";
         var lastGoodGatewayStatus = null;
 
+        function statusLiveLivenessController() {
+            if (!statusLiveLiveness) {
+                statusLiveLiveness = createLiveSocketLiveness(function () {
+                    return statusLiveWanted && !firmwareRebootWaitActive;
+                });
+            }
+            return statusLiveLiveness;
+        }
+
         function setStatusFetchError(message) {
+            statusLiveErrorMessage = message ? String(message) : "";
             var banner = document.getElementById("statusFetchError");
             if (!banner) {
                 return;
             }
-            if (message) {
+            if (statusLiveErrorMessage) {
                 banner.hidden = false;
-                banner.textContent = message;
+                banner.textContent = statusLiveErrorMessage;
             } else {
                 banner.hidden = true;
                 banner.textContent = "";
-            }
-        }
-
-        function stopStatusPolling() {
-            if (statusPollTimer != null) {
-                window.clearInterval(statusPollTimer);
-                statusPollTimer = null;
             }
         }
 
@@ -880,44 +888,150 @@
             return two(hours) + ":" + two(minutes) + ":" + two(seconds);
         }
 
-        function refreshGatewayStatus() {
-            fetch("/api/status", { cache: "no-store" }).then(function (response) {
-                if (!response.ok) {
-                    var statusCode = response.status;
-                    return response.text().then(function (text) {
-                        var detail = (text || "").trim();
-                        var message = "Status unavailable (HTTP " + statusCode + ")";
-                        if (statusCode === 507 || /out of memory/i.test(detail)) {
-                            message = "Status unavailable: out of memory";
-                        } else if (detail) {
-                            message = "Status unavailable: " + detail.slice(0, 80);
-                        }
-                        throw new Error(message);
-                    });
-                }
-                return response.json();
-            }).then(function (payload) {
-                lastGoodGatewayStatus = payload;
-                setStatusFetchError(null);
-                applyGatewayStatus(payload);
-            }).catch(function (error) {
-                if (lastGoodGatewayStatus) {
-                    applyGatewayStatus(lastGoodGatewayStatus);
-                }
-                setStatusFetchError(
-                    error && error.message
-                        ? String(error.message)
-                        : "Status unavailable"
-                );
-            });
+        function clearStatusLiveConnectTimer() {
+            if (statusLiveConnectTimer != null) {
+                window.clearTimeout(statusLiveConnectTimer);
+                statusLiveConnectTimer = null;
+            }
         }
 
-        function startStatusPolling() {
-            refreshGatewayStatus();
-            if (statusPollTimer != null) {
+        function closeStatusLiveSocket() {
+            clearStatusLiveConnectTimer();
+            if (statusLiveLiveness) {
+                statusLiveLiveness.stop();
+            }
+            if (statusLiveSocket != null) {
+                var staleSocket = statusLiveSocket;
+                statusLiveSocket = null;
+                staleSocket.onopen = null;
+                staleSocket.onmessage = null;
+                staleSocket.onclose = null;
+                staleSocket.onerror = null;
+                try {
+                    staleSocket.close();
+                } catch (closeError) {
+                }
+            }
+        }
+
+        function stopStatusLive() {
+            statusLiveWanted = false;
+            if (statusLiveReconnectTimer != null) {
+                window.clearTimeout(statusLiveReconnectTimer);
+                statusLiveReconnectTimer = null;
+            }
+            closeStatusLiveSocket();
+        }
+
+        function applyStatusLiveMessage(text) {
+            var message;
+            try {
+                message = JSON.parse(text);
+            } catch (parseError) {
                 return;
             }
-            statusPollTimer = window.setInterval(refreshGatewayStatus, 2000);
+            if (!message || !message.op) {
+                return;
+            }
+            if (message.op === "pong") {
+                statusLiveLivenessController().notePong();
+                return;
+            }
+            if (message.op !== "snapshot" && message.op !== "patch") {
+                return;
+            }
+            if (!message.data || typeof message.data !== "object" || Array.isArray(message.data)) {
+                return;
+            }
+            if (message.op === "snapshot") {
+                lastGoodGatewayStatus = message.data;
+            } else {
+                if (!lastGoodGatewayStatus || typeof lastGoodGatewayStatus !== "object") {
+                    lastGoodGatewayStatus = {};
+                }
+                var keys = Object.keys(message.data);
+                for (var keyIndex = 0; keyIndex < keys.length; keyIndex++) {
+                    lastGoodGatewayStatus[keys[keyIndex]] = message.data[keys[keyIndex]];
+                }
+            }
+            setStatusFetchError(null);
+            applyGatewayStatus(lastGoodGatewayStatus);
+        }
+
+        function openStatusLiveSocket() {
+            if (!statusLiveWanted || !signedInUser || firmwareRebootWaitActive) {
+                return;
+            }
+            if (statusLiveSocket != null
+                && (statusLiveSocket.readyState === WebSocket.OPEN
+                    || statusLiveSocket.readyState === WebSocket.CONNECTING)) {
+                return;
+            }
+            if (statusLiveSocket != null) {
+                closeStatusLiveSocket();
+            }
+            var protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+            var socket = new WebSocket(protocol + "//" + window.location.host + "/ws/status");
+            statusLiveSocket = socket;
+            clearStatusLiveConnectTimer();
+            statusLiveConnectTimer = window.setTimeout(function () {
+                statusLiveConnectTimer = null;
+                if (statusLiveSocket === socket && socket.readyState === WebSocket.CONNECTING) {
+                    try {
+                        socket.close();
+                    } catch (closeError) {
+                    }
+                }
+            }, 5000);
+            socket.onopen = function () {
+                if (statusLiveSocket !== socket) {
+                    try { socket.close(); } catch (closeError) {}
+                    return;
+                }
+                clearStatusLiveConnectTimer();
+                statusLiveLivenessController().bind(socket);
+            };
+            socket.onmessage = function (event) {
+                if (statusLiveSocket !== socket) {
+                    return;
+                }
+                applyStatusLiveMessage(event.data);
+            };
+            socket.onerror = function () {
+            };
+            socket.onclose = function () {
+                if (statusLiveSocket !== socket) {
+                    return;
+                }
+                clearStatusLiveConnectTimer();
+                if (statusLiveLiveness) {
+                    statusLiveLiveness.stop();
+                }
+                statusLiveSocket = null;
+                if (!statusLiveWanted || !signedInUser || firmwareRebootWaitActive) {
+                    return;
+                }
+                setStatusFetchError("Status unavailable");
+                if (statusLiveReconnectTimer == null) {
+                    statusLiveReconnectTimer = window.setTimeout(function () {
+                        statusLiveReconnectTimer = null;
+                        openStatusLiveSocket();
+                    }, 2000);
+                }
+            };
+        }
+
+        function startStatusLive() {
+            statusLiveWanted = true;
+            if (lastGoodGatewayStatus) {
+                applyGatewayStatus(lastGoodGatewayStatus);
+            }
+            setStatusFetchError(statusLiveErrorMessage || null);
+            if (statusLiveReconnectTimer != null) {
+                window.clearTimeout(statusLiveReconnectTimer);
+                statusLiveReconnectTimer = null;
+            }
+            openStatusLiveSocket();
         }
 
         var webConnectionsPollTimer = null;
@@ -1426,7 +1540,7 @@
             setHidden(document.getElementById("appShell"), true);
             setHidden(document.getElementById("loginOverlay"), false);
             closeWebConnectionsDialog();
-            stopStatusPolling();
+            stopStatusLive();
             stopLogPolling();
             stopDevicesLive();
             stopConsolesLive();
@@ -5373,6 +5487,9 @@
             if (interconnectLiveWanted) {
                 openInterconnectLiveSocket();
             }
+            if (statusLiveWanted) {
+                startStatusLive();
+            }
             checkSession();
         }
 
@@ -5399,6 +5516,9 @@
             }
             if (interconnectLiveWanted) {
                 openInterconnectLiveSocket();
+            }
+            if (statusLiveWanted) {
+                startStatusLive();
             }
             checkSession();
         }
@@ -7529,7 +7649,7 @@
                     }
                 }
                 renderDeviceTable(keptRows);
-                refreshPlaceConsolesIfActive();
+                refreshPlaceConsolesIfActive({ deviceIeee: [removedIeee] });
                 return;
             }
             if (message.op === "upsert") {
@@ -7543,6 +7663,7 @@
                     return;
                 }
                 var upsertIndex;
+                var changedIeees = [];
                 for (upsertIndex = 0; upsertIndex < upsertList.length; upsertIndex++) {
                     var nextDevice = upsertList[upsertIndex];
                     if (!nextDevice) {
@@ -7560,13 +7681,16 @@
                     if (!replaced) {
                         registeredDeviceRows.push(nextDevice);
                     }
+                    if (nextDevice.ieee) {
+                        changedIeees.push(nextDevice.ieee);
+                    }
                     reconcileActuatorOptimisticFromDevice(nextDevice);
                     if (manualCommandIeee && (nextDevice.ieee || "") === manualCommandIeee) {
                         appendManualAnswers(nextDevice);
                     }
                 }
                 renderDeviceTable(registeredDeviceRows);
-                refreshPlaceConsolesIfActive();
+                refreshPlaceConsolesIfActive({ deviceIeee: changedIeees });
             }
         }
 
@@ -7816,7 +7940,7 @@
             startSessionWatch();
             var statusSection = document.getElementById("section-status");
             if (statusSection && statusSection.classList.contains("active")) {
-                startStatusPolling();
+                startStatusLive();
             }
             var systemSection = document.getElementById("section-system");
             var logTab = document.getElementById("system-tab-log");
@@ -11341,13 +11465,229 @@
             }, 2500);
         }
 
-        function refreshPlaceConsolesIfActive() {
-            var placeSection = document.getElementById("section-place");
-            if (placeSection && placeSection.classList.contains("active")) {
-                loadPlaceAutomationStatuses().finally(function () {
-                    renderPlaceConsoleTabs();
+        function placeBindingHasAutomation(binding) {
+            return !!(binding && binding.automation);
+        }
+
+        function placeConsoleLayoutHasAutomationBindings(consoleLayout) {
+            if (!consoleLayout) {
+                return false;
+            }
+            var widgets = Array.isArray(consoleLayout.widgets) ? consoleLayout.widgets : [];
+            var widgetIndex;
+            for (widgetIndex = 0; widgetIndex < widgets.length; widgetIndex++) {
+                var widget = widgets[widgetIndex];
+                if (!widget) {
+                    continue;
+                }
+                var devices = Array.isArray(widget.devices) ? widget.devices : [];
+                var deviceIndex;
+                for (deviceIndex = 0; deviceIndex < devices.length; deviceIndex++) {
+                    if (placeBindingHasAutomation(devices[deviceIndex])) {
+                        return true;
+                    }
+                }
+                var rows = Array.isArray(widget.compositeRows) ? widget.compositeRows : [];
+                var rowIndex;
+                for (rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+                    var cells = rows[rowIndex] && Array.isArray(rows[rowIndex].cells)
+                        ? rows[rowIndex].cells
+                        : [];
+                    var cellIndex;
+                    for (cellIndex = 0; cellIndex < cells.length; cellIndex++) {
+                        var cell = cells[cellIndex];
+                        if (cell && cell.content === "device"
+                            && placeBindingHasAutomation(cell.binding)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        function placeAssignedConsolesHaveAutomationBindings() {
+            if (!Array.isArray(placeAssignedConsoles)) {
+                return false;
+            }
+            var index;
+            for (index = 0; index < placeAssignedConsoles.length; index++) {
+                if (placeConsoleLayoutHasAutomationBindings(placeAssignedConsoles[index])) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function placeActiveConsoleHasAutomationBindings() {
+            if (!Array.isArray(placeAssignedConsoles)
+                || placeActiveConsoleIndex < 0
+                || placeActiveConsoleIndex >= placeAssignedConsoles.length) {
+                return false;
+            }
+            return placeConsoleLayoutHasAutomationBindings(
+                placeAssignedConsoles[placeActiveConsoleIndex]
+            );
+        }
+
+        function placeReplaceRenderedBindingRow(row) {
+            if (!row || !row.parentNode || !row.__placeBinding) {
+                return;
+            }
+            var replacement = placeBuildDeviceRow(
+                row.__placeBinding,
+                row.__placeLayoutOptions || null
+            );
+            var preservedAttrs = [
+                "data-console-binding-index",
+                "data-console-widget-index"
+            ];
+            var attrIndex;
+            for (attrIndex = 0; attrIndex < preservedAttrs.length; attrIndex++) {
+                var name = preservedAttrs[attrIndex];
+                var value = row.getAttribute(name);
+                if (value != null) {
+                    replacement.setAttribute(name, value);
+                }
+            }
+            var compositeRoot = row.closest ? row.closest(".console-composite") : null;
+            row.parentNode.replaceChild(replacement, row);
+            if (compositeRoot && compositeRoot.__compositeWidget) {
+                var widget = compositeRoot.__compositeWidget;
+                window.requestAnimationFrame(function () {
+                    if (compositeRoot.isConnected) {
+                        applyCompositeLayoutSizes(compositeRoot, widget);
+                    }
                 });
             }
+        }
+
+        function placeRefreshSceneCellZoneStates() {
+            if (!window.SceneKit || typeof SceneKit.refreshSceneCellZones !== "function") {
+                return;
+            }
+            var root = document.getElementById("placeConsolePanels");
+            if (!root) {
+                return;
+            }
+            var hosts = root.querySelectorAll(".scene-cell-host");
+            var hostIndex;
+            for (hostIndex = 0; hostIndex < hosts.length; hostIndex++) {
+                SceneKit.refreshSceneCellZones(hosts[hostIndex]);
+            }
+        }
+
+        function placeRefreshConsoleGroupSwitches() {
+            if (!Array.isArray(placeAssignedConsoles)
+                || placeActiveConsoleIndex < 0
+                || placeActiveConsoleIndex >= placeAssignedConsoles.length) {
+                return;
+            }
+            var root = document.getElementById("placeConsolePanels");
+            if (!root) {
+                return;
+            }
+            var widgets = placeAssignedConsoles[placeActiveConsoleIndex].widgets || [];
+            var widgetIndex;
+            for (widgetIndex = 0; widgetIndex < widgets.length; widgetIndex++) {
+                var widget = widgets[widgetIndex];
+                if (!widget || !widget.showGroupOnOff) {
+                    continue;
+                }
+                var card = root.querySelector(
+                    '.console-widget[data-console-widget-index="' + String(widgetIndex) + '"]'
+                );
+                if (!card) {
+                    continue;
+                }
+                var groupSwitch = card.querySelector(
+                    ".console-widget-group .console-switch"
+                );
+                if (groupSwitch) {
+                    groupSwitch.className = "console-switch"
+                        + (placeWidgetGroupOn(widget) ? " is-on" : "");
+                }
+            }
+        }
+
+        function placeRefreshDeviceBindings(ieeeList) {
+            var root = document.getElementById("placeConsolePanels");
+            if (!root) {
+                return;
+            }
+            var wanted = null;
+            if (Array.isArray(ieeeList)) {
+                if (ieeeList.length === 0) {
+                    return;
+                }
+                wanted = {};
+                var listIndex;
+                for (listIndex = 0; listIndex < ieeeList.length; listIndex++) {
+                    var normalized = normalizeIeeeText(ieeeList[listIndex]);
+                    if (normalized) {
+                        wanted[normalized] = true;
+                    }
+                }
+                if (!Object.keys(wanted).length) {
+                    return;
+                }
+            }
+            var rows = root.querySelectorAll("[data-place-binding-ieee]");
+            var rowIndex;
+            for (rowIndex = rows.length - 1; rowIndex >= 0; rowIndex--) {
+                var row = rows[rowIndex];
+                if (wanted) {
+                    var rowIeee = normalizeIeeeText(
+                        row.getAttribute("data-place-binding-ieee")
+                    );
+                    if (!wanted[rowIeee]) {
+                        continue;
+                    }
+                }
+                placeReplaceRenderedBindingRow(row);
+            }
+            placeRefreshConsoleGroupSwitches();
+            placeRefreshSceneCellZoneStates();
+        }
+
+        function placeRefreshAutomationRows() {
+            var root = document.getElementById("placeConsolePanels");
+            if (!root) {
+                return;
+            }
+            var rows = root.querySelectorAll("[data-place-binding-automation]");
+            var rowIndex;
+            for (rowIndex = rows.length - 1; rowIndex >= 0; rowIndex--) {
+                placeReplaceRenderedBindingRow(rows[rowIndex]);
+            }
+            placeRefreshSceneCellZoneStates();
+        }
+
+        function placeRefreshAutomationViews() {
+            if (!placeActiveConsoleHasAutomationBindings()) {
+                placeRefreshAutomationRows();
+                return;
+            }
+            loadPlaceAutomationStatuses().finally(function () {
+                placeRefreshAutomationRows();
+            });
+        }
+
+        function refreshPlaceConsolesIfActive(options) {
+            options = options || {};
+            var placeSection = document.getElementById("section-place");
+            if (!placeSection || !placeSection.classList.contains("active")) {
+                return;
+            }
+            if (options.includeAutomations) {
+                placeRefreshAutomationViews();
+                return;
+            }
+            if (Object.prototype.hasOwnProperty.call(options, "deviceIeee")) {
+                placeRefreshDeviceBindings(options.deviceIeee);
+                return;
+            }
+            placeRefreshDeviceBindings(null);
         }
 
         function loadPlaceAutomationStatuses() {
@@ -11832,7 +12172,7 @@
                     return;
                 }
                 delete actuatorOptimisticPending[key];
-                refreshPlaceConsolesIfActive();
+                refreshPlaceConsolesIfActive({ deviceIeee: [ieee] });
             }, ACTUATOR_OPTIMISTIC_WAIT_MS);
             actuatorOptimisticPending[key] = entry;
         }
@@ -12352,6 +12692,14 @@
                 return row;
             }
             row.className = "console-device-row";
+            row.__placeBinding = binding;
+            row.__placeLayoutOptions = layoutOptions || null;
+            if (binding && binding.ieee) {
+                row.setAttribute("data-place-binding-ieee", normalizeIeeeText(binding.ieee));
+            }
+            if (binding && binding.automation) {
+                row.setAttribute("data-place-binding-automation", String(binding.automation));
+            }
             applyBindingTitleLayout(row, binding, layoutOptions || null);
             var titleEl = appendBindingTitleElement(row, binding, "Device");
             var controls = document.createElement("div");
@@ -12371,9 +12719,9 @@
                 var automationToggle = (function (name, currentlyOn) {
                     return function () {
                         setPlaceAutomationActive(name, !currentlyOn).then(function () {
-                            refreshPlaceConsolesIfActive();
+                            refreshPlaceConsolesIfActive({ includeAutomations: true });
                         }).catch(function () {
-                            refreshPlaceConsolesIfActive();
+                            refreshPlaceConsolesIfActive({ includeAutomations: true });
                         });
                     };
                 })(automationName, automationOn);
@@ -12395,9 +12743,9 @@
                                 if (canFlash) {
                                     flashAutomationIcon(iconTarget);
                                 }
-                                refreshPlaceConsolesIfActive();
+                                refreshPlaceConsolesIfActive({ includeAutomations: true });
                             }).catch(function () {
-                                refreshPlaceConsolesIfActive();
+                                refreshPlaceConsolesIfActive({ includeAutomations: true });
                             });
                         };
                     })(automationName, controlMode);
@@ -12488,7 +12836,7 @@
                         var nextOn = !currentOn;
                         setActuatorOptimistic(ieee, ch, nextOn);
                         placeSendCommand(ieee, nextOn ? "ON" : "OFF", ch);
-                        refreshPlaceConsolesIfActive();
+                        refreshPlaceConsolesIfActive({ deviceIeee: [ieee] });
                     };
                 })(device.ieee, channel, onOffIsOn);
                 var onOffClick = useCustomClick
@@ -12916,18 +13264,20 @@
             if (placeConsolesLoadPromise) {
                 return placeConsolesLoadPromise;
             }
-            var request = Promise.all([
-                fetch("/api/consoles/mine", { cache: "no-store" }).then(function (response) {
-                    return response.text().then(function (text) {
-                        if (!response.ok) {
-                            throw new Error(text || ("HTTP " + response.status));
-                        }
-                        return JSON.parse(text || "[]");
-                    });
-                }),
-                loadPlaceAutomationStatuses()
-            ]).then(function (parts) {
-                placeAssignedConsoles = Array.isArray(parts[0]) ? parts[0] : [];
+            var request = fetch("/api/consoles/mine", { cache: "no-store" }).then(function (response) {
+                return response.text().then(function (text) {
+                    if (!response.ok) {
+                        throw new Error(text || ("HTTP " + response.status));
+                    }
+                    return JSON.parse(text || "[]");
+                });
+            }).then(function (rows) {
+                placeAssignedConsoles = Array.isArray(rows) ? rows : [];
+                if (placeAssignedConsolesHaveAutomationBindings()) {
+                    return loadPlaceAutomationStatuses();
+                }
+                placeAutomationStatusByName = {};
+            }).then(function () {
                 renderPlaceConsoleTabs();
                 return true;
             }).catch(function () {
@@ -21610,7 +21960,7 @@
                 placeSendCommand(device.ieee, nextOn ? "ON" : "OFF", channel);
             }
             if (typeof refreshPlaceConsolesIfActive === "function") {
-                refreshPlaceConsolesIfActive();
+                refreshPlaceConsolesIfActive({ deviceIeee: [device.ieee] });
             }
         }
 

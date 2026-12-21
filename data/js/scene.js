@@ -3730,6 +3730,17 @@
         return inside;
     }
 
+    function refreshSceneCellZones(host) {
+        if (!host || !host._sceneZoneOverlays || !Array.isArray(host._sceneZones)) {
+            return;
+        }
+        paintSceneCellZones(
+            host._sceneZoneOverlays,
+            host._sceneZones,
+            host._sceneZoneOptions || {}
+        );
+    }
+
     function paintSceneCellZones(overlays, zones, options) {
         options = options || {};
         overlays.innerHTML = "";
@@ -3873,6 +3884,9 @@
             host.setAttribute("data-scene-kind", "camera");
             host.setAttribute("data-camera-id", cameraId);
             bindSceneOverlayLayout(reuseFrame, host._sceneCameraFrontImg, reuseOverlays);
+            host._sceneZoneOverlays = reuseOverlays;
+            host._sceneZones = view.zones || [];
+            host._sceneZoneOptions = options;
             paintSceneCellZones(reuseOverlays, view.zones || [], options);
             if (!host._sceneCameraTimer && !host._sceneCameraArmed) {
                 armSceneCameraJpegRefresh(host, refreshMs);
@@ -3944,6 +3958,9 @@
                 host._sceneCameraInitialDelay = Math.abs(hash) % refreshMs;
                 front.src = sceneCameraUrlWithCacheBuster(snapshotUrl);
                 bindSceneOverlayLayout(frame, front, overlays);
+                host._sceneZoneOverlays = overlays;
+                host._sceneZones = view.zones || [];
+                host._sceneZoneOptions = options;
                 paintSceneCellZones(overlays, view.zones || [], options);
                 armSceneCameraJpegRefresh(host, refreshMs);
             })
@@ -3985,6 +4002,9 @@
                     return;
                 }
                 stopSceneCameraRefresh(host);
+                host._sceneZoneOverlays = null;
+                host._sceneZones = null;
+                host._sceneZoneOptions = null;
                 // Plan and Custom background share pin + still-image path.
                 host.setAttribute("data-scene-kind", kind === "custom" ? "custom" : "plan");
                 var reuse = host.getAttribute("data-scene-id") === sceneKey
@@ -4078,6 +4098,7 @@
         pointInPolygon: pointInNormPolygon,
         pointInFloorPolygon: pointInFloorPolygon,
         paintSceneCellZones: paintSceneCellZones,
+        refreshSceneCellZones: refreshSceneCellZones,
         stopSceneCameraRefresh: stopSceneCameraRefresh
     };
 })(window);

@@ -1211,7 +1211,6 @@
         }
         var registeredDeviceRows = [];
         var automationStatusByName = {};
-        var statusPollTimer = null;
         var LIVE_WS_PING_MS = 15000;
         var LIVE_WS_PONG_MS = 5000;
 
@@ -1380,7 +1379,7 @@
             stopConsolesLive();
             closeWebConnectionsDialog();
             resetUserSearchForLogin();
-            stopStatusPolling();
+            stopStatusLive();
             applyThemeToDocument("dark");
             document.getElementById("userShell").hidden = true;
             document.getElementById("loginOverlay").hidden = false;
@@ -1514,18 +1513,20 @@
         }
 
         function loadUserConsoles() {
-            Promise.all([
-                fetch("/api/consoles/mine", { cache: "no-store" }).then(function (response) {
-                    return response.text().then(function (text) {
-                        if (!response.ok) {
-                            throw new Error(text || ("HTTP " + response.status));
-                        }
-                        return JSON.parse(text || "[]");
-                    });
-                }),
-                loadAutomationStatuses()
-            ]).then(function (parts) {
-                assignedConsoles = Array.isArray(parts[0]) ? parts[0] : [];
+            fetch("/api/consoles/mine", { cache: "no-store" }).then(function (response) {
+                return response.text().then(function (text) {
+                    if (!response.ok) {
+                        throw new Error(text || ("HTTP " + response.status));
+                    }
+                    return JSON.parse(text || "[]");
+                });
+            }).then(function (rows) {
+                assignedConsoles = Array.isArray(rows) ? rows : [];
+                if (assignedConsolesHaveAutomationBindings()) {
+                    return loadAutomationStatuses();
+                }
+                automationStatusByName = {};
+            }).then(function () {
                 if (activeConsoleIndex >= assignedConsoles.length) {
                     activeConsoleIndex = 0;
                 }
@@ -1554,7 +1555,7 @@
             }
             showingAccountTab = false;
             closeWebConnectionsDialog();
-            stopStatusPolling();
+            stopStatusLive();
             activeConsoleIndex = index;
             renderConsoleTabs();
         }
@@ -1564,9 +1565,7 @@
             if (showingAccountTab) {
                 // Already on account/Status: refresh tab labels only; keep Status DOM.
                 refreshConsoleTabButtonsOnly();
-                if (statusPollTimer == null) {
-                    startStatusPolling();
-                }
+                startStatusLive();
                 return;
             }
             if (panelsHost) {
@@ -1577,26 +1576,35 @@
             renderConsoleTabs();
         }
 
+        var statusLiveSocket = null;
+        var statusLiveWanted = false;
+        var statusLiveReconnectTimer = null;
+        var statusLiveConnectTimer = null;
+        var statusLiveLiveness = null;
+        var statusLiveErrorMessage = "";
         var lastGoodGatewayStatus = null;
 
+        function statusLiveLivenessController() {
+            if (!statusLiveLiveness) {
+                statusLiveLiveness = createLiveSocketLiveness(function () {
+                    return statusLiveWanted && !firmwareRebootWaitActive;
+                });
+            }
+            return statusLiveLiveness;
+        }
+
         function setStatusFetchError(message) {
+            statusLiveErrorMessage = message ? String(message) : "";
             var banner = document.getElementById("statusFetchError");
             if (!banner) {
                 return;
             }
-            if (message) {
+            if (statusLiveErrorMessage) {
                 banner.hidden = false;
-                banner.textContent = message;
+                banner.textContent = statusLiveErrorMessage;
             } else {
                 banner.hidden = true;
                 banner.textContent = "";
-            }
-        }
-
-        function stopStatusPolling() {
-            if (statusPollTimer != null) {
-                window.clearInterval(statusPollTimer);
-                statusPollTimer = null;
             }
         }
 
@@ -2100,45 +2108,151 @@
             }
         }
 
-        // Same Status poll algorithm as operator index.html Status section.
-        function refreshGatewayStatus() {
-            fetch("/api/status", { cache: "no-store" }).then(function (response) {
-                if (!response.ok) {
-                    var statusCode = response.status;
-                    return response.text().then(function (text) {
-                        var detail = (text || "").trim();
-                        var message = "Status unavailable (HTTP " + statusCode + ")";
-                        if (statusCode === 507 || /out of memory/i.test(detail)) {
-                            message = "Status unavailable: out of memory";
-                        } else if (detail) {
-                            message = "Status unavailable: " + detail.slice(0, 80);
-                        }
-                        throw new Error(message);
-                    });
-                }
-                return response.json();
-            }).then(function (payload) {
-                lastGoodGatewayStatus = payload;
-                setStatusFetchError(null);
-                applyGatewayStatus(payload);
-            }).catch(function (error) {
-                if (lastGoodGatewayStatus) {
-                    applyGatewayStatus(lastGoodGatewayStatus);
-                }
-                setStatusFetchError(
-                    error && error.message
-                        ? String(error.message)
-                        : "Status unavailable"
-                );
-            });
+        // Same live Status snapshot/patch algorithm as operator index.html.
+        function clearStatusLiveConnectTimer() {
+            if (statusLiveConnectTimer != null) {
+                window.clearTimeout(statusLiveConnectTimer);
+                statusLiveConnectTimer = null;
+            }
         }
 
-        function startStatusPolling() {
-            refreshGatewayStatus();
-            if (statusPollTimer != null) {
+        function closeStatusLiveSocket() {
+            clearStatusLiveConnectTimer();
+            if (statusLiveLiveness) {
+                statusLiveLiveness.stop();
+            }
+            if (statusLiveSocket != null) {
+                var staleSocket = statusLiveSocket;
+                statusLiveSocket = null;
+                staleSocket.onopen = null;
+                staleSocket.onmessage = null;
+                staleSocket.onclose = null;
+                staleSocket.onerror = null;
+                try {
+                    staleSocket.close();
+                } catch (closeError) {
+                }
+            }
+        }
+
+        function stopStatusLive() {
+            statusLiveWanted = false;
+            if (statusLiveReconnectTimer != null) {
+                window.clearTimeout(statusLiveReconnectTimer);
+                statusLiveReconnectTimer = null;
+            }
+            closeStatusLiveSocket();
+        }
+
+        function applyStatusLiveMessage(text) {
+            var message;
+            try {
+                message = JSON.parse(text);
+            } catch (parseError) {
                 return;
             }
-            statusPollTimer = window.setInterval(refreshGatewayStatus, 2000);
+            if (!message || !message.op) {
+                return;
+            }
+            if (message.op === "pong") {
+                statusLiveLivenessController().notePong();
+                return;
+            }
+            if (message.op !== "snapshot" && message.op !== "patch") {
+                return;
+            }
+            if (!message.data || typeof message.data !== "object" || Array.isArray(message.data)) {
+                return;
+            }
+            if (message.op === "snapshot") {
+                lastGoodGatewayStatus = message.data;
+            } else {
+                if (!lastGoodGatewayStatus || typeof lastGoodGatewayStatus !== "object") {
+                    lastGoodGatewayStatus = {};
+                }
+                var keys = Object.keys(message.data);
+                for (var keyIndex = 0; keyIndex < keys.length; keyIndex++) {
+                    lastGoodGatewayStatus[keys[keyIndex]] = message.data[keys[keyIndex]];
+                }
+            }
+            setStatusFetchError(null);
+            applyGatewayStatus(lastGoodGatewayStatus);
+        }
+
+        function openStatusLiveSocket() {
+            if (!statusLiveWanted || !signedInUser || firmwareRebootWaitActive) {
+                return;
+            }
+            if (statusLiveSocket != null
+                && (statusLiveSocket.readyState === WebSocket.OPEN
+                    || statusLiveSocket.readyState === WebSocket.CONNECTING)) {
+                return;
+            }
+            if (statusLiveSocket != null) {
+                closeStatusLiveSocket();
+            }
+            var protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+            var socket = new WebSocket(protocol + "//" + window.location.host + "/ws/status");
+            statusLiveSocket = socket;
+            clearStatusLiveConnectTimer();
+            statusLiveConnectTimer = window.setTimeout(function () {
+                statusLiveConnectTimer = null;
+                if (statusLiveSocket === socket && socket.readyState === WebSocket.CONNECTING) {
+                    try {
+                        socket.close();
+                    } catch (closeError) {
+                    }
+                }
+            }, 5000);
+            socket.onopen = function () {
+                if (statusLiveSocket !== socket) {
+                    try { socket.close(); } catch (closeError) {}
+                    return;
+                }
+                clearStatusLiveConnectTimer();
+                statusLiveLivenessController().bind(socket);
+            };
+            socket.onmessage = function (event) {
+                if (statusLiveSocket !== socket) {
+                    return;
+                }
+                applyStatusLiveMessage(event.data);
+            };
+            socket.onerror = function () {
+            };
+            socket.onclose = function () {
+                if (statusLiveSocket !== socket) {
+                    return;
+                }
+                clearStatusLiveConnectTimer();
+                if (statusLiveLiveness) {
+                    statusLiveLiveness.stop();
+                }
+                statusLiveSocket = null;
+                if (!statusLiveWanted || !signedInUser || firmwareRebootWaitActive) {
+                    return;
+                }
+                setStatusFetchError("Status unavailable");
+                if (statusLiveReconnectTimer == null) {
+                    statusLiveReconnectTimer = window.setTimeout(function () {
+                        statusLiveReconnectTimer = null;
+                        openStatusLiveSocket();
+                    }, 2000);
+                }
+            };
+        }
+
+        function startStatusLive() {
+            statusLiveWanted = true;
+            if (lastGoodGatewayStatus) {
+                applyGatewayStatus(lastGoodGatewayStatus);
+            }
+            setStatusFetchError(statusLiveErrorMessage || null);
+            if (statusLiveReconnectTimer != null) {
+                window.clearTimeout(statusLiveReconnectTimer);
+                statusLiveReconnectTimer = null;
+            }
+            openStatusLiveSocket();
         }
 
         var webConnectionsPollTimer = null;
@@ -2537,7 +2651,7 @@
             panel.appendChild(buildUserStatusStack());
             panelsHost.appendChild(panel);
             panelsHost.hidden = false;
-            startStatusPolling();
+            startStatusLive();
         }
 
         function appendUserConsoleAccountTab(tabsHost) {
@@ -2622,7 +2736,7 @@
                 fillUserAccountPanel(panelsHost);
                 return;
             }
-            stopStatusPolling();
+            stopStatusLive();
             if (!assignedConsoles.length) {
                 panelsHost.hidden = true;
                 displayedConsoleIndex = -1;
@@ -4272,7 +4386,7 @@
                     return;
                 }
                 delete actuatorOptimisticPending[key];
-                refreshConsoleControls();
+                refreshConsoleControls({ deviceIeee: [ieee] });
             }, ACTUATOR_OPTIMISTIC_WAIT_MS);
             actuatorOptimisticPending[key] = entry;
         }
@@ -4465,16 +4579,235 @@
             restoreUserConsoleTabsScroll(tabsHost, savedTabScrollLeft);
         }
 
-        function refreshConsoleControls() {
-            loadAutomationStatuses().finally(function () {
-                // Keep account/Status DOM stable (operator Status algorithm): live
-                // device/automation updates must not rebuild Status to "—".
-                if (showingAccountTab) {
-                    refreshConsoleTabButtonsOnly();
+        function bindingHasAutomation(binding) {
+            return !!(binding && binding.automation);
+        }
+
+        function consoleLayoutHasAutomationBindings(consoleLayout) {
+            if (!consoleLayout) {
+                return false;
+            }
+            var widgets = Array.isArray(consoleLayout.widgets) ? consoleLayout.widgets : [];
+            var widgetIndex;
+            for (widgetIndex = 0; widgetIndex < widgets.length; widgetIndex++) {
+                var widget = widgets[widgetIndex];
+                if (!widget) {
+                    continue;
+                }
+                var devices = Array.isArray(widget.devices) ? widget.devices : [];
+                var deviceIndex;
+                for (deviceIndex = 0; deviceIndex < devices.length; deviceIndex++) {
+                    if (bindingHasAutomation(devices[deviceIndex])) {
+                        return true;
+                    }
+                }
+                var rows = Array.isArray(widget.compositeRows) ? widget.compositeRows : [];
+                var rowIndex;
+                for (rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+                    var cells = rows[rowIndex] && Array.isArray(rows[rowIndex].cells)
+                        ? rows[rowIndex].cells
+                        : [];
+                    var cellIndex;
+                    for (cellIndex = 0; cellIndex < cells.length; cellIndex++) {
+                        var cell = cells[cellIndex];
+                        if (cell && cell.content === "device" && bindingHasAutomation(cell.binding)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        function assignedConsolesHaveAutomationBindings() {
+            if (!Array.isArray(assignedConsoles)) {
+                return false;
+            }
+            var index;
+            for (index = 0; index < assignedConsoles.length; index++) {
+                if (consoleLayoutHasAutomationBindings(assignedConsoles[index])) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function activeConsoleHasAutomationBindings() {
+            if (showingAccountTab || !Array.isArray(assignedConsoles)
+                || activeConsoleIndex < 0 || activeConsoleIndex >= assignedConsoles.length) {
+                return false;
+            }
+            return consoleLayoutHasAutomationBindings(assignedConsoles[activeConsoleIndex]);
+        }
+
+        function refreshRenderedBindingRow(row) {
+            if (!row || !row.parentNode || !row.__consoleBinding) {
+                return;
+            }
+            var replacement = buildBindingRow(
+                row.__consoleBinding,
+                row.__consoleLayoutOptions || null
+            );
+            var preservedAttrs = ["data-console-binding-index", "data-console-widget-index"];
+            var attrIndex;
+            for (attrIndex = 0; attrIndex < preservedAttrs.length; attrIndex++) {
+                var name = preservedAttrs[attrIndex];
+                var value = row.getAttribute(name);
+                if (value != null) {
+                    replacement.setAttribute(name, value);
+                }
+            }
+            var compositeRoot = row.closest ? row.closest(".console-composite") : null;
+            row.parentNode.replaceChild(replacement, row);
+            if (compositeRoot && compositeRoot.__compositeWidget) {
+                var widget = compositeRoot.__compositeWidget;
+                window.requestAnimationFrame(function () {
+                    if (compositeRoot.isConnected) {
+                        applyCompositeLayoutSizes(compositeRoot, widget);
+                    }
+                });
+            }
+        }
+
+        function refreshConsoleSceneZoneStates() {
+            if (!window.SceneKit || typeof SceneKit.refreshSceneCellZones !== "function") {
+                return;
+            }
+            var root = document.getElementById("consolePanels");
+            if (!root) {
+                return;
+            }
+            var hosts = root.querySelectorAll(".scene-cell-host");
+            var hostIndex;
+            for (hostIndex = 0; hostIndex < hosts.length; hostIndex++) {
+                SceneKit.refreshSceneCellZones(hosts[hostIndex]);
+            }
+        }
+
+        function refreshConsoleGroupSwitches() {
+            if (showingAccountTab || !Array.isArray(assignedConsoles)
+                || activeConsoleIndex < 0 || activeConsoleIndex >= assignedConsoles.length) {
+                return;
+            }
+            var root = document.getElementById("consolePanels");
+            if (!root) {
+                return;
+            }
+            var widgets = assignedConsoles[activeConsoleIndex].widgets || [];
+            var widgetIndex;
+            for (widgetIndex = 0; widgetIndex < widgets.length; widgetIndex++) {
+                var widget = widgets[widgetIndex];
+                if (!widget || !widget.showGroupOnOff) {
+                    continue;
+                }
+                var card = root.querySelector(
+                    '.console-widget[data-console-widget-index="' + String(widgetIndex) + '"]'
+                );
+                if (!card) {
+                    continue;
+                }
+                var groupSwitch = card.querySelector(
+                    ".console-widget-group .console-switch"
+                );
+                if (groupSwitch) {
+                    groupSwitch.className = "console-switch"
+                        + (widgetGroupOnOffState(widget) ? " is-on" : "");
+                }
+            }
+        }
+
+        function refreshConsoleDeviceBindings(ieeeList) {
+            if (showingAccountTab) {
+                return;
+            }
+            var root = document.getElementById("consolePanels");
+            if (!root) {
+                return;
+            }
+            var wanted = null;
+            if (Array.isArray(ieeeList)) {
+                if (ieeeList.length === 0) {
                     return;
                 }
-                renderConsoleTabs();
+                wanted = {};
+                var listIndex;
+                for (listIndex = 0; listIndex < ieeeList.length; listIndex++) {
+                    var normalized = normalizeIeeeText(ieeeList[listIndex]);
+                    if (normalized) {
+                        wanted[normalized] = true;
+                    }
+                }
+                if (!Object.keys(wanted).length) {
+                    return;
+                }
+            }
+            var rows = root.querySelectorAll("[data-console-binding-ieee]");
+            var rowIndex;
+            for (rowIndex = rows.length - 1; rowIndex >= 0; rowIndex--) {
+                var row = rows[rowIndex];
+                if (wanted) {
+                    var rowIeee = normalizeIeeeText(
+                        row.getAttribute("data-console-binding-ieee")
+                    );
+                    if (!wanted[rowIeee]) {
+                        continue;
+                    }
+                }
+                refreshRenderedBindingRow(row);
+            }
+            refreshConsoleGroupSwitches();
+            refreshConsoleSceneZoneStates();
+        }
+
+        function refreshConsoleAutomationRows() {
+            if (showingAccountTab) {
+                return;
+            }
+            var root = document.getElementById("consolePanels");
+            if (!root) {
+                return;
+            }
+            var rows = root.querySelectorAll("[data-console-binding-automation]");
+            var rowIndex;
+            for (rowIndex = rows.length - 1; rowIndex >= 0; rowIndex--) {
+                refreshRenderedBindingRow(rows[rowIndex]);
+            }
+            refreshConsoleSceneZoneStates();
+        }
+
+        function refreshConsoleAutomationViews() {
+            if (showingAccountTab) {
+                refreshConsoleTabButtonsOnly();
+                return;
+            }
+            if (!activeConsoleHasAutomationBindings()) {
+                refreshConsoleAutomationRows();
+                return;
+            }
+            loadAutomationStatuses().finally(function () {
+                if (!showingAccountTab) {
+                    refreshConsoleAutomationRows();
+                }
             });
+        }
+
+        function refreshConsoleControls(options) {
+            options = options || {};
+            // Keep account/Status DOM stable (operator Status algorithm): live
+            // device/automation updates must not rebuild Status to "—".
+            if (showingAccountTab) {
+                refreshConsoleTabButtonsOnly();
+                return;
+            }
+            if (options.includeAutomations) {
+                refreshConsoleAutomationViews();
+                return;
+            }
+            if (Object.prototype.hasOwnProperty.call(options, "deviceIeee")) {
+                refreshConsoleDeviceBindings(options.deviceIeee);
+                return;
+            }
+            refreshConsoleDeviceBindings(null);
         }
 
         function renderConsoleGrid(host, consoleLayout) {
@@ -6090,7 +6423,7 @@
                 sendDeviceCommand(device.ieee, nextOn ? "ON" : "OFF", channel);
             }
             if (typeof refreshConsoleControls === "function") {
-                refreshConsoleControls();
+                refreshConsoleControls({ deviceIeee: [device.ieee] });
             }
         }
 
@@ -6117,6 +6450,14 @@
                 return row;
             }
             row.className = "console-device-row";
+            row.__consoleBinding = binding;
+            row.__consoleLayoutOptions = layoutOptions || null;
+            if (binding && binding.ieee) {
+                row.setAttribute("data-console-binding-ieee", normalizeIeeeText(binding.ieee));
+            }
+            if (binding && binding.automation) {
+                row.setAttribute("data-console-binding-automation", String(binding.automation));
+            }
             applyBindingTitleLayout(row, binding, layoutOptions || null);
             var titleEl = appendBindingTitleElement(row, binding, "Device");
             var controls = document.createElement("div");
@@ -6133,9 +6474,9 @@
                 var automationToggle = (function (name, currentlyOn) {
                     return function () {
                         setAutomationActive(name, !currentlyOn).then(function () {
-                            refreshConsoleControls();
+                            refreshConsoleAutomationViews();
                         }).catch(function () {
-                            refreshConsoleControls();
+                            refreshConsoleAutomationViews();
                         });
                     };
                 })(automationName, automationOn);
@@ -6157,9 +6498,9 @@
                                 if (canFlash) {
                                     flashAutomationIcon(iconTarget);
                                 }
-                                refreshConsoleControls();
+                                refreshConsoleAutomationViews();
                             }).catch(function () {
-                                refreshConsoleControls();
+                                refreshConsoleAutomationViews();
                             });
                         };
                     })(automationName, controlMode);
@@ -6250,7 +6591,7 @@
                         var nextOn = !currentOn;
                         setActuatorOptimistic(ieee, ch, nextOn);
                         sendDeviceCommand(ieee, nextOn ? "ON" : "OFF", ch);
-                        refreshConsoleControls();
+                        refreshConsoleControls({ deviceIeee: [ieee] });
                     };
                 })(device.ieee, channel, onOffIsOn);
                 var onOffClick = useCustomClick
@@ -6477,7 +6818,7 @@
                     }
                 }
                 registeredDeviceRows = keptRows;
-                refreshConsoleControls();
+                refreshConsoleControls({ deviceIeee: [removedIeee] });
                 refreshUserSearchIfOpen();
                 return;
             }
@@ -6492,6 +6833,7 @@
                     return;
                 }
                 var upsertIndex;
+                var changedIeees = [];
                 for (upsertIndex = 0; upsertIndex < upsertList.length; upsertIndex++) {
                     var nextDevice = upsertList[upsertIndex];
                     if (!nextDevice) {
@@ -6509,9 +6851,12 @@
                     if (!replaced) {
                         registeredDeviceRows.push(nextDevice);
                     }
+                    if (nextDevice.ieee) {
+                        changedIeees.push(nextDevice.ieee);
+                    }
                     reconcileActuatorOptimisticFromDevice(nextDevice);
                 }
-                refreshConsoleControls();
+                refreshConsoleControls({ deviceIeee: changedIeees });
                 refreshUserSearchIfOpen();
             }
         }
@@ -6741,6 +7086,9 @@
                 openConsolesLiveSocket
             );
             startSessionWatch();
+            if (showingAccountTab) {
+                startStatusLive();
+            }
             if (devicesLiveWanted) {
                 loadDevices();
             }
