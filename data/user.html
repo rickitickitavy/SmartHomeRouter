@@ -1211,7 +1211,6 @@
         }
         var registeredDeviceRows = [];
         var automationStatusByName = {};
-        var statusPollTimer = null;
         var LIVE_WS_PING_MS = 15000;
         var LIVE_WS_PONG_MS = 5000;
 
@@ -1380,7 +1379,7 @@
             stopConsolesLive();
             closeWebConnectionsDialog();
             resetUserSearchForLogin();
-            stopStatusPolling();
+            stopStatusLive();
             applyThemeToDocument("dark");
             document.getElementById("userShell").hidden = true;
             document.getElementById("loginOverlay").hidden = false;
@@ -1556,7 +1555,7 @@
             }
             showingAccountTab = false;
             closeWebConnectionsDialog();
-            stopStatusPolling();
+            stopStatusLive();
             activeConsoleIndex = index;
             renderConsoleTabs();
         }
@@ -1566,9 +1565,7 @@
             if (showingAccountTab) {
                 // Already on account/Status: refresh tab labels only; keep Status DOM.
                 refreshConsoleTabButtonsOnly();
-                if (statusPollTimer == null) {
-                    startStatusPolling();
-                }
+                startStatusLive();
                 return;
             }
             if (panelsHost) {
@@ -1579,26 +1576,35 @@
             renderConsoleTabs();
         }
 
+        var statusLiveSocket = null;
+        var statusLiveWanted = false;
+        var statusLiveReconnectTimer = null;
+        var statusLiveConnectTimer = null;
+        var statusLiveLiveness = null;
+        var statusLiveErrorMessage = "";
         var lastGoodGatewayStatus = null;
 
+        function statusLiveLivenessController() {
+            if (!statusLiveLiveness) {
+                statusLiveLiveness = createLiveSocketLiveness(function () {
+                    return statusLiveWanted && !firmwareRebootWaitActive;
+                });
+            }
+            return statusLiveLiveness;
+        }
+
         function setStatusFetchError(message) {
+            statusLiveErrorMessage = message ? String(message) : "";
             var banner = document.getElementById("statusFetchError");
             if (!banner) {
                 return;
             }
-            if (message) {
+            if (statusLiveErrorMessage) {
                 banner.hidden = false;
-                banner.textContent = message;
+                banner.textContent = statusLiveErrorMessage;
             } else {
                 banner.hidden = true;
                 banner.textContent = "";
-            }
-        }
-
-        function stopStatusPolling() {
-            if (statusPollTimer != null) {
-                window.clearInterval(statusPollTimer);
-                statusPollTimer = null;
             }
         }
 
@@ -2102,45 +2108,151 @@
             }
         }
 
-        // Same Status poll algorithm as operator index.html Status section.
-        function refreshGatewayStatus() {
-            fetch("/api/status", { cache: "no-store" }).then(function (response) {
-                if (!response.ok) {
-                    var statusCode = response.status;
-                    return response.text().then(function (text) {
-                        var detail = (text || "").trim();
-                        var message = "Status unavailable (HTTP " + statusCode + ")";
-                        if (statusCode === 507 || /out of memory/i.test(detail)) {
-                            message = "Status unavailable: out of memory";
-                        } else if (detail) {
-                            message = "Status unavailable: " + detail.slice(0, 80);
-                        }
-                        throw new Error(message);
-                    });
-                }
-                return response.json();
-            }).then(function (payload) {
-                lastGoodGatewayStatus = payload;
-                setStatusFetchError(null);
-                applyGatewayStatus(payload);
-            }).catch(function (error) {
-                if (lastGoodGatewayStatus) {
-                    applyGatewayStatus(lastGoodGatewayStatus);
-                }
-                setStatusFetchError(
-                    error && error.message
-                        ? String(error.message)
-                        : "Status unavailable"
-                );
-            });
+        // Same live Status snapshot/patch algorithm as operator index.html.
+        function clearStatusLiveConnectTimer() {
+            if (statusLiveConnectTimer != null) {
+                window.clearTimeout(statusLiveConnectTimer);
+                statusLiveConnectTimer = null;
+            }
         }
 
-        function startStatusPolling() {
-            refreshGatewayStatus();
-            if (statusPollTimer != null) {
+        function closeStatusLiveSocket() {
+            clearStatusLiveConnectTimer();
+            if (statusLiveLiveness) {
+                statusLiveLiveness.stop();
+            }
+            if (statusLiveSocket != null) {
+                var staleSocket = statusLiveSocket;
+                statusLiveSocket = null;
+                staleSocket.onopen = null;
+                staleSocket.onmessage = null;
+                staleSocket.onclose = null;
+                staleSocket.onerror = null;
+                try {
+                    staleSocket.close();
+                } catch (closeError) {
+                }
+            }
+        }
+
+        function stopStatusLive() {
+            statusLiveWanted = false;
+            if (statusLiveReconnectTimer != null) {
+                window.clearTimeout(statusLiveReconnectTimer);
+                statusLiveReconnectTimer = null;
+            }
+            closeStatusLiveSocket();
+        }
+
+        function applyStatusLiveMessage(text) {
+            var message;
+            try {
+                message = JSON.parse(text);
+            } catch (parseError) {
                 return;
             }
-            statusPollTimer = window.setInterval(refreshGatewayStatus, 2000);
+            if (!message || !message.op) {
+                return;
+            }
+            if (message.op === "pong") {
+                statusLiveLivenessController().notePong();
+                return;
+            }
+            if (message.op !== "snapshot" && message.op !== "patch") {
+                return;
+            }
+            if (!message.data || typeof message.data !== "object" || Array.isArray(message.data)) {
+                return;
+            }
+            if (message.op === "snapshot") {
+                lastGoodGatewayStatus = message.data;
+            } else {
+                if (!lastGoodGatewayStatus || typeof lastGoodGatewayStatus !== "object") {
+                    lastGoodGatewayStatus = {};
+                }
+                var keys = Object.keys(message.data);
+                for (var keyIndex = 0; keyIndex < keys.length; keyIndex++) {
+                    lastGoodGatewayStatus[keys[keyIndex]] = message.data[keys[keyIndex]];
+                }
+            }
+            setStatusFetchError(null);
+            applyGatewayStatus(lastGoodGatewayStatus);
+        }
+
+        function openStatusLiveSocket() {
+            if (!statusLiveWanted || !signedInUser || firmwareRebootWaitActive) {
+                return;
+            }
+            if (statusLiveSocket != null
+                && (statusLiveSocket.readyState === WebSocket.OPEN
+                    || statusLiveSocket.readyState === WebSocket.CONNECTING)) {
+                return;
+            }
+            if (statusLiveSocket != null) {
+                closeStatusLiveSocket();
+            }
+            var protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+            var socket = new WebSocket(protocol + "//" + window.location.host + "/ws/status");
+            statusLiveSocket = socket;
+            clearStatusLiveConnectTimer();
+            statusLiveConnectTimer = window.setTimeout(function () {
+                statusLiveConnectTimer = null;
+                if (statusLiveSocket === socket && socket.readyState === WebSocket.CONNECTING) {
+                    try {
+                        socket.close();
+                    } catch (closeError) {
+                    }
+                }
+            }, 5000);
+            socket.onopen = function () {
+                if (statusLiveSocket !== socket) {
+                    try { socket.close(); } catch (closeError) {}
+                    return;
+                }
+                clearStatusLiveConnectTimer();
+                statusLiveLivenessController().bind(socket);
+            };
+            socket.onmessage = function (event) {
+                if (statusLiveSocket !== socket) {
+                    return;
+                }
+                applyStatusLiveMessage(event.data);
+            };
+            socket.onerror = function () {
+            };
+            socket.onclose = function () {
+                if (statusLiveSocket !== socket) {
+                    return;
+                }
+                clearStatusLiveConnectTimer();
+                if (statusLiveLiveness) {
+                    statusLiveLiveness.stop();
+                }
+                statusLiveSocket = null;
+                if (!statusLiveWanted || !signedInUser || firmwareRebootWaitActive) {
+                    return;
+                }
+                setStatusFetchError("Status unavailable");
+                if (statusLiveReconnectTimer == null) {
+                    statusLiveReconnectTimer = window.setTimeout(function () {
+                        statusLiveReconnectTimer = null;
+                        openStatusLiveSocket();
+                    }, 2000);
+                }
+            };
+        }
+
+        function startStatusLive() {
+            statusLiveWanted = true;
+            if (lastGoodGatewayStatus) {
+                applyGatewayStatus(lastGoodGatewayStatus);
+            }
+            setStatusFetchError(statusLiveErrorMessage || null);
+            if (statusLiveReconnectTimer != null) {
+                window.clearTimeout(statusLiveReconnectTimer);
+                statusLiveReconnectTimer = null;
+            }
+            openStatusLiveSocket();
         }
 
         var webConnectionsPollTimer = null;
@@ -2539,7 +2651,7 @@
             panel.appendChild(buildUserStatusStack());
             panelsHost.appendChild(panel);
             panelsHost.hidden = false;
-            startStatusPolling();
+            startStatusLive();
         }
 
         function appendUserConsoleAccountTab(tabsHost) {
@@ -2624,7 +2736,7 @@
                 fillUserAccountPanel(panelsHost);
                 return;
             }
-            stopStatusPolling();
+            stopStatusLive();
             if (!assignedConsoles.length) {
                 panelsHost.hidden = true;
                 displayedConsoleIndex = -1;
@@ -6974,6 +7086,9 @@
                 openConsolesLiveSocket
             );
             startSessionWatch();
+            if (showingAccountTab) {
+                startStatusLive();
+            }
             if (devicesLiveWanted) {
                 loadDevices();
             }

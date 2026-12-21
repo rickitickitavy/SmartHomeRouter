@@ -59,6 +59,22 @@ static void broadcastToTrackedWs(
 );
 static void hostHttpFlushDeviceLiveIfDue(void);
 static void hostHttpArmDeviceLiveFlushTimer(void);
+static void statusWsClearAll(void);
+static void statusWsForgetClient(int fd);
+static int statusWsActiveClientCount(void);
+static bool hostHttpStatusCopyCached(PsramJsonBuffer *out);
+static void hostHttpStatusPrimeCache(void);
+
+struct WebActivityLedHold {
+    WebActivityLedHold() {
+        STATUS_RGB.beginWebRequest();
+    }
+    ~WebActivityLedHold() {
+        STATUS_RGB.endWebRequest();
+    }
+    WebActivityLedHold(const WebActivityLedHold &) = delete;
+    WebActivityLedHold &operator=(const WebActivityLedHold &) = delete;
+};
 
 static void hostHttpDeviceLiveLock(void) {
     if (s_deviceLiveLock == nullptr) {
@@ -82,6 +98,7 @@ static void clearDeviceWsClients(void) {
     memset(s_consoleWsFds, 0, sizeof(s_consoleWsFds));
     s_interconnectWsCount = 0;
     memset(s_interconnectWsFds, 0, sizeof(s_interconnectWsFds));
+    statusWsClearAll();
 }
 
 static int hexNibbleValue(char character) {
@@ -190,6 +207,7 @@ static void forgetTrackedWsFd(int sockfd) {
     forgetWsClient(s_deviceWsFds, &s_deviceWsCount, sockfd);
     forgetWsClient(s_consoleWsFds, &s_consoleWsCount, sockfd);
     forgetWsClient(s_interconnectWsFds, &s_interconnectWsCount, sockfd);
+    statusWsForgetClient(sockfd);
 }
 
 // httpd close_fn owns socket close; also drop our WS fd tables so Status counts
@@ -224,7 +242,11 @@ static void broadcastToTrackedWs(
             forgetWsClient(fds, count, fd);
             continue;
         }
-        const esp_err_t err = httpd_ws_send_frame_async(server, fd, &frame);
+        esp_err_t err;
+        {
+            WebActivityLedHold webLed;
+            err = httpd_ws_send_frame_async(server, fd, &frame);
+        }
         if (err != ESP_OK) {
             ESP_LOGD(kLogTag, "ws async send fd=%d failed: %s", fd, esp_err_to_name(err));
             forgetWsClient(fds, count, fd);
@@ -236,6 +258,921 @@ static void broadcastToTrackedWs(
 
 static uint32_t hostHttpNowMs(void) {
     return (uint32_t)(esp_timer_get_time() / 1000ULL);
+}
+
+#if CONFIG_HTTPD_WS_SUPPORT
+static constexpr int kStatusWsClientMax = 16;
+static constexpr int kStatusMaxJsonFields = 128;
+static constexpr uint32_t kStatusServiceIntervalMs = 1000;
+static constexpr uint32_t kStatusCompatStaleMs = 2000;
+
+struct StatusMemberSpan {
+    uint16_t keyOff;
+    uint16_t keyLen;
+    uint16_t valueOff;
+    uint16_t valueLen;
+};
+
+struct StatusWsClient {
+    bool used;
+    int fd;
+    uint32_t generation;
+    bool needsSnapshot;
+    bool sendInFlight;
+    bool pendingIsSnapshot;
+    uint32_t pendingSeq;
+    char *pendingData;
+    size_t pendingLen;
+};
+
+struct StatusSendArg {
+    int fd;
+    uint32_t generation;
+    char *payload;
+};
+
+static StatusWsClient s_statusClients[kStatusWsClientMax];
+static SemaphoreHandle_t s_statusLock = nullptr;
+static uint32_t s_statusNextGeneration = 1;
+static uint32_t s_statusWebLedHolds = 0;
+static char *s_statusSnapshot = nullptr;
+static size_t s_statusSnapshotLen = 0;
+static uint32_t s_statusSnapshotMs = 0;
+static uint32_t s_statusSeq = 0;
+static bool s_statusRefreshRequested = true;
+static bool s_statusInitialRefreshPending = false;
+static StatusMemberSpan s_statusMembersA[kStatusMaxJsonFields];
+static StatusMemberSpan s_statusMembersB[kStatusMaxJsonFields];
+
+static void statusEnsureLock(void) {
+    if (s_statusLock == nullptr) {
+        s_statusLock = xSemaphoreCreateMutex();
+    }
+}
+
+static void statusLockTake(void) {
+    statusEnsureLock();
+    if (s_statusLock != nullptr) {
+        xSemaphoreTake(s_statusLock, portMAX_DELAY);
+    }
+}
+
+static void statusUnlock(void) {
+    if (s_statusLock != nullptr) {
+        xSemaphoreGive(s_statusLock);
+    }
+}
+
+static StatusWsClient *statusFindClientLocked(int fd) {
+    if (fd < 0) {
+        return nullptr;
+    }
+    for (int i = 0; i < kStatusWsClientMax; i++) {
+        if (s_statusClients[i].used && s_statusClients[i].fd == fd) {
+            return &s_statusClients[i];
+        }
+    }
+    return nullptr;
+}
+
+static void statusReleaseClientLocked(StatusWsClient *client) {
+    if (client == nullptr) {
+        return;
+    }
+    if (client->pendingData != nullptr) {
+        free(client->pendingData);
+        client->pendingData = nullptr;
+    }
+    memset(client, 0, sizeof(*client));
+}
+
+static void statusCloseFd(int fd) {
+    if (s_server != nullptr && fd >= 0) {
+        const esp_err_t err = httpd_sess_trigger_close(s_server, fd);
+        if (err != ESP_OK) {
+            ESP_LOGD(kLogTag, "status close trigger fd=%d failed: %s", fd, esp_err_to_name(err));
+        }
+    }
+}
+
+static char *statusDuplicateBytes(const char *data, size_t length) {
+    if (data == nullptr || length == 0) {
+        return nullptr;
+    }
+    char *copy = static_cast<char *>(malloc(length + 1));
+    if (copy == nullptr) {
+        return nullptr;
+    }
+    memcpy(copy, data, length);
+    copy[length] = '\0';
+    return copy;
+}
+
+static bool statusSetPendingLocked(
+    StatusWsClient *client,
+    bool snapshot,
+    uint32_t seq,
+    const char *data,
+    size_t length
+) {
+    char *copy = statusDuplicateBytes(data, length);
+    if (copy == nullptr) {
+        return false;
+    }
+    if (client->pendingData != nullptr) {
+        free(client->pendingData);
+    }
+    client->pendingData = copy;
+    client->pendingLen = length;
+    client->pendingIsSnapshot = snapshot;
+    client->pendingSeq = seq;
+    return true;
+}
+
+static bool statusJsonWhitespace(char character) {
+    return character == ' ' || character == '\t' || character == '\r' || character == '\n';
+}
+
+static bool statusJsonStringEnd(const char *json, size_t length, size_t start, size_t *endOut) {
+    if (json == nullptr || endOut == nullptr || start >= length || json[start] != '"') {
+        return false;
+    }
+    size_t i = start + 1;
+    while (i < length) {
+        if (json[i] == '\\') {
+            if (i + 1 >= length) {
+                return false;
+            }
+            i += 2;
+            continue;
+        }
+        if (json[i] == '"') {
+            *endOut = i + 1;
+            return true;
+        }
+        i++;
+    }
+    return false;
+}
+
+static int statusParseObjectMembers(
+    const char *json,
+    size_t length,
+    StatusMemberSpan *out,
+    int outMax
+) {
+    if (json == nullptr || out == nullptr || outMax <= 0 || length < 2 || length >= 65535
+        || json[0] != '{') {
+        return -1;
+    }
+    size_t i = 1;
+    int count = 0;
+    while (i < length) {
+        while (i < length && statusJsonWhitespace(json[i])) {
+            i++;
+        }
+        if (i >= length) {
+            return -1;
+        }
+        if (json[i] == '}') {
+            return count;
+        }
+        if (count >= outMax || json[i] != '"') {
+            return -1;
+        }
+        const size_t keyStart = i;
+        size_t keyEnd = 0;
+        if (!statusJsonStringEnd(json, length, keyStart, &keyEnd)) {
+            return -1;
+        }
+        i = keyEnd;
+        while (i < length && statusJsonWhitespace(json[i])) {
+            i++;
+        }
+        if (i >= length || json[i] != ':') {
+            return -1;
+        }
+        i++;
+        while (i < length && statusJsonWhitespace(json[i])) {
+            i++;
+        }
+        if (i >= length) {
+            return -1;
+        }
+        const size_t valueStart = i;
+        if (json[i] == '"') {
+            if (!statusJsonStringEnd(json, length, i, &i)) {
+                return -1;
+            }
+        } else if (json[i] == '{' || json[i] == '[') {
+            int depth = 0;
+            bool closed = false;
+            while (i < length) {
+                const char character = json[i];
+                if (character == '"') {
+                    size_t stringEnd = 0;
+                    if (!statusJsonStringEnd(json, length, i, &stringEnd)) {
+                        return -1;
+                    }
+                    i = stringEnd;
+                    continue;
+                }
+                if (character == '{' || character == '[') {
+                    depth++;
+                    i++;
+                    continue;
+                }
+                if (character == '}' || character == ']') {
+                    depth--;
+                    i++;
+                    if (depth == 0) {
+                        closed = true;
+                        break;
+                    }
+                    continue;
+                }
+                i++;
+            }
+            if (!closed || depth != 0) {
+                return -1;
+            }
+        } else {
+            while (i < length) {
+                const char character = json[i];
+                if (character == ',' || character == '}' || statusJsonWhitespace(character)) {
+                    break;
+                }
+                i++;
+            }
+            if (i == valueStart) {
+                return -1;
+            }
+        }
+        size_t valueEnd = i;
+        while (valueEnd > valueStart && statusJsonWhitespace(json[valueEnd - 1])) {
+            valueEnd--;
+        }
+        if (valueEnd <= valueStart) {
+            return -1;
+        }
+        out[count].keyOff = (uint16_t)keyStart;
+        out[count].keyLen = (uint16_t)(keyEnd - keyStart);
+        out[count].valueOff = (uint16_t)valueStart;
+        out[count].valueLen = (uint16_t)(valueEnd - valueStart);
+        count++;
+        while (i < length && statusJsonWhitespace(json[i])) {
+            i++;
+        }
+        if (i >= length) {
+            return -1;
+        }
+        if (json[i] == ',') {
+            i++;
+            continue;
+        }
+        if (json[i] == '}') {
+            return count;
+        }
+        return -1;
+    }
+    return -1;
+}
+
+static bool statusBuildPatchData(
+    const char *oldJson,
+    size_t oldLen,
+    const char *newJson,
+    size_t newLen,
+    PsramJsonBuffer *patchData,
+    bool *hasPatch
+) {
+    if (patchData == nullptr || hasPatch == nullptr) {
+        return false;
+    }
+    patchData->clear();
+    *hasPatch = false;
+    const int newCount = statusParseObjectMembers(
+        newJson,
+        newLen,
+        s_statusMembersA,
+        kStatusMaxJsonFields
+    );
+    if (newCount < 0) {
+        return false;
+    }
+    int oldCount = 0;
+    if (oldJson != nullptr && oldLen > 0) {
+        oldCount = statusParseObjectMembers(
+            oldJson,
+            oldLen,
+            s_statusMembersB,
+            kStatusMaxJsonFields
+        );
+        if (oldCount < 0) {
+            return false;
+        }
+    }
+    *patchData += "{";
+    bool any = false;
+    for (int i = 0; i < newCount; i++) {
+        const StatusMemberSpan &member = s_statusMembersA[i];
+        bool changed = true;
+        for (int j = 0; j < oldCount; j++) {
+            const StatusMemberSpan &oldMember = s_statusMembersB[j];
+            if (oldMember.keyLen != member.keyLen
+                || memcmp(oldJson + oldMember.keyOff, newJson + member.keyOff, member.keyLen) != 0) {
+                continue;
+            }
+            changed = oldMember.valueLen != member.valueLen
+                || memcmp(
+                    oldJson + oldMember.valueOff,
+                    newJson + member.valueOff,
+                    member.valueLen
+                ) != 0;
+            break;
+        }
+        if (!changed) {
+            continue;
+        }
+        if (any) {
+            *patchData += ",";
+        }
+        const size_t memberLen =
+            (size_t)member.valueOff + (size_t)member.valueLen - (size_t)member.keyOff;
+        patchData->appendBytes(newJson + member.keyOff, memberLen);
+        any = true;
+    }
+    *patchData += "}";
+    if (!patchData->ok()) {
+        return false;
+    }
+    *hasPatch = any;
+    return true;
+}
+
+static bool statusMergeJsonObjects(
+    const char *base,
+    size_t baseLen,
+    const char *overlay,
+    size_t overlayLen,
+    char **outBuf,
+    size_t *outLen
+) {
+    if (base == nullptr || overlay == nullptr || outBuf == nullptr || outLen == nullptr) {
+        return false;
+    }
+    *outBuf = nullptr;
+    *outLen = 0;
+    const int baseCount = statusParseObjectMembers(
+        base,
+        baseLen,
+        s_statusMembersA,
+        kStatusMaxJsonFields
+    );
+    const int overlayCount = statusParseObjectMembers(
+        overlay,
+        overlayLen,
+        s_statusMembersB,
+        kStatusMaxJsonFields
+    );
+    if (baseCount < 0 || overlayCount < 0) {
+        return false;
+    }
+    char *out = static_cast<char *>(malloc(baseLen + overlayLen + 4));
+    if (out == nullptr) {
+        return false;
+    }
+    size_t used = 0;
+    out[used++] = '{';
+    bool first = true;
+    for (int i = 0; i < overlayCount; i++) {
+        const StatusMemberSpan &member = s_statusMembersB[i];
+        if (!first) {
+            out[used++] = ',';
+        }
+        const size_t memberLen =
+            (size_t)member.valueOff + (size_t)member.valueLen - (size_t)member.keyOff;
+        memcpy(out + used, overlay + member.keyOff, memberLen);
+        used += memberLen;
+        first = false;
+    }
+    for (int i = 0; i < baseCount; i++) {
+        const StatusMemberSpan &member = s_statusMembersA[i];
+        bool overridden = false;
+        for (int j = 0; j < overlayCount; j++) {
+            const StatusMemberSpan &overlayMember = s_statusMembersB[j];
+            if (overlayMember.keyLen == member.keyLen
+                && memcmp(
+                    overlay + overlayMember.keyOff,
+                    base + member.keyOff,
+                    member.keyLen
+                ) == 0) {
+                overridden = true;
+                break;
+            }
+        }
+        if (overridden) {
+            continue;
+        }
+        if (!first) {
+            out[used++] = ',';
+        }
+        const size_t memberLen =
+            (size_t)member.valueOff + (size_t)member.valueLen - (size_t)member.keyOff;
+        memcpy(out + used, base + member.keyOff, memberLen);
+        used += memberLen;
+        first = false;
+    }
+    out[used++] = '}';
+    out[used] = '\0';
+    *outBuf = out;
+    *outLen = used;
+    return true;
+}
+
+static char *statusBuildEnvelope(
+    bool snapshot,
+    uint32_t seq,
+    const char *data,
+    size_t dataLen,
+    size_t *outLen
+) {
+    if (data == nullptr || dataLen == 0) {
+        return nullptr;
+    }
+    char prefix[64];
+    const int prefixLen = snprintf(
+        prefix,
+        sizeof(prefix),
+        "{\"op\":\"%s\",\"seq\":%lu,\"data\":",
+        snapshot ? "snapshot" : "patch",
+        (unsigned long)seq
+    );
+    if (prefixLen <= 0 || (size_t)prefixLen >= sizeof(prefix)) {
+        return nullptr;
+    }
+    const size_t totalLen = (size_t)prefixLen + dataLen + 1;
+    char *out = static_cast<char *>(malloc(totalLen + 1));
+    if (out == nullptr) {
+        return nullptr;
+    }
+    memcpy(out, prefix, (size_t)prefixLen);
+    memcpy(out + prefixLen, data, dataLen);
+    out[prefixLen + dataLen] = '}';
+    out[totalLen] = '\0';
+    if (outLen != nullptr) {
+        *outLen = totalLen;
+    }
+    return out;
+}
+
+static void statusWsForgetClient(int fd) {
+    if (fd < 0 || s_statusLock == nullptr) {
+        return;
+    }
+    statusLockTake();
+    StatusWsClient *client = statusFindClientLocked(fd);
+    if (client != nullptr) {
+        statusReleaseClientLocked(client);
+    }
+    statusUnlock();
+}
+
+static void statusWsClearAll(void) {
+    if (s_statusLock == nullptr) {
+        return;
+    }
+    statusLockTake();
+    for (int i = 0; i < kStatusWsClientMax; i++) {
+        statusReleaseClientLocked(&s_statusClients[i]);
+    }
+    statusUnlock();
+}
+
+static void statusWsRegister(int fd) {
+    if (fd < 0) {
+        return;
+    }
+    statusLockTake();
+    StatusWsClient *existing = statusFindClientLocked(fd);
+    if (existing == nullptr) {
+        StatusWsClient *slot = nullptr;
+        for (int i = 0; i < kStatusWsClientMax; i++) {
+            if (!s_statusClients[i].used) {
+                slot = &s_statusClients[i];
+                break;
+            }
+        }
+        if (slot == nullptr) {
+            statusUnlock();
+            statusCloseFd(fd);
+            return;
+        }
+        memset(slot, 0, sizeof(*slot));
+        slot->used = true;
+        slot->fd = fd;
+        slot->generation = s_statusNextGeneration++;
+        if (slot->generation == 0) {
+            slot->generation = s_statusNextGeneration++;
+        }
+        slot->needsSnapshot = true;
+        s_statusRefreshRequested = true;
+    }
+    statusUnlock();
+    struct timeval timeout = {};
+    timeout.tv_sec = 2;
+    timeout.tv_usec = 0;
+    (void)setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
+}
+
+static int statusWsActiveClientCount(void) {
+    if (s_statusLock == nullptr) {
+        return 0;
+    }
+    int count = 0;
+    statusLockTake();
+    for (int i = 0; i < kStatusWsClientMax; i++) {
+        StatusWsClient *client = &s_statusClients[i];
+        if (!client->used) {
+            continue;
+        }
+        if (s_server != nullptr
+            && httpd_ws_get_fd_info(s_server, client->fd) != HTTPD_WS_CLIENT_WEBSOCKET) {
+            statusReleaseClientLocked(client);
+            continue;
+        }
+        count++;
+    }
+    statusUnlock();
+    return count;
+}
+
+static bool statusWsIsTrackedFd(int fd) {
+    if (fd < 0 || s_statusLock == nullptr) {
+        return false;
+    }
+    statusLockTake();
+    const bool tracked = statusFindClientLocked(fd) != nullptr;
+    statusUnlock();
+    return tracked;
+}
+
+static void statusWebLedBegin(void) {
+    statusLockTake();
+    s_statusWebLedHolds++;
+    statusUnlock();
+    STATUS_RGB.beginWebRequest();
+}
+
+static void statusWebLedEnd(void) {
+    bool release = false;
+    statusLockTake();
+    if (s_statusWebLedHolds > 0) {
+        s_statusWebLedHolds--;
+        release = true;
+    }
+    statusUnlock();
+    if (release) {
+        STATUS_RGB.endWebRequest();
+    }
+}
+
+static void statusWebLedReleaseAll(void) {
+    uint32_t remaining = 0;
+    statusLockTake();
+    remaining = s_statusWebLedHolds;
+    s_statusWebLedHolds = 0;
+    statusUnlock();
+    for (uint32_t i = 0; i < remaining; i++) {
+        STATUS_RGB.endWebRequest();
+    }
+}
+
+static void statusWsTrySendClient(int fd, uint32_t generation);
+
+static void statusWsSendComplete(esp_err_t err, int socket, void *arg) {
+    (void)socket;
+    StatusSendArg *sendArg = static_cast<StatusSendArg *>(arg);
+    if (sendArg == nullptr) {
+        return;
+    }
+    statusWebLedEnd();
+    const int fd = sendArg->fd;
+    const uint32_t generation = sendArg->generation;
+    char *payload = sendArg->payload;
+    free(sendArg);
+    free(payload);
+    const bool failed = err != ESP_OK;
+    bool kick = false;
+    if (s_statusLock != nullptr) {
+        statusLockTake();
+        StatusWsClient *client = statusFindClientLocked(fd);
+        if (client != nullptr && client->generation == generation) {
+            client->sendInFlight = false;
+            if (failed) {
+                statusReleaseClientLocked(client);
+                statusCloseFd(fd);
+            } else if (client->pendingData != nullptr) {
+                kick = true;
+            }
+        }
+        statusUnlock();
+    }
+    if (!failed && kick) {
+        statusWsTrySendClient(fd, generation);
+    }
+}
+
+static void statusWsTrySendClient(int fd, uint32_t generation) {
+    if (s_server == nullptr) {
+        return;
+    }
+    char *payload = nullptr;
+    size_t payloadLen = 0;
+    statusLockTake();
+    StatusWsClient *client = statusFindClientLocked(fd);
+    if (client == nullptr || client->generation != generation || client->sendInFlight
+        || client->pendingData == nullptr) {
+        statusUnlock();
+        return;
+    }
+    payload = statusBuildEnvelope(
+        client->pendingIsSnapshot,
+        client->pendingSeq,
+        client->pendingData,
+        client->pendingLen,
+        &payloadLen
+    );
+    if (payload == nullptr) {
+        statusReleaseClientLocked(client);
+        statusCloseFd(fd);
+        statusUnlock();
+        return;
+    }
+    free(client->pendingData);
+    client->pendingData = nullptr;
+    client->pendingLen = 0;
+    client->pendingIsSnapshot = false;
+    client->sendInFlight = true;
+    const uint32_t clientGeneration = client->generation;
+    statusUnlock();
+    StatusSendArg *arg = static_cast<StatusSendArg *>(malloc(sizeof(StatusSendArg)));
+    if (arg == nullptr) {
+        free(payload);
+        statusLockTake();
+        client = statusFindClientLocked(fd);
+        if (client != nullptr && client->generation == clientGeneration) {
+            statusReleaseClientLocked(client);
+            statusCloseFd(fd);
+        }
+        statusUnlock();
+        return;
+    }
+    arg->fd = fd;
+    arg->generation = clientGeneration;
+    arg->payload = payload;
+    httpd_ws_frame_t frame = {};
+    frame.final = true;
+    frame.fragmented = false;
+    frame.type = HTTPD_WS_TYPE_TEXT;
+    frame.payload = reinterpret_cast<uint8_t *>(payload);
+    frame.len = payloadLen;
+    statusWebLedBegin();
+    const esp_err_t err = httpd_ws_send_data_async(
+        s_server,
+        fd,
+        &frame,
+        statusWsSendComplete,
+        arg
+    );
+    if (err != ESP_OK) {
+        statusWebLedEnd();
+        free(arg);
+        free(payload);
+        statusLockTake();
+        client = statusFindClientLocked(fd);
+        if (client != nullptr && client->generation == clientGeneration) {
+            statusReleaseClientLocked(client);
+            statusCloseFd(fd);
+        }
+        statusUnlock();
+    }
+}
+
+static bool hostHttpStatusCopyCached(PsramJsonBuffer *out) {
+    if (out == nullptr) {
+        return false;
+    }
+    const uint32_t nowMs = hostHttpNowMs();
+    statusLockTake();
+    if (s_statusSnapshot == nullptr || s_statusSnapshotLen == 0) {
+        s_statusRefreshRequested = true;
+        statusUnlock();
+        return false;
+    }
+    if ((uint32_t)(nowMs - s_statusSnapshotMs) >= kStatusCompatStaleMs) {
+        s_statusRefreshRequested = true;
+    }
+    out->clear();
+    out->requireExternalMemory();
+    const bool ok = out->reserve(s_statusSnapshotLen + 1)
+        && out->appendBytes(s_statusSnapshot, s_statusSnapshotLen);
+    statusUnlock();
+    return ok;
+}
+
+static void hostHttpStatusPrimeCache(void) {
+    if (s_statusSnapshot != nullptr) {
+        return;
+    }
+    PsramJsonBuffer json;
+    if (!hostProductBuildGatewayStatusJson(&json) || !json.ok()) {
+        return;
+    }
+    size_t length = 0;
+    char *snapshot = json.detach(&length);
+    if (snapshot == nullptr || length == 0) {
+        free(snapshot);
+        return;
+    }
+    const uint32_t nowMs = hostHttpNowMs();
+    statusLockTake();
+    if (s_statusSnapshot == nullptr) {
+        s_statusSnapshot = snapshot;
+        s_statusSnapshotLen = length;
+        s_statusSnapshotMs = nowMs;
+        s_statusSeq = 1;
+        s_statusRefreshRequested = false;
+        s_statusInitialRefreshPending = true;
+        snapshot = nullptr;
+    }
+    statusUnlock();
+    free(snapshot);
+}
+#endif
+
+#if !CONFIG_HTTPD_WS_SUPPORT
+static void statusWsClearAll(void) {
+}
+
+static void statusWsForgetClient(int fd) {
+    (void)fd;
+}
+
+static int statusWsActiveClientCount(void) {
+    return 0;
+}
+
+static bool hostHttpStatusCopyCached(PsramJsonBuffer *out) {
+    return hostProductBuildGatewayStatusJson(out);
+}
+
+static void hostHttpStatusPrimeCache(void) {
+}
+#endif
+
+void hostHttpStatusServiceTick(void) {
+#if CONFIG_HTTPD_WS_SUPPORT
+    if (s_server == nullptr || s_statusLock == nullptr) {
+        return;
+    }
+    const uint32_t nowMs = hostHttpNowMs();
+    bool hasClients = false;
+    bool anyNeedSnapshot = false;
+    bool refreshRequested = false;
+    statusLockTake();
+    for (int i = 0; i < kStatusWsClientMax; i++) {
+        if (!s_statusClients[i].used) {
+            continue;
+        }
+        hasClients = true;
+        if (s_statusClients[i].needsSnapshot) {
+            anyNeedSnapshot = true;
+        }
+    }
+    refreshRequested = s_statusRefreshRequested;
+    const bool initialRefreshPending = s_statusInitialRefreshPending;
+    const bool snapshotMissing = s_statusSnapshot == nullptr;
+    const uint32_t snapshotAge = snapshotMissing
+        ? 0xFFFFFFFFu
+        : (uint32_t)(nowMs - s_statusSnapshotMs);
+    const bool due = snapshotMissing || initialRefreshPending || refreshRequested
+        || anyNeedSnapshot || (hasClients && snapshotAge >= kStatusServiceIntervalMs);
+    if (!due) {
+        statusUnlock();
+        return;
+    }
+    s_statusRefreshRequested = false;
+    char *diffBase = s_statusSnapshot;
+    const size_t diffBaseLen = s_statusSnapshotLen;
+    statusUnlock();
+
+    PsramJsonBuffer next;
+    if (!hostProductBuildGatewayStatusJson(&next) || !next.ok()) {
+        statusLockTake();
+        s_statusRefreshRequested = true;
+        statusUnlock();
+        ESP_LOGW(kLogTag, "status service snapshot build failed");
+        return;
+    }
+    size_t nextLen = 0;
+    char *nextStr = next.detach(&nextLen);
+    if (nextStr == nullptr || nextLen == 0) {
+        free(nextStr);
+        statusLockTake();
+        s_statusRefreshRequested = true;
+        statusUnlock();
+        return;
+    }
+
+    PsramJsonBuffer patchData;
+    bool hasPatch = false;
+    if (diffBase != nullptr && diffBaseLen > 0) {
+        if (!statusBuildPatchData(diffBase, diffBaseLen, nextStr, nextLen, &patchData, &hasPatch)) {
+            hasPatch = false;
+        }
+    }
+
+    int kickFds[kStatusWsClientMax];
+    uint32_t kickGens[kStatusWsClientMax];
+    int kickCount = 0;
+    int failFds[kStatusWsClientMax];
+    int failCount = 0;
+    char *oldSnapshot = nullptr;
+
+    statusLockTake();
+    oldSnapshot = s_statusSnapshot;
+    s_statusSnapshot = nextStr;
+    s_statusSnapshotLen = nextLen;
+    s_statusSnapshotMs = nowMs;
+    s_statusInitialRefreshPending = false;
+    s_statusSeq++;
+    const uint32_t seq = s_statusSeq;
+    for (int i = 0; i < kStatusWsClientMax; i++) {
+        StatusWsClient *client = &s_statusClients[i];
+        if (!client->used) {
+            continue;
+        }
+        bool prepareFailed = false;
+        if (client->needsSnapshot) {
+            if (!statusSetPendingLocked(client, true, seq, nextStr, nextLen)) {
+                prepareFailed = true;
+            } else {
+                client->needsSnapshot = false;
+            }
+        } else if (hasPatch) {
+            if (client->pendingIsSnapshot) {
+                if (!statusSetPendingLocked(client, true, seq, nextStr, nextLen)) {
+                    prepareFailed = true;
+                }
+            } else if (client->pendingData != nullptr) {
+                char *merged = nullptr;
+                size_t mergedLen = 0;
+                if (statusMergeJsonObjects(
+                        client->pendingData,
+                        client->pendingLen,
+                        patchData.c_str(),
+                        patchData.length(),
+                        &merged,
+                        &mergedLen)) {
+                    free(client->pendingData);
+                    client->pendingData = merged;
+                    client->pendingLen = mergedLen;
+                    client->pendingSeq = seq;
+                } else if (!statusSetPendingLocked(client, true, seq, nextStr, nextLen)) {
+                    prepareFailed = true;
+                }
+            } else if (!statusSetPendingLocked(
+                           client,
+                           false,
+                           seq,
+                           patchData.c_str(),
+                           patchData.length())) {
+                prepareFailed = true;
+            }
+        }
+        if (prepareFailed) {
+            failFds[failCount++] = client->fd;
+            statusReleaseClientLocked(client);
+            continue;
+        }
+        if (client->pendingData != nullptr && !client->sendInFlight
+            && kickCount < kStatusWsClientMax) {
+            kickFds[kickCount] = client->fd;
+            kickGens[kickCount] = client->generation;
+            kickCount++;
+        }
+    }
+    statusUnlock();
+
+    free(oldSnapshot);
+    for (int i = 0; i < failCount; i++) {
+        statusCloseFd(failFds[i]);
+    }
+    for (int i = 0; i < kickCount; i++) {
+        statusWsTrySendClient(kickFds[i], kickGens[i]);
+    }
+#endif
 }
 
 static void hostHttpSendDeviceUpsertBatch(const uint8_t ieeeBatch[][8], int count) {
@@ -674,7 +1611,7 @@ static esp_err_t handleAuthLogoutPost(httpd_req_t *request) {
 
 static esp_err_t handleGatewayStatusGet(httpd_req_t *request) {
     PsramJsonBuffer json;
-    if (!hostProductBuildGatewayStatusJson(&json) || !json.ok()) {
+    if (!hostHttpStatusCopyCached(&json) || !json.ok()) {
         hostLogJsonAllocOom("gateway_status");
         httpd_resp_set_status(request, "507 Insufficient Storage");
         return httpd_resp_send(request, "Out of memory", HTTPD_RESP_USE_STRLEN);
@@ -824,6 +1761,11 @@ static void classifyWebConnection(int fd, char *kindOut, size_t kindSize, char *
         snprintf(routeOut, routeSize, "/ws/interconnect");
         return;
     }
+    if (statusWsIsTrackedFd(fd)) {
+        snprintf(kindOut, kindSize, "websocket");
+        snprintf(routeOut, routeSize, "/ws/status");
+        return;
+    }
     if (s_server != nullptr && httpd_ws_get_fd_info(s_server, fd) == HTTPD_WS_CLIENT_WEBSOCKET) {
         snprintf(kindOut, kindSize, "websocket");
         snprintf(routeOut, routeSize, "/ws/other");
@@ -888,6 +1830,7 @@ static esp_err_t handleWebConnectionsGet(httpd_req_t *request) {
         pruneTrackedWsClients(s_deviceWsFds, &s_deviceWsCount);
         pruneTrackedWsClients(s_consoleWsFds, &s_consoleWsCount);
         pruneTrackedWsClients(s_interconnectWsFds, &s_interconnectWsCount);
+        (void)statusWsActiveClientCount();
 #endif
         int clientFds[kWebConnectionListCap];
         size_t clientCount = kWebConnectionListCap;
@@ -981,6 +1924,7 @@ enum LiveWsKind : uintptr_t {
     LiveWsDevices = 1,
     LiveWsConsoles = 2,
     LiveWsInterconnect = 3,
+    LiveWsStatus = 4,
 };
 
 static void rememberLiveWsByKind(LiveWsKind kind, int fd) {
@@ -990,6 +1934,8 @@ static void rememberLiveWsByKind(LiveWsKind kind, int fd) {
         rememberWsClient(s_consoleWsFds, &s_consoleWsCount, fd);
     } else if (kind == LiveWsInterconnect) {
         rememberWsClient(s_interconnectWsFds, &s_interconnectWsCount, fd);
+    } else if (kind == LiveWsStatus) {
+        statusWsRegister(fd);
     }
 }
 
@@ -1000,6 +1946,8 @@ static void forgetLiveWsByKind(LiveWsKind kind, int fd) {
         forgetWsClient(s_consoleWsFds, &s_consoleWsCount, fd);
     } else if (kind == LiveWsInterconnect) {
         forgetWsClient(s_interconnectWsFds, &s_interconnectWsCount, fd);
+    } else if (kind == LiveWsStatus) {
+        statusWsForgetClient(fd);
     }
 }
 
@@ -1009,6 +1957,7 @@ static esp_err_t liveWsPostHandshake(httpd_req_t *request) {
     if (request == nullptr) {
         return ESP_OK;
     }
+    WebActivityLedHold webLed;
     const LiveWsKind kind = static_cast<LiveWsKind>(reinterpret_cast<uintptr_t>(request->user_ctx));
     rememberLiveWsByKind(kind, httpd_req_to_sockfd(request));
     return ESP_OK;
@@ -1017,6 +1966,7 @@ static esp_err_t liveWsPostHandshake(httpd_req_t *request) {
 
 // Live sockets: UI sends {"op":"ping"}; reply {"op":"pong"}. /ws/devices also gets upserts.
 static esp_err_t handleLiveWebSocket(httpd_req_t *request) {
+    WebActivityLedHold webLed;
     const LiveWsKind kind = static_cast<LiveWsKind>(reinterpret_cast<uintptr_t>(request->user_ctx));
     const int fd = httpd_req_to_sockfd(request);
 
@@ -1134,6 +2084,7 @@ static bool startServerOnce(void) {
     registerWebSocket(s_server, "/ws/devices", LiveWsDevices);
     registerWebSocket(s_server, "/ws/consoles", LiveWsConsoles);
     registerWebSocket(s_server, "/ws/interconnect", LiveWsInterconnect);
+    registerWebSocket(s_server, "/ws/status", LiveWsStatus);
 #endif
 
     ESP_LOGI(kLogTag, "HTTP console listening on port %d", kListenPort);
@@ -1143,6 +2094,10 @@ static bool startServerOnce(void) {
 bool hostHttpBegin(void) {
     hostAuthBegin();
     hostHttpEnsureDeviceLiveFlushTimer();
+#if CONFIG_HTTPD_WS_SUPPORT
+    statusEnsureLock();
+    hostHttpStatusPrimeCache();
+#endif
     return startServerOnce();
 }
 
@@ -1153,6 +2108,9 @@ void hostHttpEnd(void) {
     }
     clearDeviceWsClients();
     httpd_stop(s_server);
+#if CONFIG_HTTPD_WS_SUPPORT
+    statusWebLedReleaseAll();
+#endif
     s_server = nullptr;
     ESP_LOGI(kLogTag, "HTTP console stopped");
 }
@@ -1269,7 +2227,9 @@ int hostHttpActiveWebSocketCount(void) {
     pruneTrackedWsClients(s_deviceWsFds, &s_deviceWsCount);
     pruneTrackedWsClients(s_consoleWsFds, &s_consoleWsCount);
     pruneTrackedWsClients(s_interconnectWsFds, &s_interconnectWsCount);
-    const int trackedLiveWs = s_deviceWsCount + s_consoleWsCount + s_interconnectWsCount;
+    const int statusWsCount = statusWsActiveClientCount();
+    const int trackedLiveWs =
+        s_deviceWsCount + s_consoleWsCount + s_interconnectWsCount + statusWsCount;
 
     // httpd_get_client_list + httpd_ws_get_fd_info is the transport view. Our
     // post-handshake tables are the route view (devices/consoles/interconnect).
@@ -1300,6 +2260,7 @@ int hostHttpActiveConnectionCount(void) {
     pruneTrackedWsClients(s_deviceWsFds, &s_deviceWsCount);
     pruneTrackedWsClients(s_consoleWsFds, &s_consoleWsCount);
     pruneTrackedWsClients(s_interconnectWsFds, &s_interconnectWsCount);
+    (void)statusWsActiveClientCount();
     static constexpr size_t kClientFdCap = 55;
     int clientFds[kClientFdCap];
     size_t clientCount = kClientFdCap;
