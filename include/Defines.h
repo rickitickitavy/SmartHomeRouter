@@ -52,10 +52,10 @@
 
 // One host version string per SoC: bump the shared MAJOR.MINOR.BUILD in both.
 // Prefix is only S3- or P4- (no separate CORE macro).
-#define FIRMWARE_VERSION_HOST "S3-5.1.25"
+#define FIRMWARE_VERSION_HOST "S3-5.1.28"
 #if defined(BOARD_HOST_P4)
 #undef FIRMWARE_VERSION_HOST
-#define FIRMWARE_VERSION_HOST "P4-5.1.25"
+#define FIRMWARE_VERSION_HOST "P4-5.1.28"
 #endif
 #define FIRMWARE_VERSION_SLAVE "5.0.41"
 
@@ -188,7 +188,8 @@
 #define USER_NAME_MAX 32
 #define USER_PASSWORD_SALT_LEN 16
 #define USER_PASSWORD_HASH_LEN 32
-#define AUTH_SESSION_MAX 8
+// 64 bytes per session slot; 32 slots = 2 KiB static internal RAM.
+#define AUTH_SESSION_MAX 32
 #define AUTH_SESSION_TOKEN_LEN 16
 #define AUTH_ADMIN_IDLE_MS 600000UL
 #define AUTH_SESSION_MS 43200000UL

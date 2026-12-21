@@ -1586,7 +1586,7 @@ void WebConsole::handleAuthLogoutPost(AsyncWebServerRequest *request) {
 
 void WebConsole::handleAuthMeGet(AsyncWebServerRequest *request) {
     const UserRecord *user = nullptr;
-    if (!requireUser(request, &user, false)) {
+    if (!requireUser(request, &user, true)) {
         return;
     }
     PsramJsonBuffer json;

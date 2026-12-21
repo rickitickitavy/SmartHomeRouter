@@ -619,7 +619,7 @@ static esp_err_t handleAuthMeGet(httpd_req_t *request) {
 
     char userName[USER_NAME_MAX] = {};
     bool isAdmin = false;
-    const bool ok = hostAuthSessionUser(cookieHeader, userName, sizeof(userName), &isAdmin, false);
+    const bool ok = hostAuthSessionUser(cookieHeader, userName, sizeof(userName), &isAdmin, true);
     free(cookieHeader);
     if (!ok) {
         httpd_resp_set_status(request, "401 Unauthorized");
