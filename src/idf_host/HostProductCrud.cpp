@@ -1856,6 +1856,8 @@ static PsramJsonBuffer buildFullBackupSettingsJson(
 #endif
     json += ",\"lowMemoryThresholdKb\":";
     appendNumber(json, settingsManager->lowMemoryThresholdKb());
+    json += ",\"statusBroadcastMinIntervalMs\":";
+    appendNumber(json, settingsManager->statusBroadcastMinIntervalMs());
     json += ",\"timeZoneUtcOffsetMin\":";
     json += String((int)settingsManager->timeZoneUtcOffsetMin());
     json += "},\"ui\":{\"theme\":\"light\"},\"devices\":";

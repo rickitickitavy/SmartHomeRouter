@@ -126,6 +126,7 @@ void SettingsManager::applyDefaults() {
     setHistorySdBackupIntervalMin(DEFAULT_HISTORY_SD_BACKUP_INTERVAL_MIN);
     setLowMemoryThresholdKb(DEFAULT_LOW_MEMORY_THRESHOLD_KB);
     setWsBroadcastRateLimitMs(DEFAULT_WS_BROADCAST_RATE_LIMIT_MS);
+    setStatusBroadcastMinIntervalMs(DEFAULT_STATUS_BROADCAST_MIN_INTERVAL_MS);
 }
 
 void SettingsManager::applyEmailDefaults() {
@@ -735,6 +736,36 @@ void SettingsManager::setWsBroadcastRateLimitMs(uint16_t intervalMs) {
     intervalMs = clampWsBroadcastRateLimitMs(intervalMs);
     memcpy(
         settings.reserved + WS_BROADCAST_RATE_LIMIT_MS_RESERVED_OFFSET,
+        &intervalMs,
+        sizeof(intervalMs)
+    );
+}
+
+uint16_t SettingsManager::clampStatusBroadcastMinIntervalMs(uint16_t intervalMs) {
+    if (intervalMs < STATUS_BROADCAST_MIN_INTERVAL_MS_MIN
+        || intervalMs > STATUS_BROADCAST_MIN_INTERVAL_MS_MAX) {
+        return DEFAULT_STATUS_BROADCAST_MIN_INTERVAL_MS;
+    }
+    return intervalMs;
+}
+
+uint16_t SettingsManager::statusBroadcastMinIntervalMs() const {
+    uint16_t intervalMs = 0;
+    memcpy(
+        &intervalMs,
+        settings.reserved + STATUS_BROADCAST_MIN_INTERVAL_MS_RESERVED_OFFSET,
+        sizeof(intervalMs)
+    );
+    if (intervalMs == 0 || intervalMs == 0xFFFFu) {
+        return DEFAULT_STATUS_BROADCAST_MIN_INTERVAL_MS;
+    }
+    return clampStatusBroadcastMinIntervalMs(intervalMs);
+}
+
+void SettingsManager::setStatusBroadcastMinIntervalMs(uint16_t intervalMs) {
+    intervalMs = clampStatusBroadcastMinIntervalMs(intervalMs);
+    memcpy(
+        settings.reserved + STATUS_BROADCAST_MIN_INTERVAL_MS_RESERVED_OFFSET,
         &intervalMs,
         sizeof(intervalMs)
     );

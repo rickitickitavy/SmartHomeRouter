@@ -722,6 +722,20 @@ static bool applyHardwareJson(const char *json, String *errorText) {
         );
         s_settings->setWsBroadcastRateLimitMs((uint16_t)clampedWsBroadcastRateLimitMs);
     }
+    int statusBroadcastMinIntervalMs = s_settings->statusBroadcastMinIntervalMs();
+    if (extractJsonInt(json, "statusBroadcastMinIntervalMs", statusBroadcastMinIntervalMs)) {
+        const int clampedStatusInterval = clampSignedToRange(
+            statusBroadcastMinIntervalMs,
+            STATUS_BROADCAST_MIN_INTERVAL_MS_MIN,
+            STATUS_BROADCAST_MIN_INTERVAL_MS_MAX
+        );
+        logHardwareFieldClamp(
+            "statusBroadcastMinIntervalMs",
+            statusBroadcastMinIntervalMs,
+            clampedStatusInterval
+        );
+        s_settings->setStatusBroadcastMinIntervalMs((uint16_t)clampedStatusInterval);
+    }
     int timeZoneUtcOffsetMin = s_settings->timeZoneUtcOffsetMin();
     if (extractJsonInt(json, "timeZoneUtcOffsetMin", timeZoneUtcOffsetMin)) {
         const int16_t clampedTimeZone =
@@ -1210,6 +1224,9 @@ static esp_err_t handleSettingsExportGet(httpd_req_t *request) {
     json += number;
     json += ",\"wsBroadcastRateLimitMs\":";
     snprintf(number, sizeof(number), "%u", (unsigned)s_settings->wsBroadcastRateLimitMs());
+    json += number;
+    json += ",\"statusBroadcastMinIntervalMs\":";
+    snprintf(number, sizeof(number), "%u", (unsigned)s_settings->statusBroadcastMinIntervalMs());
     json += number;
     json += ",\"timeZoneUtcOffsetMin\":";
     snprintf(number, sizeof(number), "%d", (int)s_settings->timeZoneUtcOffsetMin());
@@ -2043,6 +2060,9 @@ static esp_err_t handleHardwareGet(httpd_req_t *request) {
     json += ",\"wsBroadcastRateLimitMs\":";
     snprintf(digits, sizeof(digits), "%u", (unsigned)s_settings->wsBroadcastRateLimitMs());
     json += digits;
+    json += ",\"statusBroadcastMinIntervalMs\":";
+    snprintf(digits, sizeof(digits), "%u", (unsigned)s_settings->statusBroadcastMinIntervalMs());
+    json += digits;
     json += ",\"timeZoneUtcOffsetMin\":";
     snprintf(digits, sizeof(digits), "%d", (int)s_settings->timeZoneUtcOffsetMin());
     json += digits;
@@ -2102,6 +2122,7 @@ static esp_err_t handleHardwarePost(httpd_req_t *request) {
     int historySdBackupIntervalMin = s_settings->historySdBackupIntervalMin();
     int lowMemoryThresholdKb = s_settings->lowMemoryThresholdKb();
     int wsBroadcastRateLimitMs = s_settings->wsBroadcastRateLimitMs();
+    int statusBroadcastMinIntervalMs = s_settings->statusBroadcastMinIntervalMs();
     const bool haveHistoryDays = extractJsonInt(body.c_str(), "historyMaxStoreDays", historyMaxStoreDays);
     const bool haveHistorySweep =
         extractJsonInt(body.c_str(), "historySweepIntervalMin", historySweepIntervalMin);
@@ -2119,6 +2140,11 @@ static esp_err_t handleHardwarePost(httpd_req_t *request) {
         extractJsonInt(body.c_str(), "lowMemoryThresholdKb", lowMemoryThresholdKb);
     const bool haveWsBroadcastRateLimitMs =
         extractJsonInt(body.c_str(), "wsBroadcastRateLimitMs", wsBroadcastRateLimitMs);
+    const bool haveStatusBroadcastMinIntervalMs = extractJsonInt(
+        body.c_str(),
+        "statusBroadcastMinIntervalMs",
+        statusBroadcastMinIntervalMs
+    );
     int timeZoneUtcOffsetMin = s_settings->timeZoneUtcOffsetMin();
     const bool isExtenderRole =
         s_interconnect != nullptr && s_interconnect->settings().role == InterconnectRoleExtender;
@@ -2180,6 +2206,16 @@ static esp_err_t handleHardwarePost(httpd_req_t *request) {
             "wsBroadcastRateLimitMs must be 11-3000"
         );
     }
+    if (haveStatusBroadcastMinIntervalMs
+        && (statusBroadcastMinIntervalMs < STATUS_BROADCAST_MIN_INTERVAL_MS_MIN
+            || statusBroadcastMinIntervalMs > STATUS_BROADCAST_MIN_INTERVAL_MS_MAX)) {
+        return sendText(
+            request,
+            "400 Bad Request",
+            "text/plain",
+            "statusBroadcastMinIntervalMs must be 100-10000"
+        );
+    }
 
     s_settings->setSpiSpeedHz(clamped);
     s_settings->setRfUpdateSpiSpeedHz(rfUpdateClamped);
@@ -2216,6 +2252,9 @@ static esp_err_t handleHardwarePost(httpd_req_t *request) {
     }
     if (haveWsBroadcastRateLimitMs) {
         s_settings->setWsBroadcastRateLimitMs((uint16_t)wsBroadcastRateLimitMs);
+    }
+    if (haveStatusBroadcastMinIntervalMs) {
+        s_settings->setStatusBroadcastMinIntervalMs((uint16_t)statusBroadcastMinIntervalMs);
     }
     if (haveTimeZoneUtcOffsetMin) {
         s_settings->setTimeZoneUtcOffsetMin(
