@@ -63,7 +63,7 @@ reactivate the previous service.
 
 #### Scenario: Successful update preserves state
 - **WHEN** an update completes and passes health checks on an existing cloud
-- **THEN** accounts, users, routers, join codes, remembered proofs, and cached router state remain available after restart
+- **THEN** accounts, users, routers, join codes, user-router access lists, and cached router state remain available after restart
 
 #### Scenario: Failed health check rolls back
 - **WHEN** a new release fails its health check after activation

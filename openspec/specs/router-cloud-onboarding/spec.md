@@ -222,25 +222,24 @@ outbound tunnel. Joining grants no VPS access and no cloud-management rights.
 - **WHEN** the cloud URL presents an untrusted, mismatched, or expired certificate
 - **THEN** the router does not redeem the join code and reports a TLS error
 
-### Requirement: Join code enforces account rights and router limits
-The cloud SHALL create and accept join codes only for an active account and an unlocked
-cloud user with router-add rights and remaining router quota (`max routers`). A join code
-SHALL expire and be redeemable once. On redemption the cloud SHALL enforce the user's limit
-atomically and reject expired, used, locked, or over-limit codes with clear errors. Failed
-redemption SHALL add no router and SHALL leave the router's prior cloud configuration
-unchanged.
+### Requirement: Join code enforces account rights, router limits, and unique name
+The cloud SHALL create and accept join codes only for an active unblocked account and an
+unlocked user with router-add rights and room under user `max routers` and account routers
+limit. Join codes SHALL expire and be redeemable once. Redemption SHALL atomically enforce
+both limits and a unique URL-safe router name, reject expired/used/locked/blocked/
+colliding/over-limit codes, add no router, and leave prior router cloud config unchanged.
 
 #### Scenario: Router added within limit
-- **WHEN** an unlocked account user below their max-router limit creates and redeems a join code
-- **THEN** the cloud adds the router to that account and returns its router id and enrollment secret
+- **WHEN** an unlocked account user below both max-router limits creates and redeems a join code with a unique URL-safe router name
+- **THEN** the cloud adds the router to that account, grants the user access, and returns its router id and enrollment secret
 
 #### Scenario: Over-limit code rejected
-- **WHEN** the user's router count has reached the preset max routers or another redemption consumes the last slot
-- **THEN** the cloud rejects the code and adds no router
+- **WHEN** the user reached `max routers`, the account reached its routers limit, or another redemption consumes the last slot
+- **THEN** the cloud rejects the code atomically and adds no router
 
-#### Scenario: Expired or used code rejected
-- **WHEN** a join code is expired, already redeemed, or belongs to a locked user/account
-- **THEN** the cloud rejects the code with a clear error
+#### Scenario: Expired, used, or blocked code rejected
+- **WHEN** a join code is expired, already redeemed, or belongs to a locked user, blocked account, or colliding router name
+- **THEN** the cloud rejects the code with a clear error and exposes no account data
 
 #### Scenario: Failed join keeps prior cloud config
 - **WHEN** join redemption fails while the router already has a cloud connection configured
