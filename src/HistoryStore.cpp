@@ -23,11 +23,13 @@ constexpr size_t kReportableValueTextMaxChars = kHistoryValueTextMaxChars;
 #include <esp_heap_caps.h>
 #endif
 
+#include <ctype.h>
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <time.h>
 
 namespace {
@@ -228,6 +230,39 @@ bool floatChangedBeyond(float previous, float next, float epsilon) {
 
 } // namespace
 
+HistoryBinaryState historyClassifyBinaryToken(const char *value) {
+    if (value == nullptr) {
+        return HistoryBinaryUnknown;
+    }
+    const char *start = value;
+    while (*start != '\0' && isspace((unsigned char)*start)) {
+        start++;
+    }
+    const char *end = start + strlen(start);
+    while (end > start && isspace((unsigned char)*(end - 1))) {
+        end--;
+    }
+    const size_t length = (size_t)(end - start);
+    if (length == 0) {
+        return HistoryBinaryUnknown;
+    }
+    char token[kHistoryValueTextMaxLen];
+    const size_t copyLen = length < sizeof(token) - 1 ? length : sizeof(token) - 1;
+    memcpy(token, start, copyLen);
+    token[copyLen] = '\0';
+    if (strcasecmp(token, "on") == 0 || strcasecmp(token, "open") == 0
+        || strcasecmp(token, "true") == 0 || strcasecmp(token, "leak") == 0
+        || strcmp(token, "1") == 0) {
+        return HistoryBinaryOn;
+    }
+    if (strcasecmp(token, "off") == 0 || strcasecmp(token, "closed") == 0
+        || strcasecmp(token, "false") == 0 || strcasecmp(token, "dry") == 0
+        || strcmp(token, "0") == 0) {
+        return HistoryBinaryOff;
+    }
+    return HistoryBinaryUnknown;
+}
+
 HistoryStore::HistoryStore() = default;
 
 #if defined(HISTORY_STORE_UNIT_TEST)
@@ -409,16 +444,11 @@ void historyNoteMainStateValue(
         store->noteFloat(key, numericValue, entry->historyEpsilon, HistoryValueFloat);
         return;
     }
-    const bool asOn =
-        strcasecmp(valueText, "on") == 0 || strcasecmp(valueText, "ON") == 0
-        || strcmp(valueText, "1") == 0;
-    const bool asOff =
-        strcasecmp(valueText, "off") == 0 || strcasecmp(valueText, "OFF") == 0
-        || strcmp(valueText, "0") == 0;
-    if (!asOn && !asOff) {
+    const HistoryBinaryState binaryState = historyClassifyBinaryToken(valueText);
+    if (binaryState == HistoryBinaryUnknown) {
         return;
     }
-    store->noteBool(key, asOn);
+    store->noteBool(key, binaryState == HistoryBinaryOn);
 }
 #endif // !HISTORY_STORE_UNIT_TEST
 
@@ -1584,6 +1614,212 @@ bool HistoryStore::queryString(
         beforeCount,
         afterCount
     );
+}
+
+bool HistoryStore::queryBinarySummary(
+    const HistorySeriesKey &key,
+    uint32_t fromEpoch2010,
+    uint32_t toEpoch2010,
+    bool hasThreshold,
+    float threshold,
+    HistoryBinarySummary *outSummary
+) const {
+    if (outSummary == nullptr) {
+        return false;
+    }
+    outSummary->valid = false;
+    outSummary->onSeconds = 0;
+    outSummary->offSeconds = 0;
+    if (fromEpoch2010 > toEpoch2010) {
+        return true;
+    }
+    const SeriesRuntime *runtime = findSeries(key);
+    if (runtime == nullptr || !runtime->used) {
+        return true;
+    }
+    if ((runtime->valueType == HistoryValueFloat || runtime->valueType == HistoryValueInt)
+        && (!hasThreshold || !isfinite(threshold))) {
+        return true;
+    }
+    const EntryHeader *header = (const EntryHeader *)runtime->entryBytes;
+    const PageRecord *records =
+        (const PageRecord *)(runtime->entryBytes + HISTORY_ENTRY_HEADER_BYTES);
+    const uint16_t pageCountLocal = entryPageCount(runtime);
+    if (pageCountLocal == 0) {
+        return true;
+    }
+
+    auto decodeState = [&](const uint8_t *valueBytes, uint8_t blockLength, HistoryBinaryState &stateOut) {
+        if (runtime->valueType == HistoryValueBool) {
+            if (blockLength < 1) {
+                stateOut = HistoryBinaryUnknown;
+                return;
+            }
+            stateOut = valueBytes[0] != 0 ? HistoryBinaryOn : HistoryBinaryOff;
+            return;
+        }
+        if (runtime->valueType == HistoryValueString) {
+            char token[kHistoryValueTextMaxLen];
+            memset(token, 0, sizeof(token));
+            const size_t copyLen = blockLength < kHistoryValueTextMaxChars
+                ? (size_t)blockLength
+                : kHistoryValueTextMaxChars;
+            memcpy(token, valueBytes, copyLen);
+            stateOut = historyClassifyBinaryToken(token);
+            return;
+        }
+        if (runtime->valueType == HistoryValueFloat) {
+            if (blockLength < sizeof(float)) {
+                stateOut = HistoryBinaryUnknown;
+                return;
+            }
+            float value = 0.0f;
+            memcpy(&value, valueBytes, sizeof(value));
+            if (!isfinite(value)) {
+                stateOut = HistoryBinaryOff;
+                return;
+            }
+            stateOut = (double)value >= (double)threshold
+                ? HistoryBinaryOn
+                : HistoryBinaryOff;
+            return;
+        }
+        if (runtime->valueType == HistoryValueInt) {
+            if (blockLength < sizeof(int32_t)) {
+                stateOut = HistoryBinaryUnknown;
+                return;
+            }
+            int32_t value = 0;
+            memcpy(&value, valueBytes, sizeof(value));
+            stateOut = (double)value >= (double)threshold
+                ? HistoryBinaryOn
+                : HistoryBinaryOff;
+            return;
+        }
+        stateOut = HistoryBinaryUnknown;
+    };
+
+    auto addDuration = [&](bool on, uint32_t start, uint32_t end) {
+        if (end <= start) {
+            return;
+        }
+        const uint64_t seconds = (uint64_t)(end - start);
+        if (on) {
+            outSummary->onSeconds += seconds;
+        } else {
+            outSummary->offSeconds += seconds;
+        }
+    };
+
+    bool seedSeen = false;
+    bool seedInvalid = false;
+    bool seedOn = false;
+    bool sawInRange = false;
+    bool invalid = false;
+    bool haveState = false;
+    bool currentOn = false;
+    uint32_t currentStart = fromEpoch2010;
+
+    uint16_t pageIndex = header->oldestIndex;
+    for (uint16_t seen = 0; seen < pageCountLocal && !invalid; seen++) {
+        const PageRecord &record = records[pageIndex];
+        if (record.pageSlot != 0xFFFFFFFFu && record.pageSlot < pageCount) {
+            const uint8_t *page = pagePtr((uint16_t)record.pageSlot);
+            if (page != nullptr) {
+                const PageHeader *pageHeader = (const PageHeader *)page;
+                const uint8_t blockLength = pageHeader->blockLength;
+                if (blockLength != 0 && blockLength <= kReportableValueTextMaxChars) {
+                    const uint16_t recordBytes = (uint16_t)(4u + blockLength);
+                    const uint16_t maxRecords =
+                        (uint16_t)((HISTORY_PAGE_BYTES - sizeof(PageHeader)) / recordBytes);
+                    const uint16_t safeCount = pageHeader->recordsCount > maxRecords
+                        ? maxRecords
+                        : pageHeader->recordsCount;
+                    for (uint16_t recordIndex = 0; recordIndex < safeCount; recordIndex++) {
+                        const uint8_t *recordPtr =
+                            page + sizeof(PageHeader) + (size_t)recordIndex * recordBytes;
+                        uint32_t epoch2010 = 0;
+                        memcpy(&epoch2010, recordPtr, 4);
+                        if (epoch2010 > toEpoch2010) {
+                            continue;
+                        }
+                        HistoryBinaryState state = HistoryBinaryUnknown;
+                        decodeState(recordPtr + 4, blockLength, state);
+                        if (epoch2010 < fromEpoch2010) {
+                            seedSeen = true;
+                            if (state == HistoryBinaryUnknown) {
+                                seedInvalid = true;
+                            } else {
+                                seedInvalid = false;
+                                seedOn = state == HistoryBinaryOn;
+                            }
+                            continue;
+                        }
+                        if (state == HistoryBinaryUnknown) {
+                            invalid = true;
+                            break;
+                        }
+                        if (!sawInRange) {
+                            sawInRange = true;
+                            if (epoch2010 > fromEpoch2010 && seedSeen) {
+                                if (seedInvalid) {
+                                    invalid = true;
+                                    break;
+                                }
+                                haveState = true;
+                                currentOn = seedOn;
+                                currentStart = fromEpoch2010;
+                            } else if (epoch2010 == fromEpoch2010) {
+                                haveState = true;
+                                currentOn = state == HistoryBinaryOn;
+                                currentStart = fromEpoch2010;
+                                continue;
+                            } else {
+                                haveState = true;
+                                currentOn = state == HistoryBinaryOn;
+                                currentStart = epoch2010;
+                                continue;
+                            }
+                        }
+                        if (!haveState) {
+                            haveState = true;
+                            currentOn = state == HistoryBinaryOn;
+                            currentStart = epoch2010;
+                            continue;
+                        }
+                        if (epoch2010 > currentStart) {
+                            addDuration(currentOn, currentStart, epoch2010);
+                        }
+                        currentOn = state == HistoryBinaryOn;
+                        currentStart = epoch2010;
+                    }
+                }
+            }
+        }
+        pageIndex = (uint16_t)((pageIndex + 1) % maxPagesPerEntry);
+    }
+
+    if (invalid) {
+        return true;
+    }
+    if (!sawInRange && !haveState) {
+        if (seedSeen) {
+            if (seedInvalid) {
+                return true;
+            }
+            haveState = true;
+            currentOn = seedOn;
+            currentStart = fromEpoch2010;
+        }
+    }
+    if (!haveState) {
+        return true;
+    }
+    if (toEpoch2010 > currentStart) {
+        addDuration(currentOn, currentStart, toEpoch2010);
+    }
+    outSummary->valid = true;
+    return true;
 }
 
 bool HistoryStore::queryRecords(

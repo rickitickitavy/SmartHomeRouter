@@ -30,6 +30,20 @@ enum HistoryValueType : uint8_t {
     HistoryValueString = 3
 };
 
+enum HistoryBinaryState : uint8_t {
+    HistoryBinaryUnknown = 0,
+    HistoryBinaryOff = 1,
+    HistoryBinaryOn = 2
+};
+
+struct HistoryBinarySummary {
+    bool valid;
+    uint64_t onSeconds;
+    uint64_t offSeconds;
+};
+
+HistoryBinaryState historyClassifyBinaryToken(const char *value);
+
 struct HistorySeriesKey {
     uint8_t ieee[8];
     HistorySeriesKind kind;
@@ -159,6 +173,14 @@ public:
         uint16_t *outCount,
         uint8_t beforeCount = 0,
         uint8_t afterCount = 0
+    ) const;
+    bool queryBinarySummary(
+        const HistorySeriesKey &key,
+        uint32_t fromEpoch2010,
+        uint32_t toEpoch2010,
+        bool hasThreshold,
+        float threshold,
+        HistoryBinarySummary *outSummary
     ) const;
 
     // Walk series that already have a last sample in RAM (after restore / notes).
