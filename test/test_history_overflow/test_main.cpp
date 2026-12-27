@@ -2,6 +2,7 @@
 
 #include "HistoryStore.h"
 
+#include <math.h>
 #include <string.h>
 
 namespace {
@@ -366,6 +367,261 @@ void test_query_default_context_and_missing_side() {
     store.end();
 }
 
+void test_binary_classifier_tokens() {
+    TEST_ASSERT_EQUAL(HistoryBinaryOn, historyClassifyBinaryToken("on"));
+    TEST_ASSERT_EQUAL(HistoryBinaryOn, historyClassifyBinaryToken("  OPEN "));
+    TEST_ASSERT_EQUAL(HistoryBinaryOn, historyClassifyBinaryToken("true"));
+    TEST_ASSERT_EQUAL(HistoryBinaryOn, historyClassifyBinaryToken("Leak"));
+    TEST_ASSERT_EQUAL(HistoryBinaryOn, historyClassifyBinaryToken("1"));
+
+    TEST_ASSERT_EQUAL(HistoryBinaryOff, historyClassifyBinaryToken("off"));
+    TEST_ASSERT_EQUAL(HistoryBinaryOff, historyClassifyBinaryToken("CLOSED\t"));
+    TEST_ASSERT_EQUAL(HistoryBinaryOff, historyClassifyBinaryToken("False"));
+    TEST_ASSERT_EQUAL(HistoryBinaryOff, historyClassifyBinaryToken("dry"));
+    TEST_ASSERT_EQUAL(HistoryBinaryOff, historyClassifyBinaryToken("0"));
+
+    TEST_ASSERT_EQUAL(HistoryBinaryUnknown, historyClassifyBinaryToken(nullptr));
+    TEST_ASSERT_EQUAL(HistoryBinaryUnknown, historyClassifyBinaryToken(""));
+    TEST_ASSERT_EQUAL(HistoryBinaryUnknown, historyClassifyBinaryToken("   "));
+    TEST_ASSERT_EQUAL(HistoryBinaryUnknown, historyClassifyBinaryToken("MOVING"));
+    TEST_ASSERT_EQUAL(HistoryBinaryUnknown, historyClassifyBinaryToken("2"));
+}
+
+void test_binary_summary_bool_totals_beyond_point_cap() {
+    HistoryStore store;
+    TEST_ASSERT_TRUE(store.begin(128, kEntrySize));
+    store.setRetention(20, 10);
+    const HistorySeriesKey key = makeKey();
+
+    for (uint32_t index = 0; index <= 320; index++) {
+        HistoryStore::setTestUnixNow(kBaseUnix + (time_t)index);
+        TEST_ASSERT_TRUE(store.noteBool(key, (index % 2) == 0));
+    }
+
+    HistoryBoolSample samples[256];
+    uint16_t count = 0;
+    const uint32_t from = HistoryStore::unixToEpoch2010(kBaseUnix);
+    const uint32_t to = HistoryStore::unixToEpoch2010(kBaseUnix + 320);
+    TEST_ASSERT_TRUE(store.queryBool(key, from, to, 256, samples, &count));
+    TEST_ASSERT_TRUE(count <= 256);
+
+    HistoryBinarySummary summary{};
+    TEST_ASSERT_TRUE(store.queryBinarySummary(key, from, to, false, 0.0f, &summary));
+    TEST_ASSERT_TRUE(summary.valid);
+    TEST_ASSERT_EQUAL_UINT64(160, summary.onSeconds);
+    TEST_ASSERT_EQUAL_UINT64(160, summary.offSeconds);
+    store.end();
+}
+
+void test_binary_summary_string_tokens() {
+    HistoryStore store;
+    TEST_ASSERT_TRUE(store.begin(128, kEntrySize));
+    store.setRetention(20, 10);
+    const HistorySeriesKey leakKey = makeKey();
+
+    HistoryStore::setTestUnixNow(kBaseUnix);
+    TEST_ASSERT_TRUE(store.noteString(leakKey, "LEAK"));
+    HistoryStore::setTestUnixNow(kBaseUnix + 30);
+    TEST_ASSERT_TRUE(store.noteString(leakKey, "DRY"));
+
+    HistoryBinarySummary summary{};
+    TEST_ASSERT_TRUE(store.queryBinarySummary(
+        leakKey,
+        HistoryStore::unixToEpoch2010(kBaseUnix),
+        HistoryStore::unixToEpoch2010(kBaseUnix + 100),
+        false,
+        0.0f,
+        &summary
+    ));
+    TEST_ASSERT_TRUE(summary.valid);
+    TEST_ASSERT_EQUAL_UINT64(30, summary.onSeconds);
+    TEST_ASSERT_EQUAL_UINT64(70, summary.offSeconds);
+
+    HistorySeriesKey contactKey = makeKey();
+    contactKey.ieee[0] = 0xB2;
+    HistoryStore::setTestUnixNow(kBaseUnix + 100);
+    TEST_ASSERT_TRUE(store.noteString(contactKey, "OPEN"));
+    HistoryStore::setTestUnixNow(kBaseUnix + 110);
+    TEST_ASSERT_TRUE(store.noteString(contactKey, "CLOSED"));
+    HistoryBinarySummary contactSummary{};
+    TEST_ASSERT_TRUE(store.queryBinarySummary(
+        contactKey,
+        HistoryStore::unixToEpoch2010(kBaseUnix + 100),
+        HistoryStore::unixToEpoch2010(kBaseUnix + 120),
+        false,
+        0.0f,
+        &contactSummary
+    ));
+    TEST_ASSERT_TRUE(contactSummary.valid);
+    TEST_ASSERT_EQUAL_UINT64(10, contactSummary.onSeconds);
+    TEST_ASSERT_EQUAL_UINT64(10, contactSummary.offSeconds);
+    store.end();
+}
+
+void test_binary_summary_unknown_token_omits_summary() {
+    HistoryStore store;
+    TEST_ASSERT_TRUE(store.begin(128, kEntrySize));
+    store.setRetention(20, 10);
+    const HistorySeriesKey key = makeKey();
+    HistoryStore::setTestUnixNow(kBaseUnix);
+    TEST_ASSERT_TRUE(store.noteString(key, "LEAK"));
+    HistoryStore::setTestUnixNow(kBaseUnix + 10);
+    TEST_ASSERT_TRUE(store.noteString(key, "IDLE"));
+    HistoryStore::setTestUnixNow(kBaseUnix + 20);
+    TEST_ASSERT_TRUE(store.noteString(key, "DRY"));
+    HistoryStore::setTestUnixNow(kBaseUnix + 40);
+    TEST_ASSERT_TRUE(store.noteString(key, "IDLE"));
+
+    HistoryBinarySummary summary{};
+    TEST_ASSERT_TRUE(store.queryBinarySummary(
+        key,
+        HistoryStore::unixToEpoch2010(kBaseUnix),
+        HistoryStore::unixToEpoch2010(kBaseUnix + 30),
+        false,
+        0.0f,
+        &summary
+    ));
+    TEST_ASSERT_FALSE(summary.valid);
+
+    HistoryBinarySummary earlySummary{};
+    TEST_ASSERT_TRUE(store.queryBinarySummary(
+        key,
+        HistoryStore::unixToEpoch2010(kBaseUnix),
+        HistoryStore::unixToEpoch2010(kBaseUnix + 5),
+        false,
+        0.0f,
+        &earlySummary
+    ));
+    TEST_ASSERT_TRUE(earlySummary.valid);
+    TEST_ASSERT_EQUAL_UINT64(5, earlySummary.onSeconds);
+    TEST_ASSERT_EQUAL_UINT64(0, earlySummary.offSeconds);
+    store.end();
+}
+
+void test_binary_summary_numeric_threshold_and_invalid_thresholds() {
+    HistoryStore store;
+    TEST_ASSERT_TRUE(store.begin(128, kEntrySize));
+    store.setRetention(20, 10);
+    const HistorySeriesKey key = makeKey();
+    const float values[] = {9.0f, 10.0f, 9.5f, 12.0f};
+    for (uint32_t index = 0; index < 4; index++) {
+        HistoryStore::setTestUnixNow(kBaseUnix + (time_t)(index * 10));
+        TEST_ASSERT_TRUE(store.noteFloat(key, values[index], 0.0f, HistoryValueFloat));
+    }
+
+    const uint32_t from = HistoryStore::unixToEpoch2010(kBaseUnix);
+    const uint32_t to = HistoryStore::unixToEpoch2010(kBaseUnix + 40);
+    HistoryBinarySummary summary{};
+    TEST_ASSERT_TRUE(store.queryBinarySummary(key, from, to, true, 10.0f, &summary));
+    TEST_ASSERT_TRUE(summary.valid);
+    TEST_ASSERT_EQUAL_UINT64(20, summary.onSeconds);
+    TEST_ASSERT_EQUAL_UINT64(20, summary.offSeconds);
+
+    HistoryBinarySummary absent{};
+    TEST_ASSERT_TRUE(store.queryBinarySummary(key, from, to, false, 10.0f, &absent));
+    TEST_ASSERT_FALSE(absent.valid);
+    HistoryBinarySummary nanSummary{};
+    TEST_ASSERT_TRUE(store.queryBinarySummary(key, from, to, true, NAN, &nanSummary));
+    TEST_ASSERT_FALSE(nanSummary.valid);
+    HistoryBinarySummary infSummary{};
+    TEST_ASSERT_TRUE(store.queryBinarySummary(key, from, to, true, INFINITY, &infSummary));
+    TEST_ASSERT_FALSE(infSummary.valid);
+    store.end();
+}
+
+void test_binary_summary_constant_pre_range_and_pre_history() {
+    HistoryStore store;
+    TEST_ASSERT_TRUE(store.begin(128, kEntrySize));
+    store.setRetention(20, 10);
+    const HistorySeriesKey key = makeKey();
+    HistoryStore::setTestUnixNow(kBaseUnix);
+    TEST_ASSERT_TRUE(store.noteBool(key, true));
+
+    HistoryBinarySummary constant{};
+    TEST_ASSERT_TRUE(store.queryBinarySummary(
+        key,
+        HistoryStore::unixToEpoch2010(kBaseUnix + 100),
+        HistoryStore::unixToEpoch2010(kBaseUnix + 200),
+        false,
+        0.0f,
+        &constant
+    ));
+    TEST_ASSERT_TRUE(constant.valid);
+    TEST_ASSERT_EQUAL_UINT64(100, constant.onSeconds);
+    TEST_ASSERT_EQUAL_UINT64(0, constant.offSeconds);
+
+    HistorySeriesKey preKey = makeKey();
+    preKey.ieee[0] = 0xB3;
+    HistoryStore::setTestUnixNow(kBaseUnix + 20);
+    TEST_ASSERT_TRUE(store.noteBool(preKey, false));
+    HistoryStore::setTestUnixNow(kBaseUnix + 50);
+    TEST_ASSERT_TRUE(store.noteBool(preKey, true));
+    HistoryBinarySummary preHistory{};
+    TEST_ASSERT_TRUE(store.queryBinarySummary(
+        preKey,
+        HistoryStore::unixToEpoch2010(kBaseUnix),
+        HistoryStore::unixToEpoch2010(kBaseUnix + 100),
+        false,
+        0.0f,
+        &preHistory
+    ));
+    TEST_ASSERT_TRUE(preHistory.valid);
+    TEST_ASSERT_EQUAL_UINT64(50, preHistory.onSeconds);
+    TEST_ASSERT_EQUAL_UINT64(30, preHistory.offSeconds);
+    store.end();
+}
+
+void test_binary_summary_boundaries_and_empty_history() {
+    HistoryStore store;
+    TEST_ASSERT_TRUE(store.begin(128, kEntrySize));
+    store.setRetention(20, 10);
+    const HistorySeriesKey key = makeKey();
+    HistoryStore::setTestUnixNow(kBaseUnix);
+    TEST_ASSERT_TRUE(store.noteBool(key, false));
+    HistoryStore::setTestUnixNow(kBaseUnix + 10);
+    TEST_ASSERT_TRUE(store.noteBool(key, true));
+
+    HistoryBinarySummary boundary{};
+    TEST_ASSERT_TRUE(store.queryBinarySummary(
+        key,
+        HistoryStore::unixToEpoch2010(kBaseUnix),
+        HistoryStore::unixToEpoch2010(kBaseUnix + 10),
+        false,
+        0.0f,
+        &boundary
+    ));
+    TEST_ASSERT_TRUE(boundary.valid);
+    TEST_ASSERT_EQUAL_UINT64(0, boundary.onSeconds);
+    TEST_ASSERT_EQUAL_UINT64(10, boundary.offSeconds);
+
+    HistoryBinarySummary afterBoundary{};
+    TEST_ASSERT_TRUE(store.queryBinarySummary(
+        key,
+        HistoryStore::unixToEpoch2010(kBaseUnix + 10),
+        HistoryStore::unixToEpoch2010(kBaseUnix + 20),
+        false,
+        0.0f,
+        &afterBoundary
+    ));
+    TEST_ASSERT_TRUE(afterBoundary.valid);
+    TEST_ASSERT_EQUAL_UINT64(10, afterBoundary.onSeconds);
+    TEST_ASSERT_EQUAL_UINT64(0, afterBoundary.offSeconds);
+
+    HistorySeriesKey emptyKey = makeKey();
+    emptyKey.ieee[0] = 0xB4;
+    HistoryBinarySummary empty{};
+    TEST_ASSERT_TRUE(store.queryBinarySummary(
+        emptyKey,
+        HistoryStore::unixToEpoch2010(kBaseUnix),
+        HistoryStore::unixToEpoch2010(kBaseUnix + 10),
+        false,
+        0.0f,
+        &empty
+    ));
+    TEST_ASSERT_FALSE(empty.valid);
+    store.end();
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_max_pages_for_entry_size_256);
@@ -379,5 +635,12 @@ int main(int, char **) {
     RUN_TEST(test_query_context_respects_max_points_and_keeps_range);
     RUN_TEST(test_query_context_boundary_timestamps_stay_in_range);
     RUN_TEST(test_query_default_context_and_missing_side);
+    RUN_TEST(test_binary_classifier_tokens);
+    RUN_TEST(test_binary_summary_bool_totals_beyond_point_cap);
+    RUN_TEST(test_binary_summary_string_tokens);
+    RUN_TEST(test_binary_summary_unknown_token_omits_summary);
+    RUN_TEST(test_binary_summary_numeric_threshold_and_invalid_thresholds);
+    RUN_TEST(test_binary_summary_constant_pre_range_and_pre_history);
+    RUN_TEST(test_binary_summary_boundaries_and_empty_history);
     return UNITY_END();
 }

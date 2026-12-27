@@ -51,6 +51,12 @@
             if (!device || !device.ieee || !binding) return null;
             if (!bindingHistoryEnabled(device, binding)) return null;
             var query = { ieee: device.ieee, title: binding.title || device.name || "History" };
+            if (bindingUsesAsLogical(device, binding)) {
+                var logicalThreshold = normalizeLogicalThreshold(binding && binding.logicalThreshold);
+                if (isFinite(logicalThreshold)) {
+                    query.binaryThreshold = logicalThreshold;
+                }
+            }
             var param = binding.param || "";
             var reportable = typeof parseReportableParamId === "function" ? parseReportableParamId(param) : null;
             if (reportable) {
@@ -304,10 +310,83 @@
             var parsed = Date.parse(text);
             return isNaN(parsed) ? NaN : Math.floor(parsed / 1000);
         }
+        function historyBinaryLabelFromToken(value) {
+            if (value === true || value === 1) return "on";
+            if (value === false || value === 0) return "off";
+            var text = String(value == null ? "" : value).trim().toLowerCase();
+            if (text === "on" || text === "open" || text === "true" || text === "leak" || text === "1") return "on";
+            if (text === "off" || text === "closed" || text === "false" || text === "dry" || text === "0") return "off";
+            return null;
+        }
         function historyDiscreteLabel(value) {
-            if (value === true || value === 1 || value === "1" || value === "on" || value === "ON" || value === "true") return "on";
-            if (value === false || value === 0 || value === "0" || value === "off" || value === "OFF" || value === "false") return "off";
+            var binary = historyBinaryLabelFromToken(value);
+            if (binary !== null) return binary;
             return String(value == null ? "" : value);
+        }
+        function historyChartBinaryThreshold() {
+            var query = historyChartState.query;
+            if (!query || query.binaryThreshold == null) return null;
+            var threshold = Number(query.binaryThreshold);
+            return isFinite(threshold) ? threshold : null;
+        }
+        function historyChartIsAsLogicalBinary() {
+            return historyChartBinaryThreshold() !== null;
+        }
+        function historyBinaryPointLabel(value) {
+            var threshold = historyChartBinaryThreshold();
+            if (threshold !== null) {
+                var numeric = typeof value === "number"
+                    ? value
+                    : (typeof value === "string" && value.trim() !== "" ? Number(value) : NaN);
+                return isFinite(numeric) && numeric >= threshold ? "on" : "off";
+            }
+            return historyDiscreteLabel(value);
+        }
+        function historyFormatDurationSeconds(seconds) {
+            var total = Math.floor(Math.max(0, Number(seconds) || 0));
+            var days = Math.floor(total / 86400);
+            var hours = Math.floor((total % 86400) / 3600);
+            var minutes = Math.floor((total % 3600) / 60);
+            var secs = total % 60;
+            var two = function (value) { return (value < 10 ? "0" : "") + value; };
+            return String(days) + ":" + two(hours) + ":" + two(minutes) + ":" + two(secs);
+        }
+        function historyClearDurations() {
+            var row = document.getElementById("historyChartDurations");
+            if (!row) return;
+            row.innerHTML = "";
+            row.hidden = true;
+        }
+        function historyDurationItem(label, swatchClass, seconds) {
+            var item = document.createElement("span");
+            item.className = "history-chart-duration-item";
+            var swatch = document.createElement("span");
+            swatch.className = "history-chart-duration-swatch " + swatchClass;
+            item.appendChild(swatch);
+            var labelEl = document.createElement("span");
+            labelEl.className = "history-chart-duration-label";
+            labelEl.textContent = label;
+            item.appendChild(labelEl);
+            var valueEl = document.createElement("span");
+            valueEl.className = "history-chart-duration-value";
+            valueEl.textContent = historyFormatDurationSeconds(seconds);
+            item.appendChild(valueEl);
+            return item;
+        }
+        function historyRenderDurations(payload) {
+            var row = document.getElementById("historyChartDurations");
+            if (!row) return;
+            row.innerHTML = "";
+            row.hidden = true;
+            var summary = payload && payload.binarySummary;
+            if (!summary || typeof summary !== "object") return;
+            if (!historyChartIsDiscretePayload(payload)) return;
+            var onSeconds = Number(summary.onSeconds);
+            var offSeconds = Number(summary.offSeconds);
+            if (!isFinite(onSeconds) || !isFinite(offSeconds) || onSeconds < 0 || offSeconds < 0) return;
+            row.appendChild(historyDurationItem("ON", "is-on", onSeconds));
+            row.appendChild(historyDurationItem("OFF", "is-off", offSeconds));
+            row.hidden = false;
         }
         function historyColorForState(label) {
             var key = String(label || "").toLowerCase();
@@ -362,6 +441,7 @@
             var query = historyChartState.query;
             if (!canvas || !query) return;
             historyChartCancelSmoothRefetch();
+            historyClearDurations();
             var endUnix = historyChartState.rangeEndUnix || Math.floor(Date.now() / 1000);
             var startUnix = endUnix - Math.floor(historyChartState.hours * 3600);
             if (startUnix < 0) startUnix = 0;
@@ -376,6 +456,9 @@
             if (query.channel != null) params.set("channel", String(query.channel));
             if (query.cluster != null) params.set("cluster", String(query.cluster));
             if (query.attribute != null) params.set("attribute", String(query.attribute));
+            if (query.binaryThreshold != null && isFinite(Number(query.binaryThreshold))) {
+                params.set("binaryThreshold", String(Number(query.binaryThreshold)));
+            }
             params.set("from", String(historyUnixToEpoch2010(startUnix)));
             params.set("to", String(historyUnixToEpoch2010(endUnix)));
             params.set("before", String(padCount));
@@ -390,6 +473,7 @@
                 .then(function (payload) {
                     if (token !== historyChartState.fetchToken) return;
                     historyChartState.payload = payload || { valueType: "float", points: [] };
+                    historyRenderDurations(historyChartState.payload);
                     historySyncSmoothControls();
                     drawHistoryChart(canvas, historyChartState.payload, startUnix, endUnix);
                     window.requestAnimationFrame(function () {
@@ -399,6 +483,7 @@
                 .catch(function () {
                     if (token !== historyChartState.fetchToken) return;
                     historyChartState.payload = { valueType: "float", points: [] };
+                    historyClearDurations();
                     historySyncSmoothControls();
                     drawHistoryChart(canvas, historyChartState.payload, startUnix, endUnix);
                     window.requestAnimationFrame(function () {
@@ -419,7 +504,8 @@
         }
         function historyChartIsDiscretePayload(payload) {
             var valueType = payload && payload.valueType ? String(payload.valueType) : "float";
-            return valueType === "bool" || valueType === "string";
+            if (valueType === "bool" || valueType === "string") return true;
+            return historyChartIsAsLogicalBinary();
         }
         function historyChartAllowsSmooth() {
             if (!historyChartState.payload) return false;
@@ -514,6 +600,7 @@
             var title = document.getElementById("historyChartTitle");
             if (!overlay || !query) return;
             historyChartCancelSmoothRefetch();
+            historyClearDurations();
             historyChartState.query = query;
             historyChartState.payload = null;
             historyChartState.hours = 24;
@@ -533,6 +620,7 @@
             if (overlay) overlay.hidden = true;
             if (tip) tip.hidden = true;
             historyChartCancelSmoothRefetch();
+            historyClearDurations();
             historyChartState.fetchToken++;
             historyChartState.query = null;
             historyChartState.payload = null;
@@ -629,7 +717,8 @@
             var points = payload && Array.isArray(payload.points) ? payload.points.slice() : [];
             points.sort(function (a, b) { return (Number(a.t) || 0) - (Number(b.t) || 0); });
             var valueType = payload && payload.valueType ? payload.valueType : "float";
-            var isDiscrete = valueType === "bool" || valueType === "string";
+            var isDiscrete = valueType === "bool" || valueType === "string"
+                || historyChartIsAsLogicalBinary();
             var padLeft = isDiscrete ? 16 : 52;
             var padRight = 16, padTop = 16, padBottom = 36;
             var plotW = Math.max(10, width - padLeft - padRight);
@@ -661,39 +750,57 @@
             var visiblePoints = allPoints.filter(function (point) {
                 return point.unix >= t0 && point.unix <= t1;
             });
-            if (!visiblePoints.length) {
-                ctx.fillStyle = muted; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.font = "13px sans-serif";
-                ctx.fillText("No history samples in this range", padLeft + 8, padTop + plotH / 2);
-                historyChartState.layout = null;
-                return;
-            }
             if (isDiscrete) {
+                var knownPoints = allPoints.filter(function (point) {
+                    return point.unix <= t1;
+                }).map(function (point) {
+                    return {
+                        unix: point.unix,
+                        label: historyBinaryPointLabel(point.value)
+                    };
+                });
+                if (!knownPoints.length) {
+                    ctx.fillStyle = muted; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.font = "13px sans-serif";
+                    ctx.fillText("No history samples in this range", padLeft + 8, padTop + plotH / 2);
+                    historyChartState.layout = null;
+                    return;
+                }
                 var bandTop = padTop + plotH * 0.28;
                 var bandH = Math.max(28, plotH * 0.44);
                 var segments = [];
-                for (var pointIndex = 0; pointIndex < visiblePoints.length; pointIndex++) {
-                    var pointUnix = visiblePoints[pointIndex].unix;
-                    var label = historyDiscreteLabel(visiblePoints[pointIndex].value);
-                    var nextUnix = pointIndex + 1 < visiblePoints.length ? visiblePoints[pointIndex + 1].unix : t1;
-                    var segStart = Math.max(t0, pointUnix);
-                    var segEnd = Math.min(t1, nextUnix);
-                    if (segEnd <= segStart) continue;
-                    segments.push({ start: segStart, end: segEnd, label: label, color: historyColorForState(label) });
+                var startIndex = 0;
+                while (startIndex < knownPoints.length && knownPoints[startIndex].unix <= t0) startIndex++;
+                var currentLabel;
+                var currentStart;
+                var pointIndex;
+                if (startIndex > 0) {
+                    currentLabel = knownPoints[startIndex - 1].label;
+                    currentStart = t0;
+                } else {
+                    currentStart = Math.max(t0, knownPoints[0].unix);
+                    currentLabel = knownPoints[0].label;
+                    startIndex = 1;
                 }
-                if (visiblePoints[0].unix > t0) {
-                    var leadSource = visiblePoints[0];
-                    for (var priorIndex = allPoints.length - 1; priorIndex >= 0; priorIndex--) {
-                        if (allPoints[priorIndex].unix < t0) {
-                            leadSource = allPoints[priorIndex];
-                            break;
-                        }
+                for (pointIndex = startIndex; pointIndex < knownPoints.length; pointIndex++) {
+                    var pointUnix = knownPoints[pointIndex].unix;
+                    if (pointUnix > t1) break;
+                    if (pointUnix > currentStart) {
+                        segments.push({
+                            start: currentStart,
+                            end: pointUnix,
+                            label: currentLabel,
+                            color: historyColorForState(currentLabel)
+                        });
+                        currentStart = pointUnix;
                     }
-                    var leadLabel = historyDiscreteLabel(leadSource.value);
-                    segments.unshift({
-                        start: t0,
-                        end: Math.min(t1, visiblePoints[0].unix),
-                        label: leadLabel,
-                        color: historyColorForState(leadLabel)
+                    currentLabel = knownPoints[pointIndex].label;
+                }
+                if (currentStart < t1) {
+                    segments.push({
+                        start: currentStart,
+                        end: t1,
+                        label: currentLabel,
+                        color: historyColorForState(currentLabel)
                     });
                 }
                 ctx.save();
@@ -725,6 +832,12 @@
                     kind: "discrete", padLeft: padLeft, padTop: bandTop, plotW: plotW, plotH: bandH,
                     t0: t0, t1: t1, segments: segments
                 };
+                return;
+            }
+            if (!visiblePoints.length) {
+                ctx.fillStyle = muted; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.font = "13px sans-serif";
+                ctx.fillText("No history samples in this range", padLeft + 8, padTop + plotH / 2);
+                historyChartState.layout = null;
                 return;
             }
             var series = allPoints.map(function (point) {
@@ -822,7 +935,6 @@
                         break;
                     }
                 }
-                if (!segment && layout.segments.length) segment = layout.segments[layout.segments.length - 1];
                 text += "\n" + (segment ? segment.label : "—");
             } else if (layout.series && layout.series.length) {
                 var best = layout.series[0], bestDist = Math.abs(best.unix - unix);
@@ -7377,6 +7489,7 @@
                 <div id="historyChartTooltip" class="history-chart-tooltip" hidden></div>
             </div>
             <div id="historyChartLegend" class="history-chart-legend"></div>
+            <div id="historyChartDurations" class="history-chart-durations" hidden></div>
             <div class="dialog-actions">
                 <button type="button" class="btn btn-secondary" onclick="closeHistoryChart()">Close</button>
             </div>

@@ -47,6 +47,7 @@
 #include "lwip/priv/tcp_priv.h"
 #include "lwip/tcpip.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -1001,6 +1002,26 @@ static esp_err_t handleHistoryGet(httpd_req_t *request) {
             afterCount = (uint8_t)(parsedAfter > 64 ? 64 : parsedAfter);
         }
     }
+    bool hasBinaryThreshold = false;
+    float binaryThreshold = 0.0f;
+    String thresholdText;
+    if (queryParam(request, "binaryThreshold", thresholdText)) {
+        const char *start = thresholdText.c_str();
+        while (*start == ' ' || *start == '\t') {
+            start++;
+        }
+        char *endPtr = nullptr;
+        const float parsedThreshold = strtof(start, &endPtr);
+        if (endPtr != start) {
+            while (*endPtr == ' ' || *endPtr == '\t') {
+                endPtr++;
+            }
+            if (*endPtr == '\0' && isfinite(parsedThreshold)) {
+                hasBinaryThreshold = true;
+                binaryThreshold = parsedThreshold;
+            }
+        }
+    }
     HistoryValueType valueType = HistoryValueFloat;
     if (!s_history->seriesValueType(key, &valueType)) {
         valueType = HistoryValueFloat;
@@ -1049,8 +1070,17 @@ static esp_err_t handleHistoryGet(httpd_req_t *request) {
     if (!queried) {
         sampleCount = 0;
     }
+    HistoryBinarySummary binarySummary{};
+    const bool haveBinarySummary = s_history->queryBinarySummary(
+        key,
+        fromEpoch,
+        toEpoch,
+        hasBinaryThreshold,
+        binaryThreshold,
+        &binarySummary
+    ) && binarySummary.valid;
     String json;
-    json.reserve((size_t)sampleCount * 48u + 64u);
+    json.reserve((size_t)sampleCount * 48u + 96u);
     json = "{\"valueType\":\"";
     if (valueType == HistoryValueBool) {
         json += "bool";
@@ -1093,7 +1123,28 @@ static esp_err_t handleHistoryGet(httpd_req_t *request) {
         }
         json += "}";
     }
-    json += "]}";
+    json += "]";
+    if (haveBinarySummary) {
+        char summaryNumber[32];
+        json += ",\"binarySummary\":{\"onSeconds\":";
+        snprintf(
+            summaryNumber,
+            sizeof(summaryNumber),
+            "%llu",
+            (unsigned long long)binarySummary.onSeconds
+        );
+        json += summaryNumber;
+        json += ",\"offSeconds\":";
+        snprintf(
+            summaryNumber,
+            sizeof(summaryNumber),
+            "%llu",
+            (unsigned long long)binarySummary.offSeconds
+        );
+        json += summaryNumber;
+        json += "}";
+    }
+    json += "}";
     free(samples);
     return sendText(request, "200 OK", "application/json", json.c_str());
 }

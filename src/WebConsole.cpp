@@ -27,6 +27,7 @@
 #include <esp_heap_caps.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#include <math.h>
 #include <memory>
 #include <stdlib.h>
 #include <string.h>
@@ -4008,6 +4009,26 @@ void WebConsole::handleHistoryGet(AsyncWebServerRequest *request) {
             afterCount = (uint8_t)(parsedAfter > 64 ? 64 : parsedAfter);
         }
     }
+    bool hasBinaryThreshold = false;
+    float binaryThreshold = 0.0f;
+    if (request->hasParam("binaryThreshold")) {
+        const String thresholdText = request->getParam("binaryThreshold")->value();
+        const char *start = thresholdText.c_str();
+        while (*start == ' ' || *start == '\t') {
+            start++;
+        }
+        char *endPtr = nullptr;
+        const float parsedThreshold = strtof(start, &endPtr);
+        if (endPtr != start) {
+            while (*endPtr == ' ' || *endPtr == '\t') {
+                endPtr++;
+            }
+            if (*endPtr == '\0' && isfinite(parsedThreshold)) {
+                hasBinaryThreshold = true;
+                binaryThreshold = parsedThreshold;
+            }
+        }
+    }
     HistoryValueType valueType = HistoryValueFloat;
     if (!historyStore->seriesValueType(key, &valueType)) {
         // Unknown series: empty float series keeps chart clients stable.
@@ -4082,8 +4103,17 @@ void WebConsole::handleHistoryGet(AsyncWebServerRequest *request) {
     if (!queried) {
         sampleCount = 0;
     }
+    HistoryBinarySummary binarySummary{};
+    const bool haveBinarySummary = historyStore->queryBinarySummary(
+        key,
+        fromEpoch,
+        toEpoch,
+        hasBinaryThreshold,
+        binaryThreshold,
+        &binarySummary
+    ) && binarySummary.valid;
     String json;
-    json.reserve((size_t)sampleCount * 48u + 64u);
+    json.reserve((size_t)sampleCount * 48u + 96u);
     json = "{\"valueType\":\"";
     if (valueType == HistoryValueBool) {
         json += "bool";
@@ -4126,7 +4156,28 @@ void WebConsole::handleHistoryGet(AsyncWebServerRequest *request) {
         }
         json += "}";
     }
-    json += "]}";
+    json += "]";
+    if (haveBinarySummary) {
+        char summaryNumber[32];
+        json += ",\"binarySummary\":{\"onSeconds\":";
+        snprintf(
+            summaryNumber,
+            sizeof(summaryNumber),
+            "%llu",
+            (unsigned long long)binarySummary.onSeconds
+        );
+        json += summaryNumber;
+        json += ",\"offSeconds\":";
+        snprintf(
+            summaryNumber,
+            sizeof(summaryNumber),
+            "%llu",
+            (unsigned long long)binarySummary.offSeconds
+        );
+        json += summaryNumber;
+        json += "}";
+    }
+    json += "}";
     free(samples);
     request->send(200, "application/json", json);
 }
