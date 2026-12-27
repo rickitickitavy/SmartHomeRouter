@@ -289,6 +289,7 @@ HARDWARE_SETTINGS = {
     "timeZone": "Europe/Moscow",
     "timeZoneOffsetMin": 180,
     "wsBroadcastRateLimitMs": 200,
+    "statusBroadcastMinIntervalMs": 1000,
     "bornIntervalMin": 30,
 }
 

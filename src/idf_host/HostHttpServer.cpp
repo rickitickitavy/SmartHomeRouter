@@ -263,7 +263,6 @@ static uint32_t hostHttpNowMs(void) {
 #if CONFIG_HTTPD_WS_SUPPORT
 static constexpr int kStatusWsClientMax = 16;
 static constexpr int kStatusMaxJsonFields = 128;
-static constexpr uint32_t kStatusServiceIntervalMs = 1000;
 static constexpr uint32_t kStatusCompatStaleMs = 2000;
 
 struct StatusMemberSpan {
@@ -775,7 +774,6 @@ static void statusWsRegister(int fd) {
             slot->generation = s_statusNextGeneration++;
         }
         slot->needsSnapshot = true;
-        s_statusRefreshRequested = true;
     }
     statusUnlock();
     struct timeval timeout = {};
@@ -979,6 +977,20 @@ static int hostHttpStatusCopyCached(PsramJsonBuffer *out) {
     statusUnlock();
     return ok ? 1 : -1;
 }
+
+static uint32_t statusBroadcastIntervalMs() {
+    SettingsManager *settings = hostProductSettingsManager();
+    uint16_t intervalMs = settings != nullptr
+        ? settings->statusBroadcastMinIntervalMs()
+        : DEFAULT_STATUS_BROADCAST_MIN_INTERVAL_MS;
+    if (intervalMs < STATUS_BROADCAST_MIN_INTERVAL_MS_MIN) {
+        intervalMs = STATUS_BROADCAST_MIN_INTERVAL_MS_MIN;
+    }
+    if (intervalMs > STATUS_BROADCAST_MIN_INTERVAL_MS_MAX) {
+        intervalMs = STATUS_BROADCAST_MIN_INTERVAL_MS_MAX;
+    }
+    return (uint32_t)intervalMs;
+}
 #endif
 
 #if !CONFIG_HTTPD_WS_SUPPORT
@@ -1003,7 +1015,6 @@ void hostHttpStatusServiceTick(void) {
     if (s_server == nullptr || s_statusLock == nullptr) {
         return;
     }
-    const uint32_t nowMs = hostHttpNowMs();
     bool hasClients = false;
     bool anyNeedSnapshot = false;
     bool refreshRequested = false;
@@ -1017,14 +1028,59 @@ void hostHttpStatusServiceTick(void) {
             anyNeedSnapshot = true;
         }
     }
+    if (!hasClients) {
+        // No subscribed Status card: avoid collecting/building status on idle ticks.
+        statusUnlock();
+        return;
+    }
+    const uint32_t nowMs = hostHttpNowMs();
+    const uint32_t intervalMs = statusBroadcastIntervalMs();
     refreshRequested = s_statusRefreshRequested;
     const bool snapshotMissing = s_statusSnapshot == nullptr;
     const uint32_t snapshotAge = snapshotMissing
         ? 0xFFFFFFFFu
         : (uint32_t)(nowMs - s_statusSnapshotMs);
-    const bool due = snapshotMissing || refreshRequested || anyNeedSnapshot
-        || (hasClients && snapshotAge >= kStatusServiceIntervalMs);
+    const bool intervalElapsed = snapshotMissing || snapshotAge >= intervalMs;
+    const bool due = intervalElapsed
+        && (snapshotMissing || refreshRequested || anyNeedSnapshot || hasClients);
     if (!due) {
+        if (anyNeedSnapshot && !snapshotMissing) {
+            int kickFds[kStatusWsClientMax];
+            uint32_t kickGens[kStatusWsClientMax];
+            int kickCount = 0;
+            int failFds[kStatusWsClientMax];
+            int failCount = 0;
+            for (int i = 0; i < kStatusWsClientMax; i++) {
+                StatusWsClient *client = &s_statusClients[i];
+                if (!client->used || !client->needsSnapshot) {
+                    continue;
+                }
+                if (!statusSetPendingLocked(
+                        client,
+                        true,
+                        s_statusSeq,
+                        s_statusSnapshot,
+                        s_statusSnapshotLen)) {
+                    failFds[failCount++] = client->fd;
+                    statusReleaseClientLocked(client);
+                    continue;
+                }
+                client->needsSnapshot = false;
+                if (!client->sendInFlight && kickCount < kStatusWsClientMax) {
+                    kickFds[kickCount] = client->fd;
+                    kickGens[kickCount] = client->generation;
+                    kickCount++;
+                }
+            }
+            statusUnlock();
+            for (int i = 0; i < failCount; i++) {
+                statusCloseFd(failFds[i]);
+            }
+            for (int i = 0; i < kickCount; i++) {
+                statusWsTrySendClient(kickFds[i], kickGens[i]);
+            }
+            return;
+        }
         statusUnlock();
         return;
     }
@@ -1067,10 +1123,11 @@ void hostHttpStatusServiceTick(void) {
     char *oldSnapshot = nullptr;
 
     statusLockTake();
+    const uint32_t broadcastMs = hostHttpNowMs();
     oldSnapshot = s_statusSnapshot;
     s_statusSnapshot = nextStr;
     s_statusSnapshotLen = nextLen;
-    s_statusSnapshotMs = nowMs;
+    s_statusSnapshotMs = broadcastMs;
     s_statusSeq++;
     const uint32_t seq = s_statusSeq;
     for (int i = 0; i < kStatusWsClientMax; i++) {

@@ -1307,6 +1307,7 @@ class Dataset:
                 "timeZone": "Europe/Moscow",
                 "timeZoneOffsetMin": 180,
                 "wsBroadcastRateLimitMs": 200,
+                "statusBroadcastMinIntervalMs": 1000,
                 "bornIntervalMin": 30,
                 "sdCardPresent": True,
                 "sdCardFreeMb": 24118,

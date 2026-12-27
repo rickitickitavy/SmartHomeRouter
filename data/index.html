@@ -3563,6 +3563,18 @@
                             : 500
                     );
                 }
+                var statusIntervalInput = document.getElementById("statusBroadcastMinIntervalMs");
+                if (statusIntervalInput) {
+                    statusIntervalInput.value = String(
+                        hardwareSettings.statusBroadcastMinIntervalMs != null
+                            ? hardwareSettings.statusBroadcastMinIntervalMs
+                            : 1000
+                    );
+                }
+                var statusIntervalField = document.getElementById("statusBroadcastMinIntervalField");
+                if (statusIntervalField) {
+                    statusIntervalField.hidden = interconnectNetworkRole === "Extender";
+                }
                 var timeZoneSelect = document.getElementById("timeZoneUtcOffsetMin");
                 if (timeZoneSelect) {
                     var offsetMin = hardwareSettings.timeZoneUtcOffsetMin != null
@@ -3690,6 +3702,10 @@
             var wsRateLimitInput = document.getElementById("wsBroadcastRateLimitMs");
             if (wsRateLimitInput) {
                 body.wsBroadcastRateLimitMs = parseInt(wsRateLimitInput.value, 10);
+            }
+            var statusIntervalInput = document.getElementById("statusBroadcastMinIntervalMs");
+            if (statusIntervalInput && interconnectNetworkRole !== "Extender") {
+                body.statusBroadcastMinIntervalMs = parseInt(statusIntervalInput.value, 10);
             }
             // Time zone moved to System → Date and Time (/api/datetime).
             var bornIntervalInput = document.getElementById("bornIntervalMin");
@@ -10994,6 +11010,7 @@
             // read-only Time zone. Internal DB is Main-only.
             setHidden(document.querySelector('.system-tab-btn[data-tab="internal-db"]'), isExtender || !isAdminUser());
             setHidden(document.getElementById("system-tab-internal-db"), isExtender);
+            setHidden(document.getElementById("statusBroadcastMinIntervalField"), isExtender);
             if (isExtender) {
                 var internalDbPanel = document.getElementById("system-tab-internal-db");
                 if (internalDbPanel && internalDbPanel.classList.contains("active")) {
@@ -27115,6 +27132,11 @@
                             <input id="wsBroadcastRateLimitMs" type="number" min="11" max="3000" step="1" value="500">
                             <p class="field-hint">Minimum interval between live WebSocket broadcasts. First change sends immediately; further changes coalesce into one batched upsert when this interval elapses — even if no new event arrives. Range 11–3000. Default 500.</p>
                         </div>
+                        <div class="field" id="statusBroadcastMinIntervalField">
+                            <label for="statusBroadcastMinIntervalMs">Status min interval broadcast (ms)</label>
+                            <input id="statusBroadcastMinIntervalMs" type="number" min="100" max="10000" step="1" value="1000">
+                            <p class="field-hint">Minimum interval between live Status WebSocket broadcasts. Changed fields are broadcast at most this often, coalescing interim changes into the next broadcast — even if no new change arrives. Range 100–10000. Default 1000.</p>
+                        </div>
                         <div class="field" id="bornIntervalMinField">
                             <label for="bornIntervalMin">BORN_INTERVAL_MIN</label>
                             <input id="bornIntervalMin" type="number" min="5" max="120" step="1" value="20">
@@ -30516,6 +30538,8 @@
         "Custom": "Другое",
         "None": "Нет",
         "Unknown": "Неизвестно",
+        "Status min interval broadcast (ms)": "Мин. интервал трансляции статуса (мс)",
+        "Minimum interval between live Status WebSocket broadcasts. Changed fields are broadcast at most this often, coalescing interim changes into the next broadcast — even if no new change arrives. Range 100–10000. Default 1000.": "Минимальный интервал между живыми WebSocket-трансляциями статуса. Изменённые поля отправляются не чаще этого интервала; промежуточные изменения объединяются в следующую трансляцию — даже если новых изменений нет. Диапазон 100–10000. По умолчанию 1000.",
         "Error": "Ошибка",
         "Warning": "Предупреждение",
         "Success": "Готово"

@@ -198,18 +198,16 @@ Do not re-unify them into one shared bump for both chips.
 
 ### 5.3 Version bump rules
 
-- Every new OpenSpec proposal (`openspec-propose` skill, formerly
-  `/opsx-propose`) MUST increase the **host** firmware version **build number**
-  (third component) in `FIRMWARE_VERSION_HOST` during propose, before artifacts
-  are finished — not during apply.
-- Bump `FIRMWARE_VERSION_SLAVE` during propose **only** if the proposed change’s
-  implementation will touch slave-side source; otherwise leave slave intact.
+- Firmware version bumps track **code changes only**, never planning/spec work.
+  Creating or updating an OpenSpec proposal, specs, design, tasks, rules, skills,
+  or docs without project source changes MUST NOT change `FIRMWARE_VERSION_HOST`
+  or `FIRMWARE_VERSION_SLAVE`.
 - EACH TIME you update project **host or shared** source code because the human
   asked you to (implement, fix, change behavior), increase
   `FIRMWARE_VERSION_HOST` **build** by 1 in the same request (for example
   `P4-5.0.144` → `P4-5.0.145`). Do not bump major or minor. An
-  `openspec-apply-change` that writes host/shared source counts as a host bump
-  even if propose already bumped host.
+  `openspec-apply-change` or other apply that writes host/shared source counts as
+  a host bump at that time.
 - EACH TIME you update project **slave** source code because the human asked you
   to, increase `FIRMWARE_VERSION_SLAVE` **build** by 1 in the same request. If
   the request did not change slave sources, leave slave intact.
@@ -489,6 +487,8 @@ The OpenSpec skills are installed in `.agents/skills/` and are visible to DSH as
 - Planning boundary: propose/explore/update create planning artifacts only. Do
   not start implementation in the same response; wait for a new human request,
   then use the apply skill.
-- Every new proposal bumps `FIRMWARE_VERSION_HOST` build in `include/Defines.h`
-  as described in 5.3, and bumps slave only if slave source will change.
+- OpenSpec proposals, specs, and other planning artifacts do not bump firmware
+  versions. The apply that writes host/shared source bumps
+  `FIRMWARE_VERSION_HOST` build as described in 5.3, and bumps slave only if
+  slave source changes.
 - Keep `.cursor/commands/opsx-*.md` for Cursor; DSH does not need them.

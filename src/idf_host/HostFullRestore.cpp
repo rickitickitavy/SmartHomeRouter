@@ -408,6 +408,20 @@ static bool applyHardwareJson(const char *json, String *errorText) {
         logHardwareFieldClamp("lowMemoryThresholdKb", lowMemoryThresholdKb, clampedLowMemory);
         settingsManager->setLowMemoryThresholdKb((uint16_t)clampedLowMemory);
     }
+    int statusBroadcastMinIntervalMs = settingsManager->statusBroadcastMinIntervalMs();
+    if (extractJsonInt(json, "statusBroadcastMinIntervalMs", statusBroadcastMinIntervalMs)) {
+        const int clampedStatusInterval = clampSignedToRange(
+            statusBroadcastMinIntervalMs,
+            STATUS_BROADCAST_MIN_INTERVAL_MS_MIN,
+            STATUS_BROADCAST_MIN_INTERVAL_MS_MAX
+        );
+        logHardwareFieldClamp(
+            "statusBroadcastMinIntervalMs",
+            statusBroadcastMinIntervalMs,
+            clampedStatusInterval
+        );
+        settingsManager->setStatusBroadcastMinIntervalMs((uint16_t)clampedStatusInterval);
+    }
     int timeZoneUtcOffsetMin = settingsManager->timeZoneUtcOffsetMin();
     if (extractJsonInt(json, "timeZoneUtcOffsetMin", timeZoneUtcOffsetMin)) {
         const int16_t clampedTimeZone =
