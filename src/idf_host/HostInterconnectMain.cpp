@@ -23,7 +23,7 @@ RouterInterconnect *s_router = nullptr;
 
 // Arduino main.cpp loop parity: a zigbeeChannel applied from Main needs the slave
 // reconfigured (settings push + radio reset) before it uses the new channel.
-bool s_zigbeeApplyPending = false;
+volatile bool s_zigbeeApplyPending = false;
 
 // Same TZ application as the Hardware Save path on this host.
 void applyNtpTimeZoneFromSettings() {

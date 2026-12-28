@@ -17,6 +17,8 @@ public:
     uint8_t lastEnqueuedSeq() const;
     bool isNormal() const;
     bool isLinkHealthy() const;
+    /** Existing tracked readiness: slave reported Zigbee started in Pong/Status. */
+    bool isZigbeeStarted() const;
     HostBringupState bringupState() const;
     void setSettingsSource(uint8_t channel, uint8_t permitJoinSec);
     void setClockHz(uint32_t speedHz);
@@ -82,7 +84,7 @@ private:
     unsigned long lastSettingsOkMs = 0;
     unsigned long lastKeepaliveOkMs = 0;
     unsigned long zigbeeStartDeadlineMs = 0;
-    bool slaveZigbeeStarted = false;
+    volatile bool slaveZigbeeStarted = false;
     bool resetAsserting = false;
     bool settingsQueued = false;
     uint8_t settingsRetries = 0;

@@ -175,6 +175,10 @@ bool InterChipHost::isLinkHealthy() const {
     return state == HostBringupNormal && pingTimeouts == 0;
 }
 
+bool InterChipHost::isZigbeeStarted() const {
+    return state == HostBringupNormal && slaveZigbeeStarted;
+}
+
 HostBringupState InterChipHost::bringupState() const {
     return state;
 }

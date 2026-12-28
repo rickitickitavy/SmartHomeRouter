@@ -32,6 +32,9 @@ public:
     void warning(const String &msg);
     void info(const char *msg);
     void info(const String &msg);
+    // Host log ring/download only; avoids blocking serial console I/O for high-rate traffic logs.
+    void infoRingOnly(const char *msg);
+    void infoRingOnly(const String &msg);
     void debug(const char *msg);
     void debug(const String &msg);
     void snapshotRing(size_t *start, size_t *length) const;

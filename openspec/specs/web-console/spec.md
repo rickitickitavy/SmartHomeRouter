@@ -620,15 +620,19 @@ Beneath the registered-device table the console SHALL provide Restore that uses 
 - **THEN** missing devices are restored the same way as System devices.json Restore
 
 ### Requirement: Search follows the slave join window
-Opening the pairing dialog SHALL NOT start pairing on the slave. Search SHALL start the slave join window only when the operator clicks Search. While that window is open, Search SHALL stay disabled. When the slave join window ends, Search SHALL become enabled again even if the dialog stays open. Closing the dialog SHALL still stop pairing.
+Opening the pairing dialog SHALL NOT start pairing. Search and Search on extenders SHALL start only their own master-owned search session when clicked. While that search session or the local join window is active, both Search controls SHALL stay disabled; when the session or local join window ends, Search SHALL become enabled again even if the dialog stays open. Closing the dialog SHALL still stop search. Search status SHALL come from live master search state, not cached `/api/status`.
 
 #### Scenario: Open does not search
 - **WHEN** the operator opens Add device
 - **THEN** the pairing dialog is visible and the slave join window is not started
 
 #### Scenario: Search until slave ends
-- **WHEN** the operator clicks Search and the slave join window later closes
+- **WHEN** the operator clicks Search and the resulting search session or local join window later ends
 - **THEN** Search is enabled again without requiring the dialog to close
+
+#### Scenario: Extenders-only search busy state
+- **WHEN** the operator starts Search on extenders and the master search session is active
+- **THEN** Search on extenders shows the busy state and both Search controls stay disabled until the session ends or search is stopped
 
 ### Requirement: Devices table shows last packet RSSI
 The registered-device table SHALL include last received signal strength for each IEEE when the host has stored RSSI from the last inbound Zigbee packet for that device. A device with no received packet yet SHALL show an empty signal cell.
@@ -884,7 +888,7 @@ When the pointer is over a registered-device row that has type actions, the cons
 - **THEN** **…** is not shown
 
 ### Requirement: Maintenance exports settings without Wi-Fi
-System → Maintenance SHALL show **Export settings** above **Restore settings**. Both SHALL use compact inline buttons, not full-width bars. Export SHALL download a JSON file that includes MQTT settings, Zigbee settings, hardware SPI speed and blue/green LED brightness, **history retention/slab fields**, and on P4 the **SD history backup interval** when that setting exists, the signed-in user’s theme, the persisted device list (same device fields as Devices Export, no live telemetry), the users table, control consoles, automations (persisted fields only, no last-activation or TIMER runtime telemetry), cameras (same ONVIF fields as Cameras Export, including each camera’s username and password), scenes (same fields as Scenes store export: id, name, sceneModel, pins, bakePath/hasBake — bake JPEG bytes are not embedded), **interconnect** settings (router name, network role, pairing port, checkAlive interval, zigbee search interval owned by this host, and paired-router identity fields needed to restore peering), and **cloud** connection settings (cloud endpoint, router name, router id, enrollment secret, enable flag, and any pinned TLS fingerprint; VPS SSH credentials are never stored and therefore never exported). Each exported user SHALL include user name, added-at, roles including `editConsoles`, `consoles`, `isBlocked`, theme, and password **hash and salt**. The file SHALL NOT contain a plaintext user password. The file SHALL NOT contain a Wi-Fi group (no BSSID, password, MODE, AP IP, hostname, or OTG). Only `isAdmin` SHALL see or use Export settings and Restore settings.
+System → Maintenance SHALL show **Export settings** above **Restore settings**. Both SHALL use compact inline buttons, not full-width bars. Export SHALL download a JSON file that includes MQTT settings, Zigbee settings, hardware SPI speed and blue/green LED brightness, **history retention/slab fields**, and on P4 the **SD history backup interval** when that setting exists, the signed-in user’s theme, the persisted device list (same device fields as Devices Export, no live telemetry), the users table, control consoles, automations (persisted fields only, no last-activation or TIMER runtime telemetry), cameras (same ONVIF fields as Cameras Export, including each camera’s username and password), scenes (same fields as Scenes store export: id, name, sceneModel, pins, bakePath/hasBake — bake JPEG bytes are not embedded), **interconnect** settings (router name, network role, pairing port, checkAlive interval, zigbee search interval owned by this host, and paired-router identity fields needed to restore peering), and **cloud** connection settings (cloud endpoint, router id, console hostname, enrollment secret, enable flag, optional pinned outer TLS fingerprint, and the router's non-public TLS trust root/leaf certificates and private keys; VPS SSH credentials and join codes are never stored and therefore never exported). Each exported user SHALL include user name, added-at, roles including `editConsoles`, `consoles`, `isBlocked`, theme, and password **hash and salt**. The file SHALL NOT contain a plaintext user password. The file SHALL NOT contain a Wi-Fi group (no BSSID, password, MODE, AP IP, hostname, or OTG). Only `isAdmin` SHALL see or use Export settings and Restore settings.
 
 #### Scenario: Export omits Wi-Fi
 - **WHEN** the operator clicks Export settings and the host has Wi-Fi, MQTT, Zigbee, hardware, a saved theme, and at least one registered device
@@ -928,7 +932,7 @@ System → Maintenance SHALL show **Export settings** above **Restore settings**
 
 #### Scenario: Export includes cloud connection
 - **WHEN** an `isAdmin` operator exports settings on a router with a configured cloud connection
-- **THEN** the JSON includes a `cloud` slice with endpoint, router name/id, enrollment secret, enable flag, and any TLS pin, and no SSH credential fields
+- **THEN** the JSON includes a `cloud` slice with endpoint, router id, console hostname, enrollment secret, enable flag, optional outer TLS pin, and non-public trust root/leaf certificate/private-key fields, with no SSH credential or join-code fields
 
 ### Requirement: Settings restore clamps bounded numerics to firmware min/max
 On settings restore, bounded numeric Hardware fields in the file SHALL clamp to this firmware’s declared min/max (`>` max → max; `<` min → min). Restore SHALL NOT fail solely for out-of-range. Invalid history Entry size SHALL map to the nearest allowed choice (tie → default). Not a PSRAM-safe slab cap.
@@ -946,7 +950,7 @@ On settings restore, bounded numeric Hardware fields in the file SHALL clamp to 
 - **THEN** the host stores the nearest allowed entry size among 128/256/384/512/768/1024/1536/2048 (or factory default on a tie)
 
 ### Requirement: Maintenance restores settings after confirm
-Restore settings SHALL ask the operator to confirm before applying a file. After confirm, the host SHALL replace MQTT, Zigbee, hardware SPI speed, blue/green LED brightness, **history retention/slab fields**, and on P4 the **SD history backup interval** when present in the file, and the registered device list from the file. When `ui.theme` is present, the host SHALL apply it to the **signed-in user** only. When a users list is present, the host SHALL replace the users table from that list (hashes and salts, never plaintext passwords). When a consoles list is present, the host SHALL replace control consoles from that list. When an automations list is present, the host SHALL replace automations from that list. When a cameras list is present, the host SHALL replace the camera registry from that list (including ONVIF username and password). When a scenes list is present, the host SHALL replace the scene registry from that list (model and pins; bake JPEGs kept only when id and bakePath still match). When an **interconnect** slice is present, the host SHALL replace interconnect settings and the paired-router table from that slice. When a **cloud** slice is present, the host SHALL replace the cloud connection settings from that slice and reconnect the cloud tunnel with the restored configuration. The host SHALL leave Wi-Fi unchanged even if the file contains a wifi object. A file that is not valid JSON, or that lacks a usable settings body, SHALL be rejected and SHALL NOT write settings. Only `isAdmin` SHALL restore settings. Devices Export/Restore on the Devices page SHALL remain. A restore file whose `hardware` object lacks brightness fields SHALL keep the host’s current brightness values. A restore file whose `hardware` object lacks the SD backup interval SHALL keep the host’s current interval (or factory default if never set). Bounded numeric Hardware fields present in the file SHALL be clamped to this firmware’s min/max (or discrete allowed set) rather than rejecting restore for being out of range.
+Restore settings SHALL ask the operator to confirm before applying a file. After confirm, the host SHALL replace MQTT, Zigbee, hardware SPI speed, blue/green LED brightness, **history retention/slab fields**, and on P4 the **SD history backup interval** when present in the file, and the registered device list from the file. When `ui.theme` is present, the host SHALL apply it to the **signed-in user** only. When a users list is present, the host SHALL replace the users table from that list (hashes and salts, never plaintext passwords). When a consoles list is present, the host SHALL replace control consoles from that list. When an automations list is present, the host SHALL replace automations from that list. When a cameras list is present, the host SHALL replace the camera registry from that list (including ONVIF username and password). When a scenes list is present, the host SHALL replace the scene registry from that list (model and pins; bake JPEGs kept only when id and bakePath still match). When an **interconnect** slice is present, the host SHALL replace interconnect settings and the paired-router table from that slice. When a **cloud** slice is present, the host SHALL replace the cloud connection and non-public TLS trust settings from that slice, restore the router HTTPS console identity, and reconnect the cloud tunnel with the restored configuration. The host SHALL leave Wi-Fi unchanged even if the file contains a wifi object. A file that is not valid JSON, or that lacks a usable settings body, SHALL be rejected and SHALL NOT write settings. Only `isAdmin` SHALL restore settings. Devices Export/Restore on the Devices page SHALL remain. A restore file whose `hardware` object lacks brightness fields SHALL keep the host’s current brightness values. A restore file whose `hardware` object lacks the SD backup interval SHALL keep the host’s current interval (or factory default if never set). Bounded numeric Hardware fields present in the file SHALL be clamped to this firmware’s min/max (or discrete allowed set) rather than rejecting restore for being out of range.
 
 #### Scenario: Confirm then apply
 - **WHEN** the operator chooses Restore settings, selects a valid export file, and confirms
@@ -997,8 +1001,8 @@ Restore settings SHALL ask the operator to confirm before applying a file. After
 - **THEN** the host stores that interconnect configuration from the file
 
 #### Scenario: Restore applies cloud connection
-- **WHEN** the file includes a cloud slice with a cloud endpoint, router identity, enrollment secret, enable flag, and TLS pin and the operator confirms
-- **THEN** the host stores that cloud connection configuration and starts connecting the cloud tunnel with it
+- **WHEN** the file includes a cloud slice with endpoint, router id, console hostname, enrollment secret, enable flag, outer TLS pin, and non-public trust root/leaf certificate/private-key fields and the operator confirms
+- **THEN** the host stores that cloud connection/trust configuration, restores the router HTTPS console identity, and starts connecting the cloud tunnel with it
 
 ### Requirement: Maintenance theme picker
 System → Maintenance SHALL show a Theme control with options **Light** and **Dark**. Light SHALL be the current gray/white chrome. Dark SHALL use a cool slate-night dashboard: near-black blue-gray page and sidebar, slightly lighter cards, cool off-white body text, muted blue-gray secondary text, and steel-blue primary buttons with dark labels. No magenta, pink, or red-violet accents. Changing the picker SHALL apply that theme to the whole console immediately without a reload. The last **saved** theme for the **signed-in user** SHALL load after login; the login form SHALL use Dark. Changing the picker without Save SHALL NOT persist; a later reload with the same session SHALL restore that user’s last saved theme.
@@ -3681,8 +3685,8 @@ The Maintenance Settings card hint and Interconnection import/export hint SHALL 
 The Interconnection main section SHALL present **Local** and **Cloud** tabs. **Local** SHALL
 be selected by default and SHALL contain the existing Interconnection content unchanged
 (role/name/port, pairing, paired-router table/status). **Cloud** SHALL contain all cloud UI
-(deployment, join, connection status, unlink, onboarding). Selecting a tab SHALL show its
-panel and hide the other without a full page reload.
+(deployment, join, connection status, console URL/trust provisioning, unlink, onboarding).
+Selecting a tab SHALL show its panel and hide the other without a full page reload.
 
 #### Scenario: Default Local tab shows existing content
 - **WHEN** an `isAdmin` opens Interconnection
@@ -3690,7 +3694,7 @@ panel and hide the other without a full page reload.
 
 #### Scenario: Cloud tab contains cloud UI
 - **WHEN** an `isAdmin` selects the Cloud tab
-- **THEN** the Cloud panel shows all cloud deploy/join/status/unlink UI while the Local panel is hidden
+- **THEN** the Cloud panel shows all cloud deploy/join/status/console-URL/trust/unlink UI while the Local panel is hidden
 
 #### Scenario: Switching tabs does not reload
 - **WHEN** an `isAdmin` switches between Local and Cloud and back
@@ -3719,16 +3723,20 @@ SHALL exist.
 - **THEN** the sidebar entries remain the original order without a separate Cloud entry
 
 ### Requirement: Cloud tab deployment UI collects VPS inputs and confirms host key
-The Interconnection **Cloud** tab SHALL offer cloud-owner deployment fields (VPS address,
-SSH port and user, auth method, password or PEM private-key input, optional public
-host/domain, and first global admin credentials for a clean VPS), show the VPS host-key
-SHA-256 fingerprint for explicit confirmation before authentication, and MUST NOT offer an
-arbitrary remote-command field. SSH password and key inputs MUST open empty and use normal
-enabled input styling.
+The Interconnection **Cloud** tab SHALL offer P4-only cloud-owner deployment fields (VPS
+address, SSH port/user/auth, password or PEM key, portal hostname, router-console base
+domain, and first global admin credentials for a clean VPS), explain that portal/console
+DNS and CAA are managed externally, show the VPS host-key SHA-256 fingerprint for explicit
+confirmation before authentication, and MUST NOT offer an arbitrary remote-command field.
+SSH password/key inputs MUST open empty and use normal enabled input styling.
 
 #### Scenario: Deployment form starts without secrets
 - **WHEN** an admin opens Interconnection → Cloud tab before starting deployment
 - **THEN** the SSH password/key inputs are empty and no credential value is prefilled or displayed
+
+#### Scenario: Deployment form explains DNS/CAA prerequisite
+- **WHEN** an admin views the deployment form
+- **THEN** it explains that portal/console DNS records and console-domain CAA records must be configured outside the VPS and never asks for DNS provider credentials
 
 #### Scenario: Fingerprint confirmation precedes provisioning
 - **WHEN** the admin starts deployment and the host-key check returns a fingerprint
@@ -3736,13 +3744,14 @@ enabled input styling.
 
 #### Scenario: No arbitrary remote command control
 - **WHEN** an admin views the Cloud tab
-- **THEN** no field or button allows entering or running arbitrary shell commands on the VPS
+- **THEN** no field or button allows entering or running arbitrary shell commands on the VPS and S3 shows cloud mode unsupported with no deployment form
 
 ### Requirement: Cloud tab deployment UI shows progress, cancel, and clearing
 During deployment the Cloud tab SHALL show the current stage and a Cancel control. SSH
 password/key inputs MUST be cleared on success, failure, or cancel and never echoed into
-status or log text. After success the Cloud tab SHALL report the deployed cloud endpoint and
-that the router is not yet attached to an account, with Join cloud available for attachment.
+status or log text. After success the Cloud tab SHALL report the deployed portal/tunnel
+endpoints and that the router is not yet attached to an account, with Join cloud available
+for attachment.
 
 #### Scenario: Progress and cancel are visible
 - **WHEN** deployment is running
@@ -3750,18 +3759,18 @@ that the router is not yet attached to an account, with Join cloud available for
 
 #### Scenario: Successful deployment shows ready cloud and clears fields
 - **WHEN** deployment succeeds
-- **THEN** the SSH fields are empty and the Cloud tab reports the cloud endpoint as ready with Join cloud available rather than showing an implicit router connection
+- **THEN** the SSH fields are empty and the Cloud tab reports the cloud portal/tunnel endpoints as ready with Join cloud available rather than showing an implicit router connection
 
 ### Requirement: Cloud tab offers join-existing-cloud flow without VPS access
-The Cloud tab SHALL offer a **Join cloud** flow where a router admin enters only the cloud
+The Cloud tab SHALL offer a **Join cloud** flow where a router admin enters only the portal
 URL and an account join code generated in the cloud portal; it MUST NOT ask for VPS SSH
-credentials or expose cloud account/user/VPS management. It SHALL verify the cloud
+credentials or expose cloud account/user/VPS management. It SHALL verify the portal TLS
 certificate, confirm replacing an existing cloud connection before joining another cloud,
 and clear the join code on success, failure, or cancellation.
 
-#### Scenario: Join form asks only for cloud URL and code
+#### Scenario: Join form asks only for portal URL and code
 - **WHEN** an admin opens Join cloud in the Cloud tab
-- **THEN** the UI asks for the cloud URL and join code with no SSH username/password/key fields
+- **THEN** the UI asks for the portal URL and join code with no SSH username/password/key fields
 
 #### Scenario: Join code clears after success or failure
 - **WHEN** join succeeds, fails, or is cancelled
@@ -3771,14 +3780,14 @@ and clear the join code on success, failure, or cancellation.
 - **WHEN** the router already has a cloud connection and the admin starts Join cloud
 - **THEN** the UI warns that the existing cloud connection will be replaced and proceeds only after confirmation
 
-#### Scenario: Join success shows connection status
+#### Scenario: Join success shows console URL and trust
 - **WHEN** Join cloud succeeds
-- **THEN** the Cloud tab shows the new cloud endpoint, router identity, and connection state without exposing cloud management controls
+- **THEN** the Cloud tab shows the new cloud endpoint, assigned router console URL, non-public trust fingerprint/download instructions, and connection state without exposing cloud management controls
 
 ### Requirement: Cloud tab provisioning UI shows progress, cancel, and clearing
 During join provisioning the Cloud tab SHALL show the current stage, clear errors, and a
-Cancel control. After success it SHALL show the new cloud endpoint, router identity, and
-tunnel connection state.
+Cancel control. After success it SHALL show the new cloud endpoint, router identity, assigned
+console hostname/URL, trust fingerprint/download instructions, and tunnel connection state.
 
 #### Scenario: Join progress and cancel are visible
 - **WHEN** Join cloud is running
@@ -3787,7 +3796,8 @@ tunnel connection state.
 ### Requirement: Cloud tab unlink UI requires confirmation
 After a cloud connection is configured, the Cloud tab SHALL offer **Unlink cloud**.
 Choosing it SHALL show a confirmation dialog and remove the connection only after
-confirmation, with the destructive action placed last and separated from Cancel.
+confirmation, with the destructive action placed last and separated from Cancel. Unlinking
+keeps the router's non-public trust root locally for future console trust.
 
 #### Scenario: Unlink asks for confirmation
 - **WHEN** the admin chooses Unlink cloud
@@ -3795,17 +3805,18 @@ confirmation, with the destructive action placed last and separated from Cancel.
 
 ### Requirement: Maintenance copy mentions cloud settings in export and restore
 System → Maintenance SHALL state in the settings export hint and the restore confirmation
-copy that cloud connection settings (cloud endpoint, router identity, enrollment secret,
-enable flag, and TLS pin) are included, and that VPS SSH credentials are never stored or
-exported.
+copy that cloud connection and non-public TLS trust settings (cloud endpoint, router id,
+console hostname, enrollment secret, enable flag, optional outer TLS pin, and router trust
+root/leaf certificate and private keys) are included, and that VPS SSH credentials and join
+codes are never stored or exported.
 
 #### Scenario: Export hint mentions cloud
 - **WHEN** an `isAdmin` opens System → Maintenance
-- **THEN** the settings export hint mentions that cloud connection settings are included and SSH credentials are never included
+- **THEN** the settings export hint mentions that cloud connection and trust settings are included and SSH credentials/join codes are never included
 
 #### Scenario: Restore confirmation mentions cloud
 - **WHEN** an `isAdmin` confirms Restore settings
-- **THEN** the confirmation dialog mentions that cloud connection settings are replaced and the tunnel reconnects
+- **THEN** the confirmation dialog mentions that cloud connection/trust settings are replaced and the tunnel/console identity reconnect
 
 ### Requirement: Status Hardware group shows SPI Zigbee RX and SPI speeds
 
@@ -4061,3 +4072,68 @@ fetch the dump SHALL surface an inline error and MUST NOT disturb the rest of Ma
 #### Scenario: Download failure is inline
 - **WHEN** the dump request fails
 - **THEN** an inline error is displayed and the Maintenance page remains usable
+
+### Requirement: Cloud tab exposes router console URL and non-public trust provisioning
+After a cloud connection exists, the Cloud tab SHALL display the assigned router console
+URL, the router's non-public trust root and leaf certificates, its SHA-256 fingerprint, and
+instructions/download for installing or verifying that trust on client browsers/devices.
+The trust anchor MUST come from the router/local storage, NOT from the cloud portal, and the
+UI SHALL state that client devices must trust the router root before using the cloud console
+hostname.
+
+#### Scenario: Trust provisioning details are visible
+- **WHEN** an admin opens the Cloud tab for a configured router
+- **THEN** the UI shows the console hostname/URL, non-public trust fingerprint, and download/install instructions for client trust
+
+#### Scenario: Admin downloads trust anchor locally
+- **WHEN** an admin downloads the router trust root/leaf certificate from the router UI
+- **THEN** the bytes come from the router itself and the cloud portal is not used as the authoritative trust source
+
+#### Scenario: No public signed certificate shown
+- **WHEN** an admin views router TLS identity details
+- **THEN** the UI identifies the router certificate as non-public/self-signed trust material, not a publicly signed CA certificate
+
+### Requirement: Console UI remains router-served in cloud mode
+Cloud console access SHALL load the router's own embedded operator and simple-user UI,
+APIs, and WebSockets over the router HTTPS console hostname; the cloud MUST NOT serve
+console UI assets or inject a cloud transport. Both pages SHALL work over HTTPS/WSS with
+router-local login, and cloud-accessed camera cells SHALL use the unavailable-in-cloud state
+per `onvif-cameras`; local LAN console mode remains unchanged.
+
+#### Scenario: Operator page served by router
+- **WHEN** a trusted browser opens the operator console through the router's cloud console hostname
+- **THEN** the router serves its embedded operator UI and APIs over TLS with local login/RBAC and no cloud-served console assets
+
+#### Scenario: Simple-user page served by router
+- **WHEN** a simple user opens their assigned console through the router's cloud console hostname
+- **THEN** the router serves its embedded simple-user UI and APIs over TLS and camera cells render unavailable in cloud context
+
+#### Scenario: Local mode unchanged
+- **WHEN** a LAN browser opens the router's local console
+- **THEN** existing HTTP URLs, UI behavior, local login, and direct camera media remain unchanged
+
+### Requirement: Add-device search dialog uses live search status
+The Add-device dialog SHALL read live master-owned search state from `GET /api/devices/search/status` instead of polling `GET /api/status`. The status SHALL report whether the master search session or local join window is active, the active mode (`all` or `extenders`), and any start error; it SHALL NOT require or report Extender search state. The dialog SHALL fetch status immediately on open and after start or stop and poll it while the dialog is open.
+
+#### Scenario: Stale status cache does not affect the dialog
+- **WHEN** the Devices section is open with no `/ws/status` client and the operator starts or stops search
+- **THEN** the Search controls update from the live search-status response rather than the cached gateway status snapshot
+
+#### Scenario: Closed dialog ignores stale responses
+- **WHEN** the search dialog is closed and a status poll or start response from an older request arrives later
+- **THEN** the late response does not reopen polling, change controls, or make search appear active
+
+#### Scenario: No Extender state required
+- **WHEN** one or more paired Extenders do not receive or apply a search command
+- **THEN** the master status endpoint still reports only the master-owned session and local join-window state, without per-Extender search state
+
+### Requirement: Closing the search dialog sends stop last
+Closing the search dialog by Close, Escape, or overlay dismissal SHALL stop the master search session and command Extenders to stop search. If a start request is still in flight when the dialog closes, the stop request SHALL be sent only after that start request completes so stop is the last server operation, and the late start completion SHALL NOT restore the search UI or polling.
+
+#### Scenario: Close during start in flight
+- **WHEN** the operator clicks Search and immediately closes the dialog before the start request completes
+- **THEN** the stop request is sent after the start completes, the dialog stays closed, and the server search session ends inactive
+
+#### Scenario: Close stops extenders
+- **WHEN** the operator closes the Add-device dialog while Search on extenders is active
+- **THEN** the host sends the existing `search_stop` exchange to every paired Extender (with only the bounded transport failure retry if an attempt fails) and closes the local join window

@@ -1541,6 +1541,15 @@ static esp_err_t handleDevicesSearchStopPost(httpd_req_t *request) {
     return sendText(request, "200 OK", "text/plain", "Search stopped");
 }
 
+static esp_err_t handleDevicesSearchStatusGet(httpd_req_t *request) {
+    const UserRecord *user = nullptr;
+    if (!requireUser(request, &user, false)) return ESP_OK;
+    if (user != nullptr && !user->isAdmin && !user->addDevices) {
+        return sendText(request, "403 Forbidden", "text/plain", "Forbidden");
+    }
+    return sendJsonBuffer(request, hostDeviceSearchStatusJson());
+}
+
 static bool s_rebindFallbackActive = false;
 static uint8_t s_rebindFallbackIeee[8] = {};
 static uint32_t s_rebindFallbackRouterId = 0;
@@ -2091,6 +2100,7 @@ void hostProductRegisterCrudRoutes(httpd_handle_t server) {
     registerUri(server, "/api/devices/configure", HTTP_POST, handleDevicesConfigurePost);
     registerUri(server, "/api/devices/command", HTTP_POST, handleDevicesCommandPost);
     registerUri(server, "/api/devices/search", HTTP_POST, handleDevicesSearchPost);
+    registerUri(server, "/api/devices/search/status", HTTP_GET, handleDevicesSearchStatusGet);
     registerUri(server, "/api/devices/search/stop", HTTP_POST, handleDevicesSearchStopPost);
     registerUri(server, "/api/devices/rebind", HTTP_POST, handleDevicesRebindPost);
     registerUri(server, "/api/devices/rebind/cancel", HTTP_POST, handleDevicesRebindCancelPost);
