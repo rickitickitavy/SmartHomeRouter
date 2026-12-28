@@ -4,6 +4,7 @@
 #define WIFI_MODE_T_DEFINED_BY_ESP_WIFI 1
 
 #include "RouterInterconnect.h"
+#include "HostDeviceSearch.h"
 #include "Logger.h"
 #include "StatusRgb.h"
 #include "ZigbeeSpiProxy.h"
@@ -22,6 +23,11 @@ constexpr size_t kNonceLen = 12;
 constexpr size_t kTagLen = 16;
 constexpr size_t kHeaderLen = 1 + 1 + 2 + kNonceLen;  // ver type len nonce
 constexpr uint32_t kIoTimeoutMs = 3000;
+// Incoming exchanges are served on the host service/tick context; keep a stalled
+// connection from freezing search sequencing/product work for the full 3 s.
+constexpr uint32_t kListenerIoTimeoutMs = 1000;
+constexpr uint8_t kSearchDeliveryRetries = 2;
+constexpr uint32_t kSearchRetryDelayMs = 1000;
 
 void u16Be(uint8_t out[2], uint16_t value) {
     out[0] = (uint8_t)((value >> 8) & 0xFF);
@@ -393,7 +399,7 @@ void RouterInterconnect::logTrafficPacket(
         appendLogText(line, sizeof(line), &pos, extra);
     }
     line[pos] = '\0';
-    LOGGER.info(line);
+    LOGGER.infoRingOnly(line);
 }
 
 void RouterInterconnect::logRejectedRemoteExchange(
@@ -495,6 +501,161 @@ void RouterInterconnect::workerLoop() {
     }
 }
 
+void RouterInterconnect::ensureInboundPayloadQueue() {
+    if (inboundPayloadMutex == nullptr) {
+        inboundPayloadMutex = xSemaphoreCreateMutex();
+    }
+    if (inboundPayloadQueue == nullptr) {
+        inboundPayloadQueue = (PendingInboundPayload *)heap_caps_calloc(
+            kInboundPayloadDepth,
+            sizeof(PendingInboundPayload),
+            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT
+        );
+        if (inboundPayloadQueue == nullptr) {
+            inboundPayloadQueue = (PendingInboundPayload *)heap_caps_calloc(
+                kInboundPayloadDepth,
+                sizeof(PendingInboundPayload),
+                MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT
+            );
+        }
+        if (inboundPayloadQueue == nullptr) {
+            LOGGER.error("Interconnect inbound payload queue alloc failed");
+        }
+    }
+}
+
+void RouterInterconnect::ensureInboundWorkerStarted() {
+    if (inboundTask != nullptr) {
+        return;
+    }
+    if (serverMutex == nullptr) {
+        serverMutex = xSemaphoreCreateMutex();
+        if (serverMutex == nullptr) {
+            LOGGER.error("Interconnect server mutex alloc failed");
+            return;
+        }
+    }
+    ensureInboundPayloadQueue();
+    if (inboundPayloadQueue == nullptr || inboundPayloadMutex == nullptr) {
+        return;
+    }
+    const BaseType_t created = xTaskCreate(
+        inboundEntry,
+        "icInbound",
+        8192,
+        this,
+        2,
+        &inboundTask
+    );
+    if (created != pdPASS) {
+        inboundTask = nullptr;
+        LOGGER.error("Interconnect inbound worker create failed");
+        return;
+    }
+    LOGGER.info("Interconnect inbound worker started (off host tick)");
+}
+
+void RouterInterconnect::inboundEntry(void *argument) {
+    RouterInterconnect *self = static_cast<RouterInterconnect *>(argument);
+    if (self != nullptr) {
+        self->inboundLoop();
+    }
+    vTaskDelete(nullptr);
+}
+
+void RouterInterconnect::inboundLoop() {
+    for (;;) {
+        acceptClients();
+        vTaskDelay(pdMS_TO_TICKS(5));
+    }
+}
+
+bool RouterInterconnect::enqueueInboundPayload(
+    uint8_t type,
+    const uint8_t *payload,
+    uint16_t len,
+    const uint8_t peerMac[6],
+    const char *remoteIp
+) {
+    if (inboundPayloadQueue == nullptr || inboundPayloadMutex == nullptr) {
+        return false;
+    }
+    if (len > INTERCONNECT_AEAD_MAX_PAYLOAD || (len > 0 && payload == nullptr)) {
+        return false;
+    }
+    if (xSemaphoreTake(inboundPayloadMutex, pdMS_TO_TICKS(50)) != pdTRUE) {
+        return false;
+    }
+    bool queued = false;
+    if (inboundPayloadCount < kInboundPayloadDepth) {
+        const int tail = (inboundPayloadHead + inboundPayloadCount) % kInboundPayloadDepth;
+        PendingInboundPayload &slot = inboundPayloadQueue[tail];
+        slot.type = type;
+        slot.len = len;
+        memset(slot.peerMac, 0, sizeof(slot.peerMac));
+        if (peerMac != nullptr) {
+            memcpy(slot.peerMac, peerMac, 6);
+        }
+        memset(slot.remoteIp, 0, sizeof(slot.remoteIp));
+        if (remoteIp != nullptr) {
+            strncpy(slot.remoteIp, remoteIp, sizeof(slot.remoteIp) - 1);
+        }
+        if (len > 0) {
+            memcpy(slot.payload, payload, len);
+        }
+        inboundPayloadCount++;
+        queued = true;
+    }
+    xSemaphoreGive(inboundPayloadMutex);
+    return queued;
+}
+
+void RouterInterconnect::drainInboundPayloads() {
+    if (inboundPayloadQueue == nullptr || inboundPayloadMutex == nullptr) {
+        return;
+    }
+    // Application callbacks run on hostServiceTask again (serialized with HTTP/tick/store
+    // work), while the icInbound task only performs TCP/AEAD I/O.
+    for (int drained = 0; drained < 64; drained++) {
+        PendingInboundPayload item{};
+        bool haveItem = false;
+        if (xSemaphoreTake(inboundPayloadMutex, pdMS_TO_TICKS(20)) != pdTRUE) {
+            return;
+        }
+        if (inboundPayloadCount > 0) {
+            item = inboundPayloadQueue[inboundPayloadHead];
+            inboundPayloadHead = (inboundPayloadHead + 1) % kInboundPayloadDepth;
+            inboundPayloadCount--;
+            haveItem = true;
+        }
+        xSemaphoreGive(inboundPayloadMutex);
+        if (!haveItem) {
+            return;
+        }
+        const char *reason = handleExchangePayload(
+            item.type,
+            item.payload,
+            item.len,
+            item.peerMac,
+            item.remoteIp[0] != '\0' ? item.remoteIp : nullptr
+        );
+        char typeBuf[32];
+        formatMsgType(item.type, typeBuf, sizeof(typeBuf));
+        logTrafficPacket(
+            "RX",
+            item.peerMac,
+            item.remoteIp,
+            "exchange",
+            typeBuf,
+            item.payload,
+            item.len,
+            reason != nullptr ? 64 : 0,
+            reason == nullptr,
+            reason
+        );
+    }
+}
+
 void RouterInterconnect::begin() {
     if (interconnectStore == nullptr) {
         return;
@@ -511,7 +672,11 @@ void RouterInterconnect::begin() {
         }
     }
     ensureWorkerStarted();
+    ensureInboundWorkerStarted();
     const uint16_t port = interconnectStore->settings().port;
+    if (serverMutex != nullptr) {
+        xSemaphoreTake(serverMutex, portMAX_DELAY);
+    }
     if (server != nullptr) {
         server->stop();
         delete server;
@@ -520,6 +685,9 @@ void RouterInterconnect::begin() {
     server = new WiFiServer(port);
     server->begin();
     server->setNoDelay(true);
+    if (serverMutex != nullptr) {
+        xSemaphoreGive(serverMutex);
+    }
     LOGGER.info("Interconnect listening on " + String(port));
     justBootedSent = false;
     mainBootPushDone = false;
@@ -537,12 +705,12 @@ void RouterInterconnect::loop() {
     if (interconnectStore == nullptr) {
         return;
     }
+    drainInboundPayloads();
     interconnectStore->persistIfDue();
     if (pairingWaitActiveFlag && (int32_t)(millis() - pairingWaitDeadlineMs) >= 0) {
         cancelPairingWait();
         LOGGER.info("Interconnect pairing wait timed out");
     }
-    acceptClients();
     maybeRefreshMainLiveness();
     // Outbound exchanges (including checkAlive) run on icQueue worker — not here.
     pumpSubnetScan();
@@ -664,7 +832,10 @@ bool RouterInterconnect::enqueueJob(const InterconnectJob &job) {
 }
 
 bool RouterInterconnect::mainAllowsOutboundType(InterconnectMsgType type) const {
-    return type == InterconnectMsgCheckAlive || type == InterconnectMsgVariable;
+    // Search commands are user-initiated one-way attempts; do not drop them just
+    // because the cached peer-online flag is stale. No timer resend is added.
+    return type == InterconnectMsgCheckAlive || type == InterconnectMsgVariable
+        || type == InterconnectMsgSearchStart || type == InterconnectMsgSearchStop;
 }
 
 bool RouterInterconnect::peerAllowsOutboundType(
@@ -1094,7 +1265,7 @@ bool RouterInterconnect::discoverIdentityAsInitiator(
         logProbe(false, "connect_failed", nullptr, 0);
         return false;
     }
-    client.setTimeout(1);
+    client.setTimeout(kIoTimeoutMs);
     if (!handshakeAsInitiator(client)) {
         client.stop();
         logProbe(false, "handshake_failed", nullptr, 0);
@@ -1427,7 +1598,7 @@ bool RouterInterconnect::handshakeAsInitiator(WiFiClient &client) {
 
 bool RouterInterconnect::handshakeAsListener(WiFiClient &client, uint8_t *helloOut) {
     uint8_t hello[6] = {0};
-    const bool gotHello = readExact(client, hello, 6, kIoTimeoutMs);
+    const bool gotHello = readExact(client, hello, 6, kListenerIoTimeoutMs);
     if (helloOut != nullptr) {
         memcpy(helloOut, hello, 6);
     }
@@ -1470,7 +1641,7 @@ bool RouterInterconnect::runUniversalExchangeAsClient(
         logCycle(false, "connect_failed");
         return false;
     }
-    client.setTimeout(kIoTimeoutMs / 1000);
+    client.setTimeout(kIoTimeoutMs);
     if (!handshakeAsInitiator(client)) {
         client.stop();
         logCycle(false, "handshake_failed");
@@ -1871,11 +2042,13 @@ const char *RouterInterconnect::handleExchangePayload(
         if (payload != nullptr && len >= 1 && payload[0] > 0) {
             seconds = payload[0];
         }
-        ZIGBEE_SPI_PROXY.permitJoin(seconds);
+        // Obey locally with the host close -> 0.5 s pause -> open sequence. Never
+        // report Extender search state back to Main.
+        hostDeviceSearchRequestLocalOpen(seconds);
         return nullptr;
     }
     if (type == InterconnectMsgSearchStop) {
-        ZIGBEE_SPI_PROXY.closeJoin();
+        hostDeviceSearchRequestLocalClose();
         return nullptr;
     }
     if (type == InterconnectMsgRebind) {
@@ -1989,10 +2162,10 @@ bool RouterInterconnect::rebindRemote(
         *outcomeOut = SPI_REBIND_OUTCOME_FAILED;
         return false;
     }
-    // Rebind command is queued for the async outbound worker; wait only for result.
+    // Rebind command is queued for the async outbound worker; wait only for
+    // result delivered by the dedicated inbound worker.
     const uint32_t startedMs = millis();
     while (!rebindWaitDone && (uint32_t)(millis() - startedMs) < timeoutMs) {
-        acceptClients();
         vTaskDelay(pdMS_TO_TICKS(10));
     }
     rebindWaitActive = false;
@@ -2022,7 +2195,7 @@ void RouterInterconnect::handleAcceptedClient(WiFiClient &client) {
     }
     // Peek: pairing cleartext vs AEAD version byte.
     uint32_t waitStart = millis();
-    while (client.available() < 1 && (uint32_t)(millis() - waitStart) < kIoTimeoutMs) {
+    while (client.available() < 1 && (uint32_t)(millis() - waitStart) < kListenerIoTimeoutMs) {
         delay(1);
     }
     if (client.available() < 1) {
@@ -2044,7 +2217,7 @@ void RouterInterconnect::handleAcceptedClient(WiFiClient &client) {
     const int first = client.peek();
     if (first == INTERCONNECT_PROTOCOL_VERSION) {
         uint8_t header[kHeaderLen] = {0};
-        if (!readExact(client, header, kHeaderLen, kIoTimeoutMs)) {
+        if (!readExact(client, header, kHeaderLen, kListenerIoTimeoutMs)) {
             logTrafficPacket(
                 "RX",
                 nullptr,
@@ -2080,7 +2253,7 @@ void RouterInterconnect::handleAcceptedClient(WiFiClient &client) {
             return;
         }
         uint8_t body[INTERCONNECT_AEAD_MAX_PAYLOAD + kTagLen];
-        if (!readExact(client, body, payloadLen + kTagLen, kIoTimeoutMs)) {
+        if (!readExact(client, body, payloadLen + kTagLen, kListenerIoTimeoutMs)) {
             logTrafficPacket(
                 "RX",
                 nullptr,
@@ -2186,20 +2359,20 @@ void RouterInterconnect::handleAcceptedClient(WiFiClient &client) {
         }
         writeAll(client, (const uint8_t *)"OK", 2);
         client.stop();
-        const char *reason = handleExchangePayload(type, plain, plainLen, matchedMac, remoteIp);
-        formatMsgType(type, typeBuf, sizeof(typeBuf));
-        logTrafficPacket(
-            "RX",
-            matchedMac,
-            remoteIp,
-            "exchange",
-            typeBuf,
-            plain,
-            plainLen,
-            reason != nullptr ? 64 : 0,
-            reason == nullptr,
-            reason
-        );
+        if (!enqueueInboundPayload(type, plain, plainLen, matchedMac, remoteIp)) {
+            logTrafficPacket(
+                "RX",
+                matchedMac,
+                remoteIp,
+                "exchange",
+                typeBuf,
+                plain,
+                plainLen,
+                64,
+                false,
+                "inbound_queue_full"
+            );
+        }
         return;
     }
 
@@ -2414,7 +2587,7 @@ bool RouterInterconnect::runPairingAsInitiator(
         logPair(logMac, false, "connect_failed", nullptr);
         return false;
     }
-    client.setTimeout(kIoTimeoutMs / 1000);
+    client.setTimeout(kIoTimeoutMs);
     if (!handshakeAsInitiator(client)) {
         client.stop();
         logPair(logMac, false, "handshake_failed", nullptr);
@@ -2618,15 +2791,32 @@ bool RouterInterconnect::runPairingAsInitiator(
 }
 
 void RouterInterconnect::acceptClients() {
-    if (server == nullptr) {
-        return;
+    // Runs on the dedicated inbound task. Only the listen-socket swap in begin()
+    // shares serverMutex; per-client exchange handling is independent per connection.
+    for (int drained = 0; drained < 8; drained++) {
+        WiFiClient client;
+        bool haveListener = false;
+        if (serverMutex != nullptr) {
+            if (xSemaphoreTake(serverMutex, pdMS_TO_TICKS(20)) != pdTRUE) {
+                return;
+            }
+            haveListener = server != nullptr;
+            if (haveListener) {
+                client = server->available();
+            }
+            xSemaphoreGive(serverMutex);
+        } else {
+            haveListener = server != nullptr;
+            if (haveListener) {
+                client = server->available();
+            }
+        }
+        if (!haveListener || !client) {
+            return;
+        }
+        client.setTimeout(kListenerIoTimeoutMs);
+        handleAcceptedClient(client);
     }
-    WiFiClient client = server->available();
-    if (!client) {
-        return;
-    }
-    client.setTimeout(kIoTimeoutMs / 1000);
-    handleAcceptedClient(client);
 }
 
 void RouterInterconnect::maybeRefreshMainLiveness() {
@@ -2669,30 +2859,52 @@ void RouterInterconnect::pumpQueue() {
     bool droppedOffline = false;
     InterconnectJob job{};
     InterconnectJob droppedJob{};
-    for (int i = 0; i < INTERCONNECT_QUEUE_DEPTH; i++) {
-        if (!jobQueue[i].used) {
-            continue;
+    const uint32_t nowMs = millis();
+    auto isSearchExchange = [](const InterconnectJob &candidate) -> bool {
+        return candidate.kind == InterconnectJobExchange
+            && (candidate.type == InterconnectMsgSearchStart
+                || candidate.type == InterconnectMsgSearchStop);
+    };
+    auto readyToSend = [&nowMs, &isSearchExchange](const InterconnectJob &candidate) -> bool {
+        if (!isSearchExchange(candidate) || candidate.notBeforeMs == 0) {
+            return true;
         }
-        if (extenderHoldForDeadMain && jobQueue[i].kind == InterconnectJobExchange) {
-            // Keep collecting/holding outbound traffic until Main checkAlive resumes.
-            continue;
-        }
-        job = jobQueue[i];
-        if (job.kind == InterconnectJobExchange
-            && interconnectStore->settings().role == InterconnectRoleMain) {
-            InterconnectPeer *peer = interconnectStore->findByMac(job.peerMac);
-            if (peer != nullptr && !peerAllowsOutboundType(peer, job.type)) {
-                droppedJob = job;
-                droppedOffline = true;
-                jobQueue[i].used = false;
-                jobCount--;
-                break;
+        return (int32_t)(nowMs - candidate.notBeforeMs) >= 0;
+    };
+    // Two passes: user search commands go ahead of queued telemetry/commands.
+    for (int pass = 0; pass < 2 && selected < 0 && !droppedOffline; pass++) {
+        const bool wantSearch = pass == 0;
+        for (int i = 0; i < INTERCONNECT_QUEUE_DEPTH; i++) {
+            if (!jobQueue[i].used) {
+                continue;
             }
+            if (extenderHoldForDeadMain && jobQueue[i].kind == InterconnectJobExchange) {
+                // Keep collecting/holding outbound traffic until Main checkAlive resumes.
+                continue;
+            }
+            if (isSearchExchange(jobQueue[i]) != wantSearch) {
+                continue;
+            }
+            if (!readyToSend(jobQueue[i])) {
+                continue;
+            }
+            job = jobQueue[i];
+            if (job.kind == InterconnectJobExchange
+                && interconnectStore->settings().role == InterconnectRoleMain) {
+                InterconnectPeer *peer = interconnectStore->findByMac(job.peerMac);
+                if (peer != nullptr && !peerAllowsOutboundType(peer, job.type)) {
+                    droppedJob = job;
+                    droppedOffline = true;
+                    jobQueue[i].used = false;
+                    jobCount--;
+                    break;
+                }
+            }
+            jobQueue[i].used = false;
+            jobCount--;
+            selected = i;
+            break;
         }
-        jobQueue[i].used = false;
-        jobCount--;
-        selected = i;
-        break;
     }
     if (queueMutex != nullptr) {
         xSemaphoreGive(queueMutex);
@@ -2837,6 +3049,23 @@ void RouterInterconnect::pumpQueue() {
                 }
             }
             LOGGER.warning("Interconnect send to Main failed; holding queue");
+        } else if (interconnectStore->settings().role == InterconnectRoleMain
+                   && (job.type == InterconnectMsgSearchStart
+                       || job.type == InterconnectMsgSearchStop)) {
+            // Search is a one-way control command. Retry only failed deliveries, with a
+            // bounded count and spaced delay — never a periodic search packet stream.
+            if (job.searchRetries < kSearchDeliveryRetries) {
+                InterconnectJob retryJob = job;
+                retryJob.searchRetries = (uint8_t)(job.searchRetries + 1);
+                retryJob.notBeforeMs = millis() + kSearchRetryDelayMs;
+                if (enqueueJob(retryJob)) {
+                    LOGGER.warning(
+                        String("Interconnect search command failed; retry ")
+                        + String((unsigned)retryJob.searchRetries) + "/"
+                        + String((unsigned)kSearchDeliveryRetries)
+                    );
+                }
+            }
         }
     } else if (job.kind == InterconnectJobPairConnect) {
         bool macExpected = false;

@@ -13,11 +13,41 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+
 ZigbeeSpiProxy ZIGBEE_SPI_PROXY;
+
+namespace {
+
+SemaphoreHandle_t s_joinStateMutex = nullptr;
+
+void ensureJoinStateMutex() {
+    if (s_joinStateMutex == nullptr) {
+        s_joinStateMutex = xSemaphoreCreateMutex();
+    }
+}
+
+void lockJoinState() {
+    ensureJoinStateMutex();
+    if (s_joinStateMutex != nullptr) {
+        xSemaphoreTake(s_joinStateMutex, portMAX_DELAY);
+    }
+}
+
+void unlockJoinState() {
+    if (s_joinStateMutex != nullptr) {
+        xSemaphoreGive(s_joinStateMutex);
+    }
+}
+
+}  // namespace
 
 ZigbeeSpiProxy::ZigbeeSpiProxy() {}
 
-void ZigbeeSpiProxy::begin() {}
+void ZigbeeSpiProxy::begin() {
+    ensureJoinStateMutex();
+}
 
 void ZigbeeSpiProxy::setLightStateHandler(LightStateFn handler) {
     lightStateHandler = handler;
@@ -743,7 +773,9 @@ void ZigbeeSpiProxy::maybeOpenBootPermitJoin() {
 }
 
 bool ZigbeeSpiProxy::permitJoin(uint8_t seconds) {
+    lockJoinState();
     if (!INTER_CHIP_HOST.tryEnqueue(SpiCmdPermitJoin, &seconds, 1)) {
+        unlockJoinState();
         return false;
     }
     // pairingActive must not wait on SpiEvtCmdResult: that event is shared with ZCL
@@ -752,15 +784,19 @@ bool ZigbeeSpiProxy::permitJoin(uint8_t seconds) {
     // idle while the slave join window stays open (works once after boot, then fails).
     // Enqueue success arms UI state; SpiEvtJoinClosed / closeJoin clear it.
     pairingOpen = seconds != 0;
+    unlockJoinState();
     return true;
 }
 
 bool ZigbeeSpiProxy::closeJoin() {
     uint8_t seconds = 0;
+    lockJoinState();
     if (!INTER_CHIP_HOST.tryEnqueue(SpiCmdPermitJoin, &seconds, 1)) {
+        unlockJoinState();
         return false;
     }
     pairingOpen = false;
+    unlockJoinState();
     return true;
 }
 

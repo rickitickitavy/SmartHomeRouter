@@ -5815,8 +5815,10 @@
         var searchRunning = false;
         var activeSearchMode = "";
         var pairingSessionActive = false;
-        var searchAwaitingClose = false;
-        var searchStartInFlight = false;
+        var searchDialogGeneration = 0;
+        var searchMutationEpoch = 0;
+        var searchMutationInFlight = false;
+        var searchStartPromise = null;
         var parameterDialogTypeId = "unknown";
         var parameterDialogTransport = "zigbee";
         var parameterDialogManufacturerId = "unknown";
@@ -8297,24 +8299,43 @@
             }
         }
 
-        function applyPairingStatus(payload) {
-            var pairingActive = !!(payload && payload.pairingActive);
-            if (pairingActive) {
-                searchAwaitingClose = true;
-                setSearchRunning(true);
+        function setSearchDialogError(message) {
+            var errorLine = document.getElementById("searchDialogError");
+            if (!errorLine) {
                 return;
             }
-            // Do not clear Searching while /api/devices/search is still in flight —
-            // a status poll can arrive before pairingActive flips true.
-            if (searchStartInFlight) {
+            var text = message ? String(message) : "";
+            if (text) {
+                errorLine.hidden = false;
+                errorLine.textContent = text;
+            } else {
+                errorLine.hidden = true;
+                errorLine.textContent = "";
+            }
+        }
+
+        function applyPairingStatus(payload, generation) {
+            if (generation !== searchDialogGeneration) {
                 return;
             }
-            if (searchAwaitingClose) {
-                searchAwaitingClose = false;
-                setSearchRunning(false);
+            var searchDialog = document.getElementById("searchDialog");
+            if (!searchDialog || searchDialog.hidden) {
+                return;
+            }
+            var active = !!(payload && payload.active);
+            var mode = payload && payload.mode ? String(payload.mode) : "";
+            if (payload && payload.error) {
+                setSearchDialogError(payload.error);
+            }
+            var wasRunning = searchRunning;
+            if (active) {
+                setSearchRunning(true, mode === "extenders" ? "extenders" : "all");
+                return;
+            }
+            setSearchRunning(false);
+            if (wasRunning) {
                 var statusLine = document.getElementById("searchDialogStatus");
-                var searchDialog = document.getElementById("searchDialog");
-                if (statusLine && searchDialog && !searchDialog.hidden) {
+                if (statusLine) {
                     statusLine.textContent =
                         "Click Search to open pairing. If several devices appear, select one row and click Add.";
                 }
@@ -8322,10 +8343,25 @@
         }
 
         function refreshPairingStatus() {
-            fetch("/api/status", { cache: "no-store" }).then(function (response) {
+            if (!pairingSessionActive || searchMutationInFlight) {
+                return;
+            }
+            var searchDialog = document.getElementById("searchDialog");
+            if (!searchDialog || searchDialog.hidden) {
+                return;
+            }
+            var generation = searchDialogGeneration;
+            var epoch = searchMutationEpoch;
+            fetch("/api/devices/search/status", { cache: "no-store" }).then(function (response) {
+                if (!response.ok) {
+                    throw new Error("HTTP " + response.status);
+                }
                 return response.json();
             }).then(function (payload) {
-                applyPairingStatus(payload);
+                if (generation !== searchDialogGeneration || epoch !== searchMutationEpoch) {
+                    return;
+                }
+                applyPairingStatus(payload, generation);
             }).catch(function () {
             });
         }
@@ -8341,45 +8377,60 @@
         function openSearchDialog() {
             selectedFoundIeee = "";
             pairingSessionActive = true;
-            searchAwaitingClose = false;
+            searchDialogGeneration++;
+            searchMutationEpoch++;
+            searchMutationInFlight = false;
+            searchStartPromise = null;
             setSearchRunning(false);
+            setSearchDialogError("");
             document.getElementById("foundAddBtn").disabled = true;
-            document.getElementById("searchDialogError").hidden = true;
             document.getElementById("searchDialogStatus").textContent =
                 "Click Search to open pairing. If several devices appear, select one row and click Add.";
             document.getElementById("searchDialog").hidden = false;
             stopFoundPolling();
+            stopPairingPolling();
             renderFoundTable([]);
             startPairingPolling();
         }
 
         function closeSearchDialog(sendStop) {
             document.getElementById("searchDialog").hidden = true;
+            searchDialogGeneration++;
+            searchMutationEpoch++;
+            searchMutationInFlight = false;
             stopFoundPolling();
             stopPairingPolling();
-            searchStartInFlight = false;
-            searchAwaitingClose = false;
             setSearchRunning(false);
             renderFoundTable([]);
             if (sendStop !== false) {
                 pairingSessionActive = false;
-                fetch("/api/devices/search/stop", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: "{}"
-                }).catch(function () {
-                });
+                var pendingStart = searchStartPromise;
+                searchStartPromise = null;
+                var sendStopRequest = function () {
+                    return fetch("/api/devices/search/stop", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: "{}"
+                    }).catch(function () {
+                    });
+                };
+                if (pendingStart) {
+                    Promise.resolve(pendingStart).catch(function () {
+                    }).then(sendStopRequest);
+                } else {
+                    sendStopRequest();
+                }
             }
         }
 
         function startSearch(extendersOnly) {
             var isExtendersOnly = !!extendersOnly;
             var mode = isExtendersOnly ? "extenders" : "all";
-            var errorLine = document.getElementById("searchDialogError");
             var statusLine = document.getElementById("searchDialogStatus");
-            errorLine.hidden = true;
-            searchStartInFlight = true;
-            searchAwaitingClose = true;
+            var dialogGeneration = searchDialogGeneration;
+            var requestEpoch = ++searchMutationEpoch;
+            setSearchDialogError("");
+            searchMutationInFlight = true;
             setSearchRunning(true, mode);
             selectedFoundIeee = "";
             document.getElementById("foundAddBtn").disabled = true;
@@ -8389,7 +8440,7 @@
                     ? "Searching on extenders… put the device in join mode."
                     : "Searching… put the device in join mode.";
             }
-            fetch("/api/devices/search", {
+            var startPromise = fetch("/api/devices/search", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ extendersOnly: isExtendersOnly })
@@ -8398,8 +8449,13 @@
                     if (!response.ok) {
                         throw new Error(text || ("HTTP " + response.status));
                     }
-                    searchStartInFlight = false;
-                    searchAwaitingClose = true;
+                    if (dialogGeneration !== searchDialogGeneration || requestEpoch !== searchMutationEpoch) {
+                        return;
+                    }
+                    if (document.getElementById("searchDialog").hidden) {
+                        return;
+                    }
+                    searchMutationInFlight = false;
                     setSearchRunning(true, mode);
                     if (statusLine) {
                         statusLine.textContent = isExtendersOnly
@@ -8410,15 +8466,29 @@
                     startPairingPolling();
                 });
             }).catch(function (error) {
-                searchStartInFlight = false;
-                searchAwaitingClose = false;
+                if (dialogGeneration !== searchDialogGeneration || requestEpoch !== searchMutationEpoch) {
+                    return;
+                }
+                if (document.getElementById("searchDialog").hidden) {
+                    return;
+                }
+                searchMutationInFlight = false;
                 stopFoundPolling();
                 renderFoundTable([]);
                 setSearchRunning(false);
-                errorLine.hidden = false;
-                errorLine.textContent = error && error.message ? error.message : "Search start failed";
+                setSearchDialogError(error && error.message ? error.message : "Search start failed");
                 if (statusLine) {
                     statusLine.textContent = "Click Search to open pairing. If several devices appear, select one row and click Add.";
+                }
+            });
+            searchStartPromise = startPromise;
+            startPromise.then(function () {
+                if (searchStartPromise === startPromise) {
+                    searchStartPromise = null;
+                }
+            }, function () {
+                if (searchStartPromise === startPromise) {
+                    searchStartPromise = null;
                 }
             });
         }

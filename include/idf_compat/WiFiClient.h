@@ -123,16 +123,17 @@ public:
 
     void stop() {
         if (sockFd >= 0) {
-            ::shutdown(sockFd, SHUT_RDWR);
+            // Arduino NetworkClient::stop() closes the fd directly. Do not call
+            // shutdown(SHUT_RDWR) first: the immediate close can discard/RST the
+            // trailing OK/FIN bytes in lwIP before the peer reads them.
             ::close(sockFd);
             sockFd = -1;
         }
     }
 
-    void setTimeout(uint32_t msOrSec) {
-        // Arduino Ethernet used seconds; ESP32 NetworkClient uses ms. RouterInterconnect
-        // passes kIoTimeoutMs/1000 (seconds). Treat small values as seconds.
-        timeoutMs = msOrSec < 1000 ? msOrSec * 1000u : msOrSec;
+    void setTimeout(uint32_t timeoutMilliseconds) {
+        // Match Arduino Stream::setTimeout (milliseconds).
+        timeoutMs = timeoutMilliseconds;
         applyTimeout();
     }
 
@@ -151,11 +152,10 @@ public:
         char probe = 0;
         const int n = ::recv(sockFd, &probe, 1, MSG_PEEK | MSG_DONTWAIT);
         if (n == 0) {
-            stop();
+            // Orderly peer close; keep the fd until stop/destructor like Arduino.
             return false;
         }
         if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK) {
-            stop();
             return false;
         }
         return true;
@@ -177,16 +177,28 @@ public:
     }
 
     int read() override {
-        if (sockFd < 0) {
-            return -1;
-        }
         uint8_t byte = 0;
-        const int n = ::recv(sockFd, &byte, 1, 0);
+        const int n = read(&byte, 1);
         return n == 1 ? (int)byte : -1;
     }
 
     int read(uint8_t *buffer, size_t length) {
-        return (int)readBytes(reinterpret_cast<char *>(buffer), length);
+        if (sockFd < 0 || buffer == nullptr || length == 0) {
+            return -1;
+        }
+        // Non-blocking read: return only bytes already available, like Arduino
+        // NetworkClient::read(buf, size). Callers (readExact) own the timeout loop.
+        const int n = ::recv(sockFd, buffer, length, MSG_DONTWAIT);
+        if (n > 0) {
+            return n;
+        }
+        if (n == 0) {
+            return 0;
+        }
+        if (errno == EAGAIN || errno == EWOULDBLOCK) {
+            return 0;
+        }
+        return -1;
     }
 
     IPAddress remoteIP() {
@@ -212,7 +224,7 @@ public:
             return -1;
         }
         uint8_t byte = 0;
-        const int n = ::recv(sockFd, &byte, 1, MSG_PEEK);
+        const int n = ::recv(sockFd, &byte, 1, MSG_PEEK | MSG_DONTWAIT);
         return n == 1 ? (int)byte : -1;
     }
 
@@ -223,15 +235,12 @@ public:
         size_t got = 0;
         const uint32_t start = millis();
         while (got < length) {
-            const int n = ::recv(sockFd, buffer + got, length - got, 0);
+            const int n = read(reinterpret_cast<uint8_t *>(buffer) + got, length - got);
             if (n > 0) {
                 got += (size_t)n;
                 continue;
             }
-            if (n == 0) {
-                break;
-            }
-            if (errno != EAGAIN && errno != EWOULDBLOCK) {
+            if (n < 0 || !connected()) {
                 break;
             }
             if ((millis() - start) >= timeoutMs) {
@@ -269,8 +278,8 @@ public:
         return sockFd;
     }
 
-    operator bool() const {
-        return sockFd >= 0;
+    operator bool() {
+        return connected();
     }
 
 private:

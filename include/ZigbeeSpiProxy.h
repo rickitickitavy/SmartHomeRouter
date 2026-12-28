@@ -244,7 +244,7 @@ private:
     String fileCache;
     uint32_t packetsRx = 0;
     uint32_t packetsTx = 0;
-    bool pairingOpen = false;
+    volatile bool pairingOpen = false;
     bool bootPermitJoinPending = false;
     BootPermitJoinSecFn bootPermitJoinSecProvider = nullptr;
     void maybeOpenBootPermitJoin();

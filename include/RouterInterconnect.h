@@ -42,6 +42,9 @@ struct InterconnectJob {
     uint16_t peerPort;
     uint16_t payloadLen;
     uint8_t payload[INTERCONNECT_AEAD_MAX_PAYLOAD];
+    // Internal delivery retry state (never serialized on the wire).
+    uint8_t searchRetries = 0;
+    uint32_t notBeforeMs = 0;
 };
 
 class RouterInterconnect {
@@ -166,8 +169,10 @@ private:
     InterconnectJob *jobQueue = nullptr;
     int jobCount = 0;
     SemaphoreHandle_t queueMutex = nullptr;
+    SemaphoreHandle_t serverMutex = nullptr;
     TaskHandle_t workerTask = nullptr;
-    bool pairingWaitActiveFlag = false;
+    TaskHandle_t inboundTask = nullptr;
+    volatile bool pairingWaitActiveFlag = false;
     uint32_t pairingWaitDeadlineMs = 0;
     uint32_t lastCheckAliveMs = 0;
     ZigbeeInjectFn zigbeeInjectHandler = nullptr;
@@ -184,10 +189,34 @@ private:
     bool enqueueJob(const InterconnectJob &job);
     void pumpQueue();
     void ensureWorkerStarted();
+    void ensureInboundWorkerStarted();
     static void workerEntry(void *argument);
     void workerLoop();
+    static void inboundEntry(void *argument);
+    void inboundLoop();
     void acceptClients();
     void handleAcceptedClient(WiFiClient &client);
+    static constexpr int kInboundPayloadDepth = 32;
+    struct PendingInboundPayload {
+        uint8_t type;
+        uint16_t len;
+        uint8_t peerMac[6];
+        char remoteIp[16];
+        uint8_t payload[INTERCONNECT_AEAD_MAX_PAYLOAD];
+    };
+    PendingInboundPayload *inboundPayloadQueue = nullptr;
+    int inboundPayloadHead = 0;
+    int inboundPayloadCount = 0;
+    SemaphoreHandle_t inboundPayloadMutex = nullptr;
+    void ensureInboundPayloadQueue();
+    bool enqueueInboundPayload(
+        uint8_t type,
+        const uint8_t *payload,
+        uint16_t len,
+        const uint8_t peerMac[6],
+        const char *remoteIp
+    );
+    void drainInboundPayloads();
     bool runUniversalExchangeAsClient(
         const char *ip,
         uint16_t port,

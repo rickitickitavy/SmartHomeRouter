@@ -37,7 +37,6 @@ static void onConsoleRebind(void) {
 
 static bool s_ledBrightnessPushed = false;
 static bool s_deviceRegistryPushed = false;
-static uint32_t s_hostSpiInjectRouterId = 0;
 
 static void pushLedBrightnessToSlave(void) {
     SettingsManager *settings = hostProductSettingsManager();
@@ -51,13 +50,22 @@ static void pushLedBrightnessToSlave(void) {
     s_ledBrightnessPushed = true;
 }
 
-static void onHostSpiEvent(const SpiFrame &frame) {
-    FIRMWARE_OTA.onSpiFrame(frame);
+static void handleHostSpiEvent(const SpiFrame &frame, uint32_t routerId) {
+    const bool remoteInjected = routerId != 0;
+    if (!remoteInjected) {
+        FIRMWARE_OTA.onSpiFrame(frame);
+    }
     // Arduino main.cpp: ZIGBEE_SPI_PROXY.onSpiEvent(frame) — live cache, WS upserts,
     // online/RSSI/reportables. Without this, consoles revert after actions and values
-    // never push over /ws/devices.
-    ZIGBEE_SPI_PROXY.onSpiEvent(frame);
-    hostDeviceSearchOnSpiEvent(frame, s_hostSpiInjectRouterId);
+    // never push over /ws/devices. Remote forwarded events may update device telemetry
+    // only; they must not mutate Main's local join-window/control state.
+    if (!remoteInjected
+        || frame.cmd == SpiEvtDeviceJoin
+        || frame.cmd == SpiEvtDeviceLeave
+        || frame.cmd == SpiEvtAttrReport) {
+        ZIGBEE_SPI_PROXY.onSpiEvent(frame);
+    }
+    hostDeviceSearchOnSpiEvent(frame, routerId);
     if (frame.cmd == SpiEvtSettingsOk) {
         s_ledBrightnessPushed = false;
         s_deviceRegistryPushed = false;
@@ -77,9 +85,13 @@ static void onHostSpiEvent(const SpiFrame &frame) {
         }
     }
     RouterInterconnect *router = hostInterconnectMainRouter();
-    if (s_hostSpiInjectRouterId == 0 && router != nullptr) {
+    if (!remoteInjected && router != nullptr) {
         router->maybeForwardLocalSpiEvent(frame);
     }
+}
+
+static void onHostSpiEvent(const SpiFrame &frame) {
+    handleHostSpiEvent(frame, 0);
 }
 
 static bool loadStaCredentialsFile(char *ssidOut, size_t ssidLen, char *passOut, size_t passLen) {
@@ -256,9 +268,7 @@ extern "C" void app_main(void) {
                 INTER_CHIP_HOST.tryEnqueue(frame.cmd, frame.payload, frame.length);
                 return;
             }
-            s_hostSpiInjectRouterId = routerId;
-            onHostSpiEvent(frame);
-            s_hostSpiInjectRouterId = 0;
+            handleHostSpiEvent(frame, routerId);
         });
     }
 

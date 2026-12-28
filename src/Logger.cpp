@@ -273,3 +273,23 @@ void Logger::info(const String &msg) {
     }
     println(String("INFO: ") + msg);
 }
+
+void Logger::infoRingOnly(const char *msg) {
+    if (logLevel > LOG_LEVEL_INFO || msg == nullptr) {
+        return;
+    }
+    infoRingOnly(String(msg));
+}
+
+void Logger::infoRingOnly(const String &msg) {
+    if (logLevel > LOG_LEVEL_INFO) {
+        return;
+    }
+    char timestamp[24];
+    formatTimestamp(timestamp, sizeof(timestamp));
+    String line = String(timestamp) + " [" + roleLabel + "] " + "INFO: " + msg;
+    appendRing(line);
+    if (lineHook != nullptr) {
+        lineHook(line.c_str());
+    }
+}
