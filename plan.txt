@@ -18,8 +18,11 @@ pio device monitor -e esp32-p4-host -b 921600
 pio run -e esp32-p4-host -e esp32-c6-slave
 pio run -e esp32-p4-host -e esp32-s3-host
 
+
 pio run -e esp32-p4-host -e esp32-c6-slave -e esp32-s3-host
 python3 scripts/firmware_join.py --host .pio/build/esp32-p4-host/firmware.bin --slave .pio/build/esp32-c6-slave/firmware.bin  --hosted-c6 tools/p4-hosted-c6-update/data/esp32c6-hosted.bin --hosted-c6-version 2.12.11 --host-board p4 -o firmware-P4.zip
+python3 scripts/firmware_join.py --host .pio/build/esp32-s3-host/firmware.bin --slave .pio/build/esp32-c6-slave/firmware.bin  --host-board s3 -o firmware-S4.zip
+
 
 scripts/.venv-mqtt-load/bin/python scripts/mqtt_load_clients.py --host 192.168.4.248 --port 1883 --interval-sec 1  --devices '/home/dsporynkhin/Downloads/devices (38).json'
 
