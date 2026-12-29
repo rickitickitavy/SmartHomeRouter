@@ -15,6 +15,74 @@
             if (String(typeId || "") === "string") return value === 0;
             return value >= 0;
         }
+        var HISTORY_CHANNEL_MAX = 16;
+        var HISTORY_CHANNEL_PARSING_MAX = 8;
+        function historyChannelsSupportedMask(channels) {
+            var count = Number(channels);
+            if (count === 0) return (1 << HISTORY_CHANNEL_PARSING_MAX) - 1;
+            if (count >= 2) {
+                count = Math.min(HISTORY_CHANNEL_MAX, Math.floor(count));
+                return count >= HISTORY_CHANNEL_MAX ? 0xFFFF : ((1 << count) - 1);
+            }
+            return 1;
+        }
+        function historySupportedChannels(channels) {
+            var count = Number(channels);
+            var max = 1;
+            if (count === 0) max = HISTORY_CHANNEL_PARSING_MAX;
+            else if (count >= 2) max = Math.min(HISTORY_CHANNEL_MAX, Math.floor(count));
+            var list = [];
+            for (var ch = 1; ch <= max; ch++) list.push(ch);
+            return list;
+        }
+        function deviceHistoryIsMultichannelChannels(channels) {
+            var count = Number(channels);
+            return count === 0 || count >= 2;
+        }
+        function deviceHistoryIsMultichannel(device) {
+            return deviceHistoryIsMultichannelChannels(device && device.channels);
+        }
+        function historyChannelMaskHas(mask, channel) {
+            if (channel < 1 || channel > HISTORY_CHANNEL_MAX) return false;
+            return ((Number(mask) || 0) & (1 << (channel - 1))) !== 0;
+        }
+        function historyChannelMaskAllowed(channels, channel) {
+            if (channel < 1) return false;
+            var count = Number(channels);
+            if (count === 0) return channel <= HISTORY_CHANNEL_PARSING_MAX;
+            if (count >= 2) return channel <= Math.min(HISTORY_CHANNEL_MAX, Math.floor(count));
+            return channel === 1;
+        }
+        function historyChannelSelected(mask, channels, channel, epsilonEnabled) {
+            if (!epsilonEnabled) return false;
+            if (Number(channels) === 1) return true;
+            if (!historyChannelMaskAllowed(channels, channel)) return false;
+            var normalizedMask = Number(mask) || 0;
+            if (normalizedMask === 0) return true;
+            return historyChannelMaskHas(normalizedMask, channel);
+        }
+        function historyBindingChannel(binding) {
+            var parsed = parseInt(binding && binding.channel, 10);
+            return isFinite(parsed) && parsed > 0 ? parsed : 1;
+        }
+        function deviceHistoryChannelEnabled(device, channel) {
+            if (!device) return false;
+            return historyChannelSelected(
+                device.historyChannels,
+                device.channels,
+                channel,
+                historyEpsilonEnabled(device.historyEpsilon, "float")
+            );
+        }
+        function reportableHistoryChannelEnabled(device, row, channel) {
+            if (!device || !row) return false;
+            return historyChannelSelected(
+                row.historyChannels,
+                device.channels,
+                channel,
+                historyEpsilonEnabled(row.epsilon, row.type)
+            );
+        }
         function historyReportableIdsEqual(left, right) {
             var leftNum = parseInt(String(left || ""), 0);
             var rightNum = parseInt(String(right || ""), 0);
@@ -26,6 +94,7 @@
         function bindingHistoryEnabled(device, binding) {
             if (!device || !binding) return false;
             var param = binding.param || "";
+            var channel = historyBindingChannel(binding);
             var reportable = typeof parseReportableParamId === "function" ? parseReportableParamId(param) : null;
             if (reportable) {
                 var rows = Array.isArray(device.reportableData) ? device.reportableData : [];
@@ -33,7 +102,7 @@
                     var row = rows[rowIndex] || {};
                     if (historyReportableIdsEqual(row.cluster, reportable.cluster)
                         && historyReportableIdsEqual(row.attribute, reportable.attribute)) {
-                        return historyEpsilonEnabled(row.epsilon, row.type);
+                        return reportableHistoryChannelEnabled(device, row, channel);
                     }
                 }
                 return false;
@@ -45,7 +114,7 @@
                     return historyEpsilonEnabled(field.epsilon, field.type);
                 }
             }
-            return historyEpsilonEnabled(device.historyEpsilon, "float");
+            return deviceHistoryChannelEnabled(device, channel);
         }
         function historyQueryForBinding(device, binding) {
             if (!device || !device.ieee || !binding) return null;
@@ -58,9 +127,11 @@
                 }
             }
             var param = binding.param || "";
+            var channel = historyBindingChannel(binding);
             var reportable = typeof parseReportableParamId === "function" ? parseReportableParamId(param) : null;
             if (reportable) {
                 query.kind = "reportable";
+                query.channel = channel;
                 query.cluster = reportable.cluster;
                 query.attribute = reportable.attribute;
                 return query;
@@ -71,13 +142,14 @@
                 var field = userDataFields[fieldIndex] || {};
                 if (String(field.name || "") === param) {
                     query.kind = "reportable";
+                    query.channel = channel;
                     query.cluster = 0xFC00;
                     query.attribute = 0x0100 + fieldIndex;
                     return query;
                 }
             }
             query.kind = "main";
-            query.channel = binding.channel || 1;
+            query.channel = channel;
             return query;
         }
         function attachHistoryOpen(element, device, binding) {

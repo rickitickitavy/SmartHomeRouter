@@ -309,6 +309,7 @@ void historyNoteReportableValue(
     HistoryStore *store,
     DeviceTopicMap *deviceMap,
     const uint8_t ieee[8],
+    uint8_t endpoint,
     uint16_t cluster,
     uint16_t attribute,
     const char *valueText
@@ -327,12 +328,16 @@ void historyNoteReportableValue(
         return;
     }
     const ReportableDataDef &row = entry->reportableData[rowIndex];
-    if (!reportableHistoryEnabled(&row)) {
+    const uint8_t channel = entry->channelCount == 1
+        ? 1
+        : (endpoint == 0 ? 1 : endpoint);
+    if (!reportableHistoryChannelEnabled(&row, entry->channelCount, channel)) {
         return;
     }
     HistorySeriesKey key{};
     memcpy(key.ieee, ieee, 8);
     key.kind = HistorySeriesReportable;
+    key.channel = channel;
     key.cluster = cluster;
     key.attribute = attribute;
     if (row.type == ReportableDataTypeFloat) {
@@ -421,13 +426,14 @@ void historyNoteMainStateValue(
         return;
     }
     DeviceTopicEntry *entry = deviceMap->findByIeee(ieee);
-    if (!deviceHistoryEnabled(entry)) {
+    const uint8_t normalizedChannel = channel == 0 ? 1 : channel;
+    if (!deviceHistoryChannelEnabled(entry, normalizedChannel)) {
         return;
     }
     HistorySeriesKey key{};
     memcpy(key.ieee, ieee, 8);
     key.kind = HistorySeriesMainState;
-    key.channel = channel == 0 ? 1 : channel;
+    key.channel = normalizedChannel;
     if (entry->zigbeeType == ZigbeeDeviceTypeWindowCovering
         || zigbeeDeviceTypeIsMeasurement(entry->zigbeeType)) {
         char *endPointer = nullptr;
@@ -672,6 +678,17 @@ int16_t HistoryStore::acquirePage() {
     return -1;
 }
 
+int16_t HistoryStore::acquirePageWithReclaim() {
+    int16_t slot = acquirePage();
+    while (slot < 0) {
+        if (!purgeOldestPageGlobally()) {
+            return -1;
+        }
+        slot = acquirePage();
+    }
+    return slot;
+}
+
 void HistoryStore::releasePage(uint16_t slot) {
     if (slot >= pageCount || freeBitmap == nullptr) {
         return;
@@ -754,7 +771,9 @@ bool HistoryStore::keysEqual(const HistorySeriesKey &left, const HistorySeriesKe
     if (left.kind == HistorySeriesMainState) {
         return left.channel == right.channel;
     }
-    return left.cluster == right.cluster && left.attribute == right.attribute;
+    return left.channel == right.channel
+        && left.cluster == right.cluster
+        && left.attribute == right.attribute;
 }
 
 HistoryStore::SeriesRuntime *HistoryStore::findSeries(const HistorySeriesKey &key) const {
@@ -767,6 +786,20 @@ HistoryStore::SeriesRuntime *HistoryStore::findSeries(const HistorySeriesKey &ke
         }
         if (keysEqual(series[index].key, key)) {
             return &series[index];
+        }
+    }
+    // Pre-upgrade reportable series stored no endpoint (channel 0); expose
+    // them as channel 1 only when no explicit channel-1 series exists.
+    if (key.kind == HistorySeriesReportable && key.channel == 1) {
+        HistorySeriesKey legacyKey = key;
+        legacyKey.channel = 0;
+        for (uint16_t index = 0; index < seriesCapacity; index++) {
+            if (!series[index].used) {
+                continue;
+            }
+            if (keysEqual(series[index].key, legacyKey)) {
+                return &series[index];
+            }
         }
     }
     return nullptr;
@@ -811,39 +844,10 @@ bool HistoryStore::seriesConfigured(DeviceTopicMap *deviceMap, const HistorySeri
         return false;
     }
     DeviceTopicEntry *entry = deviceMap->findByIeee(key.ieee);
-    if (entry == nullptr || !entry->used) {
-        return false;
-    }
-    if (key.kind == HistorySeriesMainState) {
-        if (!deviceHistoryEnabled(entry)) {
-            return false;
-        }
-        const uint8_t channels =
-            entry->channelCount == 0 ? 1 : DeviceTopicMap::normalizeChannelCount(entry->channelCount);
-        return key.channel >= 1 && key.channel <= channels;
-    }
-    if (key.cluster == kUserDataClusterId
-        && key.attribute >= kUserDataHistoryAttributeBase
-        && key.attribute < (uint16_t)(kUserDataHistoryAttributeBase + kUserDataFieldMaxCount)) {
-        const uint8_t fieldIndex = (uint8_t)(key.attribute - kUserDataHistoryAttributeBase);
-        if (entry->userDataFields == nullptr || fieldIndex >= entry->userDataFieldCount) {
-            return false;
-        }
-        return userDataHistoryEnabled(&entry->userDataFields[fieldIndex]);
-    }
-    if (entry->reportableData == nullptr || entry->reportableDataCount == 0) {
-        return false;
-    }
-    const int rowIndex = reportableDataFindIndex(
-        entry->reportableData,
-        entry->reportableDataCount,
-        key.cluster,
-        key.attribute
-    );
-    if (rowIndex < 0) {
-        return false;
-    }
-    return reportableHistoryEnabled(&entry->reportableData[rowIndex]);
+    // Retention is independent of current history enablement: changing
+    // checkboxes or thresholds must never drop already collected samples.
+    // Series are removed only when their device is gone or the store is wiped.
+    return entry != nullptr && entry->used;
 #endif
 }
 
@@ -902,7 +906,7 @@ HistoryStore::SeriesRuntime *HistoryStore::ensureSeries(
     for (uint16_t pageIndex = 0; pageIndex < maxPagesPerEntry; pageIndex++) {
         records[pageIndex].pageSlot = 0xFFFFFFFFu;
     }
-    const int16_t firstSlot = acquirePage();
+    const int16_t firstSlot = acquirePageWithReclaim();
     if (firstSlot < 0) {
         heap_caps_free(slot->entryBytes);
         slot->entryBytes = nullptr;
@@ -965,6 +969,44 @@ bool HistoryStore::purgeOldestPage(SeriesRuntime *runtime) {
     return true;
 }
 
+bool HistoryStore::purgeOldestPageGlobally() {
+    SeriesRuntime *victim = nullptr;
+    uint32_t victimDate = 0xFFFFFFFFu;
+    uint16_t victimPageCount = 0;
+    if (series == nullptr) {
+        return false;
+    }
+    for (uint16_t index = 0; index < seriesCapacity; index++) {
+        SeriesRuntime *candidate = &series[index];
+        if (!candidate->used) {
+            continue;
+        }
+        const uint16_t count = entryPageCount(candidate);
+        if (count == 0) {
+            continue;
+        }
+        EntryHeader *header = entryHeader(candidate);
+        PageRecord *records = entryPageRecords(candidate);
+        if (header == nullptr || records == nullptr || header->oldestIndex >= maxPagesPerEntry) {
+            continue;
+        }
+        const PageRecord &oldest = records[header->oldestIndex];
+        if (oldest.pageSlot == 0xFFFFFFFFu || oldest.pageSlot >= pageCount) {
+            continue;
+        }
+        if (victim == nullptr || oldest.lastDate < victimDate
+            || (oldest.lastDate == victimDate && count > victimPageCount)) {
+            victim = candidate;
+            victimDate = oldest.lastDate;
+            victimPageCount = count;
+        }
+    }
+    if (victim == nullptr) {
+        return false;
+    }
+    return purgeOldestPage(victim);
+}
+
 void HistoryStore::purgeOutdated(SeriesRuntime *runtime, uint32_t nowEpoch2010) {
     if (runtime == nullptr || !runtime->used || maxStoreDays == 0) {
         return;
@@ -1008,34 +1050,22 @@ bool HistoryStore::appendRecord(
     }
     uint16_t newest = header->newestIndex;
     if (records[newest].pageSlot == 0xFFFFFFFFu) {
-        const int16_t slot = acquirePage();
+        const int16_t slot = acquirePageWithReclaim();
         if (slot < 0) {
-            if (!purgeOldestPage(runtime)) {
-                return false;
-            }
-            newest = header->newestIndex;
-            if (records[newest].pageSlot == 0xFFFFFFFFu) {
-                const int16_t retrySlot = acquirePage();
-                if (retrySlot < 0) {
-                    return false;
-                }
-                records[newest].pageSlot = (uint32_t)retrySlot;
-                records[newest].startDate = 0;
-                records[newest].lastDate = 0;
-                PageHeader *retryHeader = (PageHeader *)pagePtr((uint16_t)retrySlot);
-                retryHeader->recordsCount = 0;
-                retryHeader->blockLength = runtime->blockLength;
-                retryHeader->reserved = 0;
-            }
-        } else {
-            records[newest].pageSlot = (uint32_t)slot;
-            records[newest].startDate = 0;
-            records[newest].lastDate = 0;
-            PageHeader *newHeader = (PageHeader *)pagePtr((uint16_t)slot);
-            newHeader->recordsCount = 0;
-            newHeader->blockLength = runtime->blockLength;
-            newHeader->reserved = 0;
+            return false;
         }
+        newest = header->newestIndex;
+        if (records[newest].pageSlot != 0xFFFFFFFFu) {
+            releasePage((uint16_t)slot);
+            return false;
+        }
+        records[newest].pageSlot = (uint32_t)slot;
+        records[newest].startDate = 0;
+        records[newest].lastDate = 0;
+        PageHeader *newHeader = (PageHeader *)pagePtr((uint16_t)slot);
+        newHeader->recordsCount = 0;
+        newHeader->blockLength = runtime->blockLength;
+        newHeader->reserved = 0;
     }
 
     auto writeIntoPage = [&](uint16_t pageIndex) -> bool {
@@ -1081,20 +1111,23 @@ bool HistoryStore::appendRecord(
             return false;
         }
     }
-    int16_t newSlot = acquirePage();
-    while (newSlot < 0) {
-        if (!purgeOldestPage(runtime)) {
-            return false;
-        }
-        newSlot = acquirePage();
+    const int16_t newSlot = acquirePageWithReclaim();
+    if (newSlot < 0) {
+        return false;
     }
-    uint16_t nextIndex = (uint16_t)((header->newestIndex + 1) % maxPagesPerEntry);
-    if (records[nextIndex].pageSlot != 0xFFFFFFFFu) {
+    // Reclaiming for the new page may have purged this series' only page;
+    // restart its ring at index 0 in that case instead of leaving a hole.
+    uint16_t nextIndex = entryPageCount(runtime) == 0
+        ? 0
+        : (uint16_t)((header->newestIndex + 1) % maxPagesPerEntry);
+    while (records[nextIndex].pageSlot != 0xFFFFFFFFu) {
         if (!purgeOldestPage(runtime)) {
             releasePage((uint16_t)newSlot);
             return false;
         }
-        nextIndex = (uint16_t)((header->newestIndex + 1) % maxPagesPerEntry);
+        nextIndex = entryPageCount(runtime) == 0
+            ? 0
+            : (uint16_t)((header->newestIndex + 1) % maxPagesPerEntry);
     }
     records[nextIndex].pageSlot = (uint32_t)newSlot;
     records[nextIndex].startDate = 0;
@@ -1238,9 +1271,11 @@ void HistoryStore::syncSeriesFromDevices(DeviceTopicMap *deviceMap) {
             continue;
         }
         if (deviceHistoryEnabled(entry)) {
-            const uint8_t channels =
-                entry->channelCount == 0 ? 1 : DeviceTopicMap::normalizeChannelCount(entry->channelCount);
+            const uint8_t channels = historySupportedChannelCount(entry->channelCount);
             for (uint8_t channel = 1; channel <= channels; channel++) {
+                if (!deviceHistoryChannelEnabled(entry, channel)) {
+                    continue;
+                }
                 HistorySeriesKey key{};
                 memcpy(key.ieee, entry->ieee, 8);
                 key.kind = HistorySeriesMainState;
@@ -1261,11 +1296,6 @@ void HistoryStore::syncSeriesFromDevices(DeviceTopicMap *deviceMap) {
             if (!reportableHistoryEnabled(&row)) {
                 continue;
             }
-            HistorySeriesKey key{};
-            memcpy(key.ieee, entry->ieee, 8);
-            key.kind = HistorySeriesReportable;
-            key.cluster = row.cluster;
-            key.attribute = row.attribute;
             HistoryValueType valueType = HistoryValueString;
             uint8_t blockLength = (uint8_t)kReportableValueTextMaxChars;
             if (row.type == ReportableDataTypeFloat) {
@@ -1278,7 +1308,19 @@ void HistoryStore::syncSeriesFromDevices(DeviceTopicMap *deviceMap) {
                 valueType = HistoryValueBool;
                 blockLength = 1;
             }
-            ensureSeries(key, valueType, blockLength, row.epsilon);
+            const uint8_t channels = historySupportedChannelCount(entry->channelCount);
+            for (uint8_t channel = 1; channel <= channels; channel++) {
+                if (!reportableHistoryChannelEnabled(&row, entry->channelCount, channel)) {
+                    continue;
+                }
+                HistorySeriesKey key{};
+                memcpy(key.ieee, entry->ieee, 8);
+                key.kind = HistorySeriesReportable;
+                key.channel = channel;
+                key.cluster = row.cluster;
+                key.attribute = row.attribute;
+                ensureSeries(key, valueType, blockLength, row.epsilon);
+            }
         }
         if (entry->userDataFields != nullptr) {
             for (uint8_t fieldIndex = 0; fieldIndex < entry->userDataFieldCount; fieldIndex++) {

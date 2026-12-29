@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Defines.h"
+#include "HistoryChannelMask.h"
 
 #include <Arduino.h>
 #if !defined(HISTORY_STORE_UNIT_TEST)
@@ -287,6 +288,7 @@ private:
     bool allocSlab(uint16_t maxSizeKiB);
     void freeSlab();
     int16_t acquirePage();
+    int16_t acquirePageWithReclaim();
     void releasePage(uint16_t slot);
     uint8_t *pagePtr(uint16_t slot) const;
     uint32_t countValuesInPages() const;
@@ -318,6 +320,7 @@ private:
         uint8_t afterCount
     ) const;
     bool purgeOldestPage(SeriesRuntime *runtime);
+    bool purgeOldestPageGlobally();
     void purgeOutdated(SeriesRuntime *runtime, uint32_t nowEpoch2010);
     void sweepAll();
     bool keysEqual(const HistorySeriesKey &left, const HistorySeriesKey &right) const;
@@ -339,6 +342,7 @@ void historyNoteReportableValue(
     HistoryStore *store,
     DeviceTopicMap *deviceMap,
     const uint8_t ieee[8],
+    uint8_t endpoint,
     uint16_t cluster,
     uint16_t attribute,
     const char *valueText

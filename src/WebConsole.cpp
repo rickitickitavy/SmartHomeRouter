@@ -3972,6 +3972,17 @@ void WebConsole::handleHistoryGet(AsyncWebServerRequest *request) {
             request->send(400, "text/plain", "Need cluster and attribute");
             return;
         }
+        int channel = 1;
+        if (request->hasParam("channel")) {
+            channel = request->getParam("channel")->value().toInt();
+        }
+        if (channel < 1) {
+            channel = 1;
+        }
+        if (channel > 255) {
+            channel = 255;
+        }
+        key.channel = (uint8_t)channel;
         key.cluster = (uint16_t)strtoul(request->getParam("cluster")->value().c_str(), nullptr, 0);
         key.attribute = (uint16_t)strtoul(request->getParam("attribute")->value().c_str(), nullptr, 0);
     } else {
@@ -5948,6 +5959,16 @@ void WebConsole::handleDevicesPost(AsyncWebServerRequest *request) {
         entry->historyEpsilon = -1.0f;
     } else if (existing != nullptr) {
         entry->historyEpsilon = existing->historyEpsilon;
+    }
+    int parsedHistoryChannels = 0;
+    if (extractJsonIntRoot(body.c_str(), "historyChannels", parsedHistoryChannels)) {
+        entry->historyChannelMask = parsedHistoryChannels > 0
+            ? (uint16_t)(parsedHistoryChannels > 0xFFFF ? 0xFFFF : parsedHistoryChannels)
+            : 0;
+    } else if (!isEdit) {
+        entry->historyChannelMask = 0;
+    } else if (existing != nullptr) {
+        entry->historyChannelMask = existing->historyChannelMask;
     }
     int parsedRouterId = 0;
     if (extractJsonInt(body.c_str(), "routerId", parsedRouterId) && parsedRouterId >= 0) {

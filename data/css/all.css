@@ -1929,6 +1929,69 @@ html, body {
     margin: 0;
 }
 
+#parameterDialog .device-history-row .field-check[hidden],
+#parameterDialog .device-history-channels[hidden] {
+    display: none !important;
+}
+
+#parameterDialog .device-history-channels {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.65rem;
+    flex: 0 0 auto;
+}
+
+#parameterDialog .device-history-channels-label {
+    color: var(--text);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+#parameterDialog .history-channel-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    white-space: nowrap;
+}
+
+#parameterDialog .history-channel-tag {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+#parameterDialog .history-channel-item input[type="checkbox"] {
+    width: 1.35rem;
+    height: 1.35rem;
+    margin: 0;
+    flex-shrink: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+#parameterDialog .hist-delta-multichannel {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.5rem;
+    white-space: normal;
+    width: auto;
+    max-width: 100%;
+}
+
+#parameterDialog .hist-channel-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.6rem;
+}
+
+#parameterDialog #deviceReportableDataTable.is-multichannel .reportable-col-hist {
+    width: 13rem;
+    min-width: 13rem;
+    max-width: 13rem;
+    white-space: normal;
+}
+
 #parameterDialog .tab-content {
     flex: 1 1 auto;
     min-height: 0;
@@ -6045,7 +6108,7 @@ tr.console-search-target > td {
 }
 
 .scene-bind-toolbar .scene-zone-opacity-field input {
-    width: 2.7rem; /* 4.5rem − 40% */
+    width: 4.5rem;
     height: 44px;
     min-height: 44px;
     background: var(--bg);

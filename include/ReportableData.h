@@ -2,6 +2,7 @@
 
 #include "DeviceManufacturer.h"
 #include "JsonField.h"
+#include "HistoryChannelMask.h"
 #include "UserDataPayload.h"
 #include "ZigbeeCluster.h"
 #include "ZigbeeDeviceType.h"
@@ -28,6 +29,7 @@ struct __attribute__((packed)) ReportableDataDef {
     uint16_t attribute;
     uint8_t type;
     float epsilon;
+    uint16_t historyChannelMask;
 };
 
 inline bool reportableHistoryEnabled(const ReportableDataDef *row) {
@@ -38,6 +40,17 @@ inline bool reportableHistoryEnabled(const ReportableDataDef *row) {
         return row->epsilon == 0.0f;
     }
     return row->epsilon >= 0.0f;
+}
+
+inline bool reportableHistoryChannelEnabled(
+    const ReportableDataDef *row,
+    uint8_t channelCount,
+    uint8_t channel
+) {
+    if (!reportableHistoryEnabled(row)) {
+        return false;
+    }
+    return historyChannelEnabled(row->historyChannelMask, channelCount, channel, true);
 }
 
 inline float reportableDefaultEpsilon() {
@@ -154,6 +167,7 @@ inline bool reportableDataAppendUnique(
     rows[*rowCount].attribute = attribute;
     rows[*rowCount].type = (uint8_t)type;
     rows[*rowCount].epsilon = reportableDefaultEpsilon();
+    rows[*rowCount].historyChannelMask = 0;
     (*rowCount)++;
     return true;
 }
@@ -376,6 +390,10 @@ inline String reportableDataToJson(const ReportableDataDef *rows, uint8_t rowCou
         } else {
             json += String((long)rows[index].epsilon);
         }
+        if (rows[index].historyChannelMask != 0) {
+            json += ",\"historyChannels\":";
+            json += String((unsigned)rows[index].historyChannelMask);
+        }
         json += "}";
     }
     json += "]";
@@ -497,6 +515,13 @@ inline bool reportableDataAssignFromJson(
         double epsilonValue = 0.0;
         if (extractJsonDouble(object.c_str(), "epsilon", epsilonValue)) {
             parsed[count].epsilon = (float)epsilonValue;
+        }
+        parsed[count].historyChannelMask = 0;
+        int historyChannelsValue = 0;
+        if (extractJsonInt(object.c_str(), "historyChannels", historyChannelsValue)
+            && historyChannelsValue > 0) {
+            parsed[count].historyChannelMask =
+                (uint16_t)(historyChannelsValue > 0xFFFF ? 0xFFFF : historyChannelsValue);
         }
         count++;
         cursor = objectEnd + 1;

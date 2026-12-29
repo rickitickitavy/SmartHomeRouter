@@ -622,6 +622,221 @@ void test_binary_summary_boundaries_and_empty_history() {
     store.end();
 }
 
+void test_history_channel_mask_helpers() {
+    TEST_ASSERT_EQUAL_UINT16(0x00FFu, historySupportedChannelMask(0));
+    TEST_ASSERT_EQUAL_UINT16(0x0001u, historySupportedChannelMask(1));
+    TEST_ASSERT_EQUAL_UINT16(0x0007u, historySupportedChannelMask(3));
+    TEST_ASSERT_EQUAL_UINT16(0xFFFFu, historySupportedChannelMask(16));
+
+    // Legacy mask 0 expands to all supported channels when enabled.
+    TEST_ASSERT_TRUE(historyChannelEnabled(0, 3, 2, true));
+    TEST_ASSERT_FALSE(historyChannelEnabled(0, 3, 2, false));
+    TEST_ASSERT_FALSE(historyChannelEnabled(0, 3, 4, true));
+    TEST_ASSERT_TRUE(historyChannelEnabled(0, 0, 8, true));
+    TEST_ASSERT_FALSE(historyChannelEnabled(0, 0, 9, true));
+
+    // Explicit mask selects only its bits within supported channels.
+    TEST_ASSERT_TRUE(historyChannelEnabled(0x0005u, 3, 1, true));
+    TEST_ASSERT_FALSE(historyChannelEnabled(0x0005u, 3, 2, true));
+    TEST_ASSERT_TRUE(historyChannelEnabled(0x0005u, 3, 3, true));
+    TEST_ASSERT_FALSE(historyChannelEnabled(0x0005u, 3, 4, true));
+
+    // Out-of-range bits are ignored; single-channel ignores the mask.
+    TEST_ASSERT_TRUE(historyChannelEnabled(0xFFFFu, 2, 2, true));
+    TEST_ASSERT_FALSE(historyChannelEnabled((uint16_t)(1u << 8), 2, 1, true));
+    TEST_ASSERT_TRUE(historyChannelEnabled(0x0002u, 1, 1, true));
+    TEST_ASSERT_TRUE(historyChannelEnabled(0x0002u, 1, 2, true));
+    TEST_ASSERT_FALSE(historyChannelEnabled(0x0002u, 1, 2, false));
+}
+
+void test_reportable_history_per_channel_keys() {
+    HistoryStore store;
+    TEST_ASSERT_TRUE(store.begin(128, kEntrySize));
+    store.setRetention(20, 10);
+
+    HistorySeriesKey channel1 = makeKey();
+    channel1.kind = HistorySeriesReportable;
+    channel1.channel = 1;
+    channel1.cluster = 0x0402;
+    channel1.attribute = 0x0000;
+    HistorySeriesKey channel2 = channel1;
+    channel2.channel = 2;
+
+    HistoryStore::setTestUnixNow(kBaseUnix);
+    TEST_ASSERT_TRUE(store.noteFloat(channel1, 10.0f, 0.0f, HistoryValueFloat));
+    HistoryStore::setTestUnixNow(kBaseUnix + 1);
+    TEST_ASSERT_TRUE(store.noteFloat(channel2, 20.0f, 0.0f, HistoryValueFloat));
+
+    HistoryFloatSample samples[8];
+    uint16_t count = 0;
+    const uint32_t from = HistoryStore::unixToEpoch2010(kBaseUnix);
+    const uint32_t to = HistoryStore::unixToEpoch2010(kBaseUnix + 10);
+    TEST_ASSERT_TRUE(store.queryFloat(channel1, from, to, 8, samples, &count));
+    TEST_ASSERT_EQUAL_UINT16(1, count);
+    TEST_ASSERT_EQUAL_FLOAT(10.0f, samples[0].value);
+
+    count = 0;
+    TEST_ASSERT_TRUE(store.queryFloat(channel2, from, to, 8, samples, &count));
+    TEST_ASSERT_EQUAL_UINT16(1, count);
+    TEST_ASSERT_EQUAL_FLOAT(20.0f, samples[0].value);
+
+    TEST_ASSERT_EQUAL_UINT16(2, store.stats().entriesCount);
+    store.end();
+}
+
+void test_legacy_reportable_channel_zero_fallback() {
+    HistoryStore store;
+    TEST_ASSERT_TRUE(store.begin(128, kEntrySize));
+    store.setRetention(20, 10);
+
+    HistorySeriesKey legacy = makeKey();
+    legacy.kind = HistorySeriesReportable;
+    legacy.channel = 0;
+    legacy.cluster = 0x0402;
+    legacy.attribute = 0x0000;
+    HistoryStore::setTestUnixNow(kBaseUnix);
+    TEST_ASSERT_TRUE(store.noteFloat(legacy, 42.0f, 0.0f, HistoryValueFloat));
+
+    HistorySeriesKey channel1 = legacy;
+    channel1.channel = 1;
+    HistoryValueType valueType = HistoryValueBool;
+    TEST_ASSERT_TRUE(store.seriesValueType(channel1, &valueType));
+    TEST_ASSERT_EQUAL(HistoryValueFloat, valueType);
+
+    HistoryFloatSample samples[8];
+    uint16_t count = 0;
+    const uint32_t from = HistoryStore::unixToEpoch2010(kBaseUnix);
+    const uint32_t to = HistoryStore::unixToEpoch2010(kBaseUnix + 10);
+    TEST_ASSERT_TRUE(store.queryFloat(channel1, from, to, 8, samples, &count));
+    TEST_ASSERT_EQUAL_UINT16(1, count);
+    TEST_ASSERT_EQUAL_FLOAT(42.0f, samples[0].value);
+
+    HistorySeriesKey channel2 = legacy;
+    channel2.channel = 2;
+    count = 0;
+    TEST_ASSERT_TRUE(store.queryFloat(channel2, from, to, 8, samples, &count));
+    TEST_ASSERT_EQUAL_UINT16(0, count);
+    store.end();
+}
+
+void test_snapshot_v1_round_trip_retains_all_channels() {
+    HistoryStore store;
+    TEST_ASSERT_TRUE(store.begin(256, kEntrySize));
+    store.setRetention(20, 10);
+
+    HistorySeriesKey mainChannel2 = makeKey();
+    mainChannel2.channel = 2;
+    HistorySeriesKey legacyReportable = makeKey();
+    legacyReportable.kind = HistorySeriesReportable;
+    legacyReportable.channel = 0;
+    legacyReportable.cluster = 0x0402;
+    legacyReportable.attribute = 0x0000;
+    HistorySeriesKey reportableChannel2 = legacyReportable;
+    reportableChannel2.channel = 2;
+
+    HistoryStore::setTestUnixNow(kBaseUnix);
+    TEST_ASSERT_TRUE(store.noteFloat(mainChannel2, 5.0f, 0.0f, HistoryValueFloat));
+    HistoryStore::setTestUnixNow(kBaseUnix + 1);
+    TEST_ASSERT_TRUE(store.noteFloat(legacyReportable, 42.0f, 0.0f, HistoryValueFloat));
+    HistoryStore::setTestUnixNow(kBaseUnix + 2);
+    TEST_ASSERT_TRUE(store.noteFloat(reportableChannel2, 77.0f, 0.0f, HistoryValueFloat));
+
+    uint8_t *bytes = nullptr;
+    size_t len = 0;
+    TEST_ASSERT_TRUE(store.exportSnapshotToHeap(&bytes, &len));
+    TEST_ASSERT_NOT_NULL(bytes);
+    TEST_ASSERT_TRUE(len >= 6);
+    uint32_t magic = 0;
+    uint16_t version = 0;
+    memcpy(&magic, bytes, sizeof(magic));
+    memcpy(&version, bytes + sizeof(magic), sizeof(version));
+    TEST_ASSERT_EQUAL_UINT32(0x53485A48u, magic);
+    TEST_ASSERT_EQUAL_UINT16(1, version);
+    store.end();
+
+    HistoryStore restored;
+    TEST_ASSERT_TRUE(restored.begin(256, kEntrySize));
+    TEST_ASSERT_TRUE(restored.importSnapshotFromHeap(bytes, len));
+    free(bytes);
+
+    HistoryFloatSample samples[8];
+    uint16_t count = 0;
+    const uint32_t from = HistoryStore::unixToEpoch2010(kBaseUnix);
+    const uint32_t to = HistoryStore::unixToEpoch2010(kBaseUnix + 10);
+    TEST_ASSERT_TRUE(restored.queryFloat(mainChannel2, from, to, 8, samples, &count));
+    TEST_ASSERT_EQUAL_UINT16(1, count);
+    TEST_ASSERT_EQUAL_FLOAT(5.0f, samples[0].value);
+
+    HistorySeriesKey channel1Lookup = legacyReportable;
+    channel1Lookup.channel = 1;
+    count = 0;
+    TEST_ASSERT_TRUE(restored.queryFloat(channel1Lookup, from, to, 8, samples, &count));
+    TEST_ASSERT_EQUAL_UINT16(1, count);
+    TEST_ASSERT_EQUAL_FLOAT(42.0f, samples[0].value);
+
+    count = 0;
+    TEST_ASSERT_TRUE(restored.queryFloat(reportableChannel2, from, to, 8, samples, &count));
+    TEST_ASSERT_EQUAL_UINT16(1, count);
+    TEST_ASSERT_EQUAL_FLOAT(77.0f, samples[0].value);
+    restored.end();
+}
+
+void test_new_series_and_data_reclaim_oldest_pages_globally() {
+    // 4 pages total: old series A fills the entire slab; a new series must
+    // reclaim A's oldest page instead of failing to create an entry.
+    HistoryStore store;
+    TEST_ASSERT_TRUE(store.begin(16, kEntrySize));
+    store.setRetention(20, 10);
+
+    HistorySeriesKey oldKey = makeKey();
+    oldKey.ieee[0] = 0xA1;
+    float value = 0.0f;
+    HistoryStore::setTestUnixNow(kBaseUnix);
+    fillPages(store, oldKey, 4, &value);
+
+    HistorySeriesKey newKey = makeKey();
+    newKey.ieee[0] = 0xA2;
+    HistoryStore::setTestUnixNow(kBaseUnix + 100000);
+    TEST_ASSERT_TRUE(store.noteFloat(newKey, 12.0f, 0.0f, HistoryValueFloat));
+
+    uint16_t oldest = 0;
+    uint16_t newest = 0;
+    uint16_t pageCount = 0;
+    TEST_ASSERT_TRUE(store.seriesRingState(oldKey, &oldest, &newest, &pageCount));
+    TEST_ASSERT_EQUAL_UINT16(3, pageCount);
+    TEST_ASSERT_TRUE(store.seriesRingState(newKey, &oldest, &newest, &pageCount));
+    TEST_ASSERT_EQUAL_UINT16(1, pageCount);
+    const HistoryStoreStats stats = store.stats();
+    TEST_ASSERT_EQUAL_UINT16(2, stats.entriesCount);
+    TEST_ASSERT_EQUAL_UINT16(4, stats.pagesUsed);
+
+    // A third series must still be able to acquire a page by evicting the
+    // globally oldest remaining page (old series A), not by failing.
+    HistorySeriesKey thirdKey = makeKey();
+    thirdKey.ieee[0] = 0xA3;
+    HistoryStore::setTestUnixNow(kBaseUnix + 100001);
+    TEST_ASSERT_TRUE(store.noteFloat(thirdKey, 13.0f, 0.0f, HistoryValueFloat));
+    TEST_ASSERT_TRUE(store.seriesRingState(oldKey, &oldest, &newest, &pageCount));
+    TEST_ASSERT_EQUAL_UINT16(2, pageCount);
+    TEST_ASSERT_EQUAL_UINT16(3, store.stats().entriesCount);
+
+    // New data on the third series fills its page and then pushes more old
+    // data out of the slab when a second page is required.
+    const uint16_t floatSamplesPerPage = (HISTORY_PAGE_BYTES - 4) / 8;
+    for (uint16_t index = 0; index < floatSamplesPerPage + 2; index++) {
+        HistoryStore::setTestUnixNow(kBaseUnix + 100002 + index);
+        TEST_ASSERT_TRUE(
+            store.noteFloat(thirdKey, 20.0f + (float)index, 0.0f, HistoryValueFloat)
+        );
+    }
+    TEST_ASSERT_TRUE(store.seriesRingState(thirdKey, &oldest, &newest, &pageCount));
+    TEST_ASSERT_EQUAL_UINT16(2, pageCount);
+    TEST_ASSERT_TRUE(store.seriesRingState(oldKey, &oldest, &newest, &pageCount));
+    TEST_ASSERT_TRUE(pageCount < 2);
+    TEST_ASSERT_EQUAL_UINT16(4, store.stats().pagesUsed);
+    store.end();
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_max_pages_for_entry_size_256);
@@ -642,5 +857,10 @@ int main(int, char **) {
     RUN_TEST(test_binary_summary_numeric_threshold_and_invalid_thresholds);
     RUN_TEST(test_binary_summary_constant_pre_range_and_pre_history);
     RUN_TEST(test_binary_summary_boundaries_and_empty_history);
+    RUN_TEST(test_history_channel_mask_helpers);
+    RUN_TEST(test_reportable_history_per_channel_keys);
+    RUN_TEST(test_legacy_reportable_channel_zero_fallback);
+    RUN_TEST(test_snapshot_v1_round_trip_retains_all_channels);
+    RUN_TEST(test_new_series_and_data_reclaim_oldest_pages_globally);
     return UNITY_END();
 }
