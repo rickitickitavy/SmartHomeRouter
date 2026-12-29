@@ -134,6 +134,7 @@ bool DeviceTopicMap::cloneEntry(DeviceTopicEntry *destination, const DeviceTopic
     destination->transport = source->transport;
     destination->routerId = source->routerId;
     destination->historyEpsilon = source->historyEpsilon;
+    destination->historyChannelMask = source->historyChannelMask;
     if (!userDataCopyFieldDefs(
             &destination->userDataFields,
             &destination->userDataFieldCount,
@@ -195,6 +196,7 @@ DeviceTopicEntry *DeviceTopicMap::allocateEntry() {
         return nullptr;
     }
     entry->historyEpsilon = -1.0f;
+    entry->historyChannelMask = 0;
     entry->routerId = 0;
     entry->next = head;
     head = entry;
@@ -1178,6 +1180,9 @@ DeviceTopicEntry *DeviceTopicMap::upsertFromEntry(const DeviceTopicEntry *source
     }
     entry->transport = clampDeviceTransport(source->transport);
     entry->routerId = source->routerId;
+    if (source->historyChannelMask != 0) {
+        entry->historyChannelMask = source->historyChannelMask;
+    }
     if (isUsableShortAddr(source->shortAddr)) {
         applyLastKnownShort(entry->ieee, source->shortAddr);
     }
@@ -1508,6 +1513,13 @@ void DeviceTopicMap::replaceFromJson(const char *json) {
                 if (extractJsonDouble(object.c_str(), "historyEpsilon", historyEpsilonValue)) {
                     entry->historyEpsilon = (float)historyEpsilonValue;
                 }
+                entry->historyChannelMask = 0;
+                int parsedHistoryChannels = 0;
+                if (extractJsonIntRoot(object.c_str(), "historyChannels", parsedHistoryChannels)
+                    && parsedHistoryChannels > 0) {
+                    entry->historyChannelMask =
+                        (uint16_t)(parsedHistoryChannels > 0xFFFF ? 0xFFFF : parsedHistoryChannels);
+                }
                 entry->routerId = 0;
                 int parsedRouterId = 0;
                 if (extractJsonInt(object.c_str(), "routerId", parsedRouterId) && parsedRouterId >= 0) {
@@ -1796,6 +1808,10 @@ static void appendDeviceListEntryJson(
         char historyEpsilonText[32];
         snprintf(historyEpsilonText, sizeof(historyEpsilonText), "%.6g", (double)deviceEntry->historyEpsilon);
         json += historyEpsilonText;
+    }
+    if (deviceEntry->historyChannelMask != 0) {
+        json += ",\"historyChannels\":";
+        json += String((unsigned)deviceEntry->historyChannelMask);
     }
     if (isOnline != nullptr) {
         json += ",\"online\":";

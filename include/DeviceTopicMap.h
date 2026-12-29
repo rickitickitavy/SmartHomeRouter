@@ -4,6 +4,7 @@
 #include "SpiProtocol.h"
 #include "UserDataPayload.h"
 #include "ReportableData.h"
+#include "HistoryChannelMask.h"
 #include "DeviceCustomCommand.h"
 #include "ZigbeeDeviceType.h"
 #include "PsramJsonBuffer.h"
@@ -34,11 +35,19 @@ struct DeviceTopicEntry {
     uint8_t used;
     uint32_t routerId;
     float historyEpsilon;
+    uint16_t historyChannelMask;
     DeviceTopicEntry *next;
 };
 
 inline bool deviceHistoryEnabled(const DeviceTopicEntry *entry) {
     return entry != nullptr && entry->used && entry->historyEpsilon >= 0.0f;
+}
+
+inline bool deviceHistoryChannelEnabled(const DeviceTopicEntry *entry, uint8_t channel) {
+    if (!deviceHistoryEnabled(entry)) {
+        return false;
+    }
+    return historyChannelEnabled(entry->historyChannelMask, entry->channelCount, channel, true);
 }
 
 inline bool devicePublishesToMqtt(const DeviceTopicEntry *entry) {

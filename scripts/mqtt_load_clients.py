@@ -53,6 +53,19 @@ except ImportError:
 STATUS_TOPIC = "homeassistant/status"
 PAYLOADS_ON_OFF = ("ON", "OFF")
 USER_DATA_STRING_SAMPLES = ("idle", "run", "heat", "ok", "fault")
+PARSING_CHANNEL_COUNT = 8
+
+CLUSTER_ON_OFF = 0x0006
+CLUSTER_POWER_CONFIG = 0x0001
+CLUSTER_WINDOW_COVERING = 0x0102
+CLUSTER_TEMPERATURE = 0x0402
+CLUSTER_PRESSURE = 0x0403
+CLUSTER_HUMIDITY = 0x0405
+CLUSTER_IAS_ZONE = 0x0500
+ATTR_MEASURED_VALUE = 0x0000
+ATTR_BATTERY_PERCENTAGE = 0x0021
+ATTR_IAS_ZONE_STATUS = 0x0002
+ATTR_POSITION_LIFT_PERCENTAGE = 0x0008
 
 
 def _make_client(client_id: str) -> mqtt.Client:
@@ -112,11 +125,12 @@ def load_mqtt_devices(path: str) -> List[EmulatedDevice]:
         name = str(item.get("name") or state_topic).strip() or state_topic
         device_type = str(item.get("type") or "onOff").strip() or "onOff"
         availability = str(item.get("availability") or "").strip()
+        raw_channels = item.get("channels")
         try:
-            channels = int(item.get("channels") or 1)
+            channels = int(raw_channels) if raw_channels not in (None, "") else 1
         except (TypeError, ValueError):
             channels = 1
-        if channels < 1:
+        if channels < 0:
             channels = 1
         devices.append(
             EmulatedDevice(
@@ -158,28 +172,109 @@ def payload_from_user_data_fields(fields: Sequence[Dict[str, Any]]) -> str:
     return "{" + ",".join(parts) + "}"
 
 
+def _parse_id_token(value: Any, default: int = 0) -> int:
+    if isinstance(value, int):
+        return value & 0xFFFF
+    text = str(value or "").strip()
+    if not text:
+        return default
+    try:
+        return int(text, 0) & 0xFFFF
+    except ValueError:
+        match = re.match(r"0x([0-9a-fA-F]+)", text)
+        if match:
+            return int(match.group(1), 16) & 0xFFFF
+    return default
+
+
+def _random_zcl_reportable_raw(row: Dict[str, Any]) -> str:
+    """Return a raw ZCL integer string for a reportable row.
+
+    The router's zigbeeProtocol parser expects raw ZCL values (temperature and
+    humidity in hundredths, pressure in tenths, etc.), not human floats.
+    """
+    cluster = _parse_id_token(row.get("cluster", row.get("cl")), 0)
+    attribute = _parse_id_token(
+        row.get("attribute", row.get("attr", row.get("attrId"))), 0
+    )
+    value_type = str(row.get("type") or "float").strip().lower()
+
+    if cluster == CLUSTER_TEMPERATURE and attribute == ATTR_MEASURED_VALUE:
+        raw = int(round(random.uniform(-20.0, 40.0) * 100.0))
+        return str(raw & 0xFFFF)
+    if cluster == CLUSTER_HUMIDITY and attribute == ATTR_MEASURED_VALUE:
+        raw = int(round(random.uniform(0.0, 100.0) * 100.0))
+        return str(raw & 0xFFFF)
+    if cluster == CLUSTER_PRESSURE and attribute == ATTR_MEASURED_VALUE:
+        raw = int(round(random.uniform(950.0, 1050.0) * 10.0))
+        return str(raw & 0xFFFF)
+    if cluster == CLUSTER_ON_OFF and attribute == ATTR_MEASURED_VALUE:
+        return random.choice(("0", "1"))
+    if cluster == CLUSTER_POWER_CONFIG and attribute == ATTR_BATTERY_PERCENTAGE:
+        return str(random.randint(0, 200))
+    if cluster == CLUSTER_IAS_ZONE and attribute == ATTR_IAS_ZONE_STATUS:
+        return random.choice(("0", "1"))
+    if cluster == CLUSTER_WINDOW_COVERING and attribute == ATTR_POSITION_LIFT_PERCENTAGE:
+        return str(random.randint(0, 100))
+    if value_type == "bool":
+        return random.choice(("0", "1"))
+    if value_type == "string":
+        return f"0x{random.randint(0, 0xFFFF):X}"
+    return str(random.randint(0, 10000))
+
+
 def payload_from_reportable_data(
     rows: Sequence[Dict[str, Any]],
     *,
     zigbee_protocol: bool,
+    channel: int = 1,
 ) -> str:
     row = random.choice(list(rows))
-    value = _typed_random_value(str(row.get("type") or "float"))
     if not zigbee_protocol:
-        return value
-    cluster = str(row.get("cluster") or "0x0000").strip() or "0x0000"
-    attribute = str(row.get("attribute") or "0x0000").strip() or "0x0000"
-    return f"cl={cluster},attr={attribute},val={value},ep=1"
+        return _typed_random_value(str(row.get("type") or "float"))
+    cluster = _parse_id_token(row.get("cluster", row.get("cl")), 0)
+    attribute = _parse_id_token(
+        row.get("attribute", row.get("attr", row.get("attrId"))), 0
+    )
+    raw_value = _random_zcl_reportable_raw(row)
+    return f"cl=0x{cluster:04X},attr=0x{attribute:04X},val={raw_value},ep={channel}"
 
 
-def payload_for_device(device: EmulatedDevice) -> str:
+def _zigbee_protocol_shortcut_payload(device_type: str, channel: int) -> str:
+    kind = (device_type or "").strip()
+    if kind == "temperatureMeasurement":
+        raw = int(round(random.uniform(-20.0, 40.0) * 100.0)) & 0xFFFF
+        return f"cl=0x{CLUSTER_TEMPERATURE:04X},attr=0x{ATTR_MEASURED_VALUE:04X},val={raw},ep={channel}"
+    if kind == "pressureMeasurement":
+        raw = int(round(random.uniform(950.0, 1050.0) * 10.0)) & 0xFFFF
+        return f"cl=0x{CLUSTER_PRESSURE:04X},attr=0x{ATTR_MEASURED_VALUE:04X},val={raw},ep={channel}"
+    if kind == "relativeHumidity":
+        raw = int(round(random.uniform(0.0, 100.0) * 100.0)) & 0xFFFF
+        return f"cl=0x{CLUSTER_HUMIDITY:04X},attr=0x{ATTR_MEASURED_VALUE:04X},val={raw},ep={channel}"
+    if kind == "iasZone":
+        raw = random.choice(("0", "1"))
+        return f"cl=0x{CLUSTER_IAS_ZONE:04X},attr=0x{ATTR_IAS_ZONE_STATUS:04X},val={raw},ep={channel}"
+    if kind == "windowCovering":
+        position = random.randint(0, 100)
+        return f"cl=0x{CLUSTER_WINDOW_COVERING:04X},attr=0x{ATTR_POSITION_LIFT_PERCENTAGE:04X},val={position},ep={channel}"
+    raw = random.choice(("0x0", "0x1"))
+    return f"cl=0x{CLUSTER_ON_OFF:04X},attr=0x{ATTR_MEASURED_VALUE:04X},val={raw},ep={channel}"
+
+
+def payload_for_device(device: EmulatedDevice, channel: int = 1) -> str:
     if device.user_data_fields:
-        return payload_from_user_data_fields(device.user_data_fields)
+        payload = payload_from_user_data_fields(device.user_data_fields)
+        if device.zigbee_protocol:
+            return f"cl=0xFC00,attr=0x0001,val={payload},ep={channel}"
+        return payload
     if device.reportable_data:
         return payload_from_reportable_data(
             device.reportable_data,
             zigbee_protocol=device.zigbee_protocol,
+            channel=channel,
         )
+    if device.zigbee_protocol:
+        return _zigbee_protocol_shortcut_payload(device.device_type, channel)
     kind = (device.device_type or "").strip()
     if kind in ("onOff", "binaryInput", "iasZone"):
         return random.choice(PAYLOADS_ON_OFF)
@@ -237,6 +332,7 @@ class LoadClient:
         self.client_id = client_id or f"load-{index}-{int(time.time()) % 100000}"
         self._stop = threading.Event()
         self._publish_lock = threading.Lock()
+        self._next_channel = 1
         self._client = _make_client(self.client_id)
         if username is not None:
             self._client.username_pw_set(username, password or "")
@@ -245,10 +341,36 @@ class LoadClient:
         self._client.on_disconnect = self._on_disconnect
         self._thread: Optional[threading.Thread] = None
 
+    def _device_channel_count(self) -> int:
+        if self.device is None:
+            return 1
+        if self.device.channels == 0:
+            return PARSING_CHANNEL_COUNT
+        return max(1, self.device.channels)
+
+    def _pick_channel(self) -> int:
+        count = self._device_channel_count()
+        if count <= 1:
+            return 1
+        channel = self._next_channel
+        self._next_channel = 1 if channel >= count else channel + 1
+        return channel
+
+    def _next_topic_and_payload(self) -> tuple[str, str]:
+        if self.device is None:
+            return self.publish_topic, payload_for_device_type(self.device_type)
+        channel = self._pick_channel()
+        payload = payload_for_device(self.device, channel=channel)
+        if self.device.channels == 0:
+            return self.publish_topic, f"ch-{channel}##{payload}"
+        if self.device.zigbee_protocol:
+            return self.publish_topic, payload
+        if self._device_channel_count() >= 2:
+            return f"{self.publish_topic}/{channel}", payload
+        return self.publish_topic, payload
+
     def _random_payload(self) -> str:
-        if self.device is not None:
-            return payload_for_device(self.device)
-        return payload_for_device_type(self.device_type)
+        return self._next_topic_and_payload()[1]
 
     def _log_publish_error(self, message: str) -> None:
         sys.stderr.write(f"ERROR [{self.client_id}] {message}\n")
@@ -277,7 +399,8 @@ class LoadClient:
                 )
 
     def _publish_random(self, reason: str) -> None:
-        self._publish(self.publish_topic, self._random_payload(), reason)
+        topic, payload = self._next_topic_and_payload()
+        self._publish(topic, payload, reason)
 
     def _on_connect(self, client, userdata, flags, reason_code, properties=None):  # noqa: ANN001
         # VERSION1: reason_code is int; VERSION2: ReasonCode-like
@@ -297,9 +420,11 @@ class LoadClient:
                     f"reportableData[{len(self.device.reportable_data)}] "
                     f"zigbeeProtocol={self.device.zigbee_protocol}"
                 )
+        channels = self._device_channel_count()
         print(
             f"[{self.client_id}] connected; sub={STATUS_TOPIC}; "
-            f"state={self.publish_topic}; label={self.label!r}; schema={schema}",
+            f"state={self.publish_topic}; channels={channels}; "
+            f"label={self.label!r}; schema={schema}",
             flush=True,
         )
 

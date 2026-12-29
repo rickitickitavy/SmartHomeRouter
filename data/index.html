@@ -2176,78 +2176,227 @@
 
 
         function deviceHistoryUsesMinChange(typeId) {
-            return String(typeId || "") !== "onOff";
+            var id = String(typeId || "");
+            if (id === "windowCovering") {
+                return true;
+            }
+            return typeof isMeasurementDeviceType === "function" && isMeasurementDeviceType(id);
+        }
+
+        function currentDeviceChannelsValue() {
+            var select = document.getElementById("deviceChannels");
+            if (!select) {
+                return 1;
+            }
+            if (String(select.value) === "0") {
+                return 0;
+            }
+            var parsed = parseInt(select.value, 10);
+            return isFinite(parsed) && parsed >= 1 ? parsed : 1;
+        }
+
+        function historyEffectiveMask(mask, channels, epsilonEnabled) {
+            if (!epsilonEnabled) {
+                return 0;
+            }
+            var supported = historyChannelsSupportedMask(channels);
+            var normalized = Number(mask) || 0;
+            if (normalized === 0) {
+                return supported;
+            }
+            return (normalized & 0xFFFF) & supported;
+        }
+
+        function deviceHistoryChannelInputs() {
+            var container = document.getElementById("deviceHistoryChannels");
+            if (!container) {
+                return [];
+            }
+            return container.querySelectorAll('input[data-history-channel]');
+        }
+
+        function readDeviceHistoryChannelMaskFromInputs() {
+            var inputs = deviceHistoryChannelInputs();
+            var mask = 0;
+            var index;
+            for (index = 0; index < inputs.length; index++) {
+                if (!inputs[index].checked) {
+                    continue;
+                }
+                var channel = parseInt(inputs[index].getAttribute("data-history-channel"), 10);
+                if (channel >= 1 && channel <= HISTORY_CHANNEL_MAX) {
+                    mask |= (1 << (channel - 1));
+                }
+            }
+            return mask & 0xFFFF;
+        }
+
+        function updateDeviceHistoryChannelVisibility() {
+            var multi = deviceHistoryIsMultichannelChannels(currentDeviceChannelsValue());
+            var singleField = document.getElementById("deviceHistorySingleField");
+            var channelsField = document.getElementById("deviceHistoryChannels");
+            if (singleField) {
+                singleField.hidden = multi;
+            }
+            if (channelsField) {
+                channelsField.hidden = !multi;
+            }
+        }
+
+        function renderDeviceHistoryChannels() {
+            var container = document.getElementById("deviceHistoryChannels");
+            if (!container) {
+                return;
+            }
+            container.innerHTML = "";
+            var channels = currentDeviceChannelsValue();
+            if (!deviceHistoryIsMultichannelChannels(channels)) {
+                return;
+            }
+            var label = document.createElement("span");
+            label.className = "device-history-channels-label";
+            label.textContent = "save history";
+            container.appendChild(label);
+            var list = historySupportedChannels(channels);
+            var index;
+            for (index = 0; index < list.length; index++) {
+                (function (channel) {
+                    var item = document.createElement("span");
+                    item.className = "history-channel-item";
+                    var checkbox = document.createElement("input");
+                    checkbox.type = "checkbox";
+                    checkbox.setAttribute("data-history-channel", String(channel));
+                    checkbox.setAttribute("aria-label", "Save history channel " + String(channel));
+                    checkbox.checked = historyChannelMaskHas(parameterDialogHistoryChannelsMask, channel);
+                    checkbox.onchange = function () {
+                        parameterDialogHistoryChannelsMask = readDeviceHistoryChannelMaskFromInputs();
+                        syncDeviceHistoryEpsilonVisibility();
+                    };
+                    var tag = document.createElement("span");
+                    tag.className = "history-channel-tag";
+                    tag.textContent = "Ch " + String(channel);
+                    item.appendChild(checkbox);
+                    item.appendChild(tag);
+                    container.appendChild(item);
+                })(list[index]);
+            }
         }
 
         function syncDeviceHistoryEpsilonVisibility() {
+            var channels = currentDeviceChannelsValue();
+            var multi = deviceHistoryIsMultichannelChannels(channels);
             var showMinChange = deviceHistoryUsesMinChange(parameterDialogTypeId);
             var epsilonLabel = document.getElementById("deviceHistoryEpsilonLabel");
             var epsilonInput = document.getElementById("deviceHistoryEpsilon");
             var flag = document.getElementById("deviceHistoryEnabled");
+            updateDeviceHistoryChannelVisibility();
             if (epsilonLabel) {
                 epsilonLabel.hidden = !showMinChange;
             }
+            var anySelected = multi
+                ? parameterDialogHistoryChannelsMask !== 0
+                : !!(flag && flag.checked);
             if (epsilonInput) {
                 epsilonInput.hidden = !showMinChange;
                 if (!showMinChange) {
                     epsilonInput.disabled = true;
                     epsilonInput.value = "";
-                } else if (flag && flag.checked) {
+                } else if (anySelected) {
                     epsilonInput.disabled = false;
                     if (epsilonInput.value === "" || Number(epsilonInput.value) < 0) {
                         epsilonInput.value = "0";
                     }
-                }
-            }
-        }
-
-        function onDeviceHistoryFlagChanged() {
-            var flag = document.getElementById("deviceHistoryEnabled");
-            var epsilonInput = document.getElementById("deviceHistoryEpsilon");
-            if (!flag || !epsilonInput) {
-                return;
-            }
-            if (!deviceHistoryUsesMinChange(parameterDialogTypeId)) {
-                epsilonInput.disabled = true;
-                epsilonInput.value = "";
-                return;
-            }
-            epsilonInput.disabled = !flag.checked;
-            if (!flag.checked) {
-                epsilonInput.value = "";
-            } else if (epsilonInput.value === "" || Number(epsilonInput.value) < 0) {
-                epsilonInput.value = "0";
-            }
-        }
-
-        function applyDeviceHistoryEpsilonToForm(epsilon) {
-            var flag = document.getElementById("deviceHistoryEnabled");
-            var epsilonInput = document.getElementById("deviceHistoryEpsilon");
-            if (!flag || !epsilonInput) {
-                return;
-            }
-            var value = epsilon != null ? Number(epsilon) : -1;
-            if (isNaN(value) || value < 0) {
-                flag.checked = false;
-                epsilonInput.value = "";
-                epsilonInput.disabled = true;
-            } else {
-                flag.checked = true;
-                if (deviceHistoryUsesMinChange(parameterDialogTypeId)) {
-                    epsilonInput.disabled = false;
-                    epsilonInput.value = String(value);
                 } else {
                     epsilonInput.disabled = true;
                     epsilonInput.value = "";
                 }
             }
+        }
+
+        function renderDeviceHistoryControls() {
+            var channels = currentDeviceChannelsValue();
+            var multi = deviceHistoryIsMultichannelChannels(channels);
+            if (multi) {
+                parameterDialogHistoryChannelsMask =
+                    (parameterDialogHistoryChannelsMask & 0xFFFF) & historyChannelsSupportedMask(channels);
+                renderDeviceHistoryChannels();
+            }
+            updateDeviceHistoryChannelVisibility();
             syncDeviceHistoryEpsilonVisibility();
         }
 
-        function readDeviceHistoryEpsilonFromForm() {
+        function onDeviceHistoryFlagChanged() {
+            var flag = document.getElementById("deviceHistoryEnabled");
+            if (!flag) {
+                return;
+            }
+            if (!deviceHistoryIsMultichannelChannels(currentDeviceChannelsValue())) {
+                if (!flag.checked) {
+                    parameterDialogHistoryChannelsMask = 0;
+                }
+            }
+            syncDeviceHistoryEpsilonVisibility();
+        }
+
+        function onDeviceChannelsChanged() {
+            var channels = currentDeviceChannelsValue();
+            var multi = deviceHistoryIsMultichannelChannels(channels);
+            var flag = document.getElementById("deviceHistoryEnabled");
+            if (multi) {
+                if (parameterDialogHistoryChannelsMask === 0 && flag && flag.checked) {
+                    parameterDialogHistoryChannelsMask = historyChannelsSupportedMask(channels);
+                }
+            } else if (flag) {
+                flag.checked = parameterDialogHistoryChannelsMask !== 0;
+            }
+            renderDeviceHistoryControls();
+            if (typeof renderReportableDataEditor === "function") {
+                renderReportableDataEditor();
+            }
+        }
+
+        function applyDeviceHistoryEpsilonToForm(epsilon, historyChannels, channelsValue) {
             var flag = document.getElementById("deviceHistoryEnabled");
             var epsilonInput = document.getElementById("deviceHistoryEpsilon");
-            if (!flag || !flag.checked) {
+            var value = epsilon != null ? Number(epsilon) : -1;
+            var epsilonEnabled = !isNaN(value) && value >= 0;
+            var channels = channelsValue !== undefined && channelsValue !== null
+                ? channelsValue
+                : currentDeviceChannelsValue();
+            var multi = deviceHistoryIsMultichannelChannels(channels);
+            parameterDialogHistoryChannelsMask = historyEffectiveMask(historyChannels, channels, epsilonEnabled);
+            if (flag) {
+                flag.checked = !multi && epsilonEnabled;
+            }
+            if (!multi) {
+                parameterDialogHistoryChannelsMask = 0;
+            }
+            if (epsilonInput) {
+                epsilonInput.value = epsilonEnabled && deviceHistoryUsesMinChange(parameterDialogTypeId)
+                    ? String(value)
+                    : "";
+            }
+            renderDeviceHistoryControls();
+        }
+
+        function readDeviceHistoryChannelsFromForm() {
+            var channels = currentDeviceChannelsValue();
+            if (!deviceHistoryIsMultichannelChannels(channels)) {
+                return 0;
+            }
+            parameterDialogHistoryChannelsMask = readDeviceHistoryChannelMaskFromInputs();
+            return parameterDialogHistoryChannelsMask & 0xFFFF;
+        }
+
+        function readDeviceHistoryEpsilonFromForm() {
+            var channels = currentDeviceChannelsValue();
+            var multi = deviceHistoryIsMultichannelChannels(channels);
+            var flag = document.getElementById("deviceHistoryEnabled");
+            var epsilonInput = document.getElementById("deviceHistoryEpsilon");
+            var anySelected = multi
+                ? (readDeviceHistoryChannelsFromForm() !== 0)
+                : !!(flag && flag.checked);
+            if (!anySelected) {
                 return -1;
             }
             if (!deviceHistoryUsesMinChange(parameterDialogTypeId)) {
@@ -2258,6 +2407,15 @@
                 return 0;
             }
             return value;
+        }
+
+        function deviceHistoryAnySelected() {
+            var channels = currentDeviceChannelsValue();
+            if (deviceHistoryIsMultichannelChannels(channels)) {
+                return parameterDialogHistoryChannelsMask !== 0;
+            }
+            var flag = document.getElementById("deviceHistoryEnabled");
+            return !!(flag && flag.checked);
         }
 
 
@@ -2272,6 +2430,74 @@
             return value >= 0;
         }
 
+        var HISTORY_CHANNEL_MAX = 16;
+        var HISTORY_CHANNEL_PARSING_MAX = 8;
+        function historyChannelsSupportedMask(channels) {
+            var count = Number(channels);
+            if (count === 0) return (1 << HISTORY_CHANNEL_PARSING_MAX) - 1;
+            if (count >= 2) {
+                count = Math.min(HISTORY_CHANNEL_MAX, Math.floor(count));
+                return count >= HISTORY_CHANNEL_MAX ? 0xFFFF : ((1 << count) - 1);
+            }
+            return 1;
+        }
+        function historySupportedChannels(channels) {
+            var count = Number(channels);
+            var max = 1;
+            if (count === 0) max = HISTORY_CHANNEL_PARSING_MAX;
+            else if (count >= 2) max = Math.min(HISTORY_CHANNEL_MAX, Math.floor(count));
+            var list = [];
+            for (var ch = 1; ch <= max; ch++) list.push(ch);
+            return list;
+        }
+        function deviceHistoryIsMultichannelChannels(channels) {
+            var count = Number(channels);
+            return count === 0 || count >= 2;
+        }
+        function deviceHistoryIsMultichannel(device) {
+            return deviceHistoryIsMultichannelChannels(device && device.channels);
+        }
+        function historyChannelMaskHas(mask, channel) {
+            if (channel < 1 || channel > HISTORY_CHANNEL_MAX) return false;
+            return ((Number(mask) || 0) & (1 << (channel - 1))) !== 0;
+        }
+        function historyChannelMaskAllowed(channels, channel) {
+            if (channel < 1) return false;
+            var count = Number(channels);
+            if (count === 0) return channel <= HISTORY_CHANNEL_PARSING_MAX;
+            if (count >= 2) return channel <= Math.min(HISTORY_CHANNEL_MAX, Math.floor(count));
+            return channel === 1;
+        }
+        function historyChannelSelected(mask, channels, channel, epsilonEnabled) {
+            if (!epsilonEnabled) return false;
+            if (Number(channels) === 1) return true;
+            if (!historyChannelMaskAllowed(channels, channel)) return false;
+            var normalizedMask = Number(mask) || 0;
+            if (normalizedMask === 0) return true;
+            return historyChannelMaskHas(normalizedMask, channel);
+        }
+        function historyBindingChannel(binding) {
+            var parsed = parseInt(binding && binding.channel, 10);
+            return isFinite(parsed) && parsed > 0 ? parsed : 1;
+        }
+        function deviceHistoryChannelEnabled(device, channel) {
+            if (!device) return false;
+            return historyChannelSelected(
+                device.historyChannels,
+                device.channels,
+                channel,
+                historyEpsilonEnabled(device.historyEpsilon, "float")
+            );
+        }
+        function reportableHistoryChannelEnabled(device, row, channel) {
+            if (!device || !row) return false;
+            return historyChannelSelected(
+                row.historyChannels,
+                device.channels,
+                channel,
+                historyEpsilonEnabled(row.epsilon, row.type)
+            );
+        }
         function historyReportableIdsEqual(left, right) {
             var leftNum = parseInt(String(left || ""), 0);
             var rightNum = parseInt(String(right || ""), 0);
@@ -2286,6 +2512,7 @@
                 return false;
             }
             var param = binding.param || "";
+            var channel = historyBindingChannel(binding);
             var reportable = parseReportableParamId(param);
             if (reportable) {
                 var rows = Array.isArray(device.reportableData) ? device.reportableData : [];
@@ -2294,7 +2521,7 @@
                     var row = rows[rowIndex] || {};
                     if (historyReportableIdsEqual(row.cluster, reportable.cluster)
                         && historyReportableIdsEqual(row.attribute, reportable.attribute)) {
-                        return historyEpsilonEnabled(row.epsilon, row.type);
+                        return reportableHistoryChannelEnabled(device, row, channel);
                     }
                 }
                 return false;
@@ -2307,7 +2534,7 @@
                     return historyEpsilonEnabled(field.epsilon, field.type);
                 }
             }
-            return historyEpsilonEnabled(device.historyEpsilon, "float");
+            return deviceHistoryChannelEnabled(device, channel);
         }
 
         function historyQueryForBinding(device, binding) {
@@ -2325,9 +2552,11 @@
                 }
             }
             var param = binding.param || "";
+            var channel = historyBindingChannel(binding);
             var reportable = parseReportableParamId(param);
             if (reportable) {
                 query.kind = "reportable";
+                query.channel = channel;
                 query.cluster = reportable.cluster;
                 query.attribute = reportable.attribute;
                 return query;
@@ -2338,13 +2567,14 @@
                 var field = userDataFields[fieldIndex] || {};
                 if (String(field.name || "") === param) {
                     query.kind = "reportable";
+                    query.channel = channel;
                     query.cluster = 0xFC00;
                     query.attribute = 0x0100 + fieldIndex;
                     return query;
                 }
             }
             query.kind = "main";
-            query.channel = binding.channel || 1;
+            query.channel = channel;
             return query;
         }
 
@@ -5820,6 +6050,7 @@
         var searchMutationInFlight = false;
         var searchStartPromise = null;
         var parameterDialogTypeId = "unknown";
+        var parameterDialogHistoryChannelsMask = 0;
         var parameterDialogTransport = "zigbee";
         var parameterDialogManufacturerId = "unknown";
         var parameterDialogNwk = 0;
@@ -8657,7 +8888,11 @@
             if (debugInput) {
                 debugInput.checked = !!device.debug;
             }
-            applyDeviceHistoryEpsilonToForm(device.historyEpsilon);
+            applyDeviceHistoryEpsilonToForm(
+                device.historyEpsilon,
+                device.historyChannels,
+                currentDeviceChannelsValue()
+            );
             var protocolInput = document.getElementById("deviceZigbeeProtocol");
             if (protocolInput) {
                 protocolInput.checked =
@@ -9070,9 +9305,12 @@
                     var eps = field.epsilon != null ? Number(field.epsilon) : -1;
                     if (isNaN(eps)) eps = -1;
                     var isString = (field.type || "") === "string";
-                    if (isString) {
-                        histFlag.checked = eps === 0;
+                    var isBool = (field.type || "") === "bool";
+                    var usesThreshold = !isString && !isBool;
+                    if (!usesThreshold) {
+                        histFlag.checked = isString ? eps === 0 : eps >= 0;
                         epsilonInput.hidden = true;
+                        epsilonInput.disabled = true;
                     } else {
                         histFlag.checked = eps >= 0;
                         epsilonInput.disabled = !histFlag.checked;
@@ -9085,8 +9323,8 @@
                             epsilonInput.disabled = true;
                         } else {
                             parameterDialogUserDataFields[fieldIndex].epsilon = 0;
-                            epsilonInput.disabled = isString;
-                            if (!isString) {
+                            epsilonInput.disabled = !usesThreshold;
+                            if (usesThreshold) {
                                 epsilonInput.value = "0";
                             }
                         }
@@ -9105,7 +9343,7 @@
                         parameterDialogUserDataFields[fieldIndex].epsilon = value;
                     };
                     histWrap.appendChild(histFlag);
-                    if (!isString) {
+                    if (usesThreshold) {
                         histWrap.appendChild(epsilonInput);
                     }
                     histCell.appendChild(histWrap);
@@ -9214,13 +9452,19 @@
                 if (isNaN(epsilonValue)) {
                     epsilonValue = -1;
                 }
+                var historyChannelsValue = row.historyChannels != null ? Number(row.historyChannels) : 0;
+                if (!isFinite(historyChannelsValue) || historyChannelsValue < 0) {
+                    historyChannelsValue = 0;
+                }
+                historyChannelsValue = Math.floor(historyChannelsValue) & 0xFFFF;
                 normalized.push({
                     cluster: formatReportableIdToken(row.cluster != null ? row.cluster : row.cl),
                     attribute: formatReportableIdToken(
                         row.attribute != null ? row.attribute : (row.attr != null ? row.attr : row.attrId)
                     ),
                     type: typeId,
-                    epsilon: epsilonValue
+                    epsilon: epsilonValue,
+                    historyChannels: historyChannelsValue
                 });
             }
             return normalized;
@@ -9241,7 +9485,13 @@
                 if (rows.length >= REPORTABLE_DATA_MAX_COUNT) {
                     return;
                 }
-                rows.push({ cluster: clusterText, attribute: attributeText, type: type, epsilon: -1 });
+                rows.push({
+                    cluster: clusterText,
+                    attribute: attributeText,
+                    type: type,
+                    epsilon: -1,
+                    historyChannels: 0
+                });
             }
             if (manuf === "zbeacon") {
                 pushUnique(0x0402, 0x0000, "float");
@@ -9395,6 +9645,12 @@
             section.hidden = false;
             section.style.display = "";
             body.innerHTML = "";
+            var channelsValue = currentDeviceChannelsValue();
+            var multichannel = deviceHistoryIsMultichannelChannels(channelsValue);
+            var reportableTable = document.getElementById("deviceReportableDataTable");
+            if (reportableTable) {
+                reportableTable.classList.toggle("is-multichannel", multichannel);
+            }
             var clusterOptions = reportableKnownClusters();
             var rowIndex;
             for (rowIndex = 0; rowIndex < parameterDialogReportableData.length; rowIndex++) {
@@ -9464,27 +9720,8 @@
                     var eps = field.epsilon != null ? Number(field.epsilon) : -1;
                     if (isNaN(eps)) eps = -1;
                     var isString = (field.type || "") === "string";
-                    if (isString) {
-                        histFlag.checked = eps === 0;
-                        epsilonInput.hidden = true;
-                    } else {
-                        histFlag.checked = eps >= 0;
-                        epsilonInput.disabled = !histFlag.checked;
-                        epsilonInput.value = histFlag.checked ? String(eps) : "";
-                    }
-                    histFlag.onchange = function () {
-                        if (!histFlag.checked) {
-                            parameterDialogReportableData[fieldIndex].epsilon = -1;
-                            epsilonInput.value = "";
-                            epsilonInput.disabled = true;
-                        } else {
-                            parameterDialogReportableData[fieldIndex].epsilon = isString ? 0 : 0;
-                            epsilonInput.disabled = isString;
-                            if (!isString) {
-                                epsilonInput.value = "0";
-                            }
-                        }
-                    };
+                    var isBool = (field.type || "") === "bool";
+                    var usesThreshold = !isString && !isBool;
                     epsilonInput.oninput = function () {
                         if (epsilonInput.value !== "" && Number(epsilonInput.value) < 0) {
                             epsilonInput.value = "0";
@@ -9498,9 +9735,110 @@
                         }
                         parameterDialogReportableData[fieldIndex].epsilon = value;
                     };
-                    histWrap.appendChild(histFlag);
-                    if (!isString) {
-                        histWrap.appendChild(epsilonInput);
+                    if (multichannel) {
+                        histWrap.className = "hist-delta-cell hist-delta-multichannel";
+                        var effectiveMask = historyEffectiveMask(
+                            field.historyChannels,
+                            channelsValue,
+                            historyEpsilonEnabled(eps, field.type)
+                        );
+                        var channelInputs = [];
+                        var channelList = document.createElement("div");
+                        channelList.className = "hist-channel-list";
+                        var channelListIds = historySupportedChannels(channelsValue);
+                        var channelIndex;
+                        for (channelIndex = 0; channelIndex < channelListIds.length; channelIndex++) {
+                            (function (channel) {
+                                var item = document.createElement("span");
+                                item.className = "history-channel-item";
+                                var checkbox = document.createElement("input");
+                                checkbox.type = "checkbox";
+                                checkbox.setAttribute("data-history-channel", String(channel));
+                                checkbox.setAttribute("aria-label", "Save history channel " + String(channel));
+                                checkbox.checked = historyChannelMaskHas(effectiveMask, channel);
+                                checkbox.onchange = function () {
+                                    var newMask = 0;
+                                    var inputIndex;
+                                    for (inputIndex = 0; inputIndex < channelInputs.length; inputIndex++) {
+                                        if (!channelInputs[inputIndex].checked) {
+                                            continue;
+                                        }
+                                        var checkedChannel = parseInt(
+                                            channelInputs[inputIndex].getAttribute("data-history-channel"),
+                                            10
+                                        );
+                                        if (checkedChannel >= 1 && checkedChannel <= HISTORY_CHANNEL_MAX) {
+                                            newMask |= (1 << (checkedChannel - 1));
+                                        }
+                                    }
+                                    field.historyChannels = newMask & 0xFFFF;
+                                    if (newMask === 0) {
+                                        field.epsilon = -1;
+                                        epsilonInput.value = "";
+                                        epsilonInput.disabled = true;
+                                    } else if (!usesThreshold) {
+                                        field.epsilon = 0;
+                                    } else {
+                                        if (!(Number(field.epsilon) >= 0)) {
+                                            field.epsilon = 0;
+                                        }
+                                        if (epsilonInput.value === "" || Number(epsilonInput.value) < 0) {
+                                            epsilonInput.value = String(field.epsilon);
+                                        }
+                                        epsilonInput.disabled = false;
+                                    }
+                                };
+                                var tag = document.createElement("span");
+                                tag.className = "history-channel-tag";
+                                tag.textContent = "Ch " + String(channel);
+                                item.appendChild(checkbox);
+                                item.appendChild(tag);
+                                channelList.appendChild(item);
+                                channelInputs.push(checkbox);
+                            })(channelListIds[channelIndex]);
+                        }
+                        histWrap.appendChild(channelList);
+                        if (usesThreshold) {
+                            epsilonInput.disabled = effectiveMask === 0;
+                            epsilonInput.value = effectiveMask === 0
+                                ? ""
+                                : String(eps >= 0 ? eps : 0);
+                            if (effectiveMask !== 0 && eps < 0) {
+                                field.epsilon = 0;
+                            }
+                            histWrap.appendChild(epsilonInput);
+                        } else {
+                            epsilonInput.hidden = true;
+                            epsilonInput.disabled = true;
+                        }
+                    } else {
+                        if (!usesThreshold) {
+                            histFlag.checked = isString ? eps === 0 : eps >= 0;
+                            epsilonInput.hidden = true;
+                            epsilonInput.disabled = true;
+                        } else {
+                            histFlag.checked = eps >= 0;
+                            epsilonInput.disabled = !histFlag.checked;
+                            epsilonInput.value = histFlag.checked ? String(eps) : "";
+                        }
+                        histFlag.onchange = function () {
+                            field.historyChannels = 0;
+                            if (!histFlag.checked) {
+                                field.epsilon = -1;
+                                epsilonInput.value = "";
+                                epsilonInput.disabled = true;
+                            } else {
+                                field.epsilon = 0;
+                                epsilonInput.disabled = !usesThreshold;
+                                if (usesThreshold) {
+                                    epsilonInput.value = "0";
+                                }
+                            }
+                        };
+                        histWrap.appendChild(histFlag);
+                        if (usesThreshold) {
+                            histWrap.appendChild(epsilonInput);
+                        }
                     }
                     histCell.appendChild(histWrap);
 
@@ -9571,7 +9909,8 @@
                 cluster: defaultCluster,
                 attribute: attrs.length ? attrs[0].id : "0x0000",
                 type: reportableDefaultTypeForCluster(defaultCluster),
-                epsilon: -1
+                epsilon: -1,
+                historyChannels: 0
             });
             renderReportableDataEditor();
         }
@@ -9936,6 +10275,8 @@
                 type: parameterDialogTransport == "mqtt" && typeSelect
                     ? typeSelect.value
                     : parameterDialogTypeId,
+                historyEpsilon: readDeviceHistoryEpsilonFromForm(),
+                historyChannels: readDeviceHistoryChannelsFromForm(),
                 userDataFields: normalizeUserDataFields(parameterDialogUserDataFields),
                 customCommands: normalizeCustomCommands(parameterDialogCustomCommands),
                 reportableData: normalizeReportableData(parameterDialogReportableData)
@@ -9954,6 +10295,8 @@
                 && left.zigbeeProtocol === right.zigbeeProtocol
                 && left.publishToMqtt === right.publishToMqtt
                 && left.type === right.type
+                && left.historyEpsilon === right.historyEpsilon
+                && left.historyChannels === right.historyChannels
                 && JSON.stringify(left.userDataFields || []) === JSON.stringify(right.userDataFields || [])
                 && JSON.stringify(left.customCommands || []) === JSON.stringify(right.customCommands || [])
                 && JSON.stringify(left.reportableData || []) === JSON.stringify(right.reportableData || []);
@@ -11449,6 +11792,8 @@
             if (isNaN(channelsValue)) {
                 channelsValue = 1;
             }
+            var historyEpsilonValue = readDeviceHistoryEpsilonFromForm();
+            var historyChannelsValue = readDeviceHistoryChannelsFromForm();
             var body = {
                 name: name,
                 friendlyName: name,
@@ -11460,10 +11805,13 @@
                     && document.getElementById("deviceFullControl").checked),
                 debug: !!(document.getElementById("deviceDebug")
                     && document.getElementById("deviceDebug").checked),
-                historyEpsilon: readDeviceHistoryEpsilonFromForm(),
+                historyEpsilon: historyEpsilonValue,
                 type: typeId || "unknown",
                 transport: parameterDialogTransport || "zigbee"
             };
+            if (deviceHistoryIsMultichannelChannels(channelsValue)) {
+                body.historyChannels = historyChannelsValue;
+            }
             if (parameterDialogTransport == "mqtt") {
                 var protocolField = document.getElementById("deviceZigbeeProtocolField");
                 var protocolInput = document.getElementById("deviceZigbeeProtocol");
@@ -27633,7 +27981,7 @@
                         </div>
                         <div class="field">
                             <label for="deviceChannels">CHANNELS</label>
-                            <select id="deviceChannels">
+                            <select id="deviceChannels" onchange="onDeviceChannelsChanged()">
                                 <option value="0">Multichannel with parsing</option>
                                 <option value="1" selected>1</option>
                                 <option value="2">2</option>
@@ -27755,10 +28103,11 @@
                             <span>DEBUG</span>
                         </div>
                         <div class="field device-history-row">
-                            <div class="field-check">
+                            <div class="field-check" id="deviceHistorySingleField">
                                 <input id="deviceHistoryEnabled" type="checkbox" onchange="onDeviceHistoryFlagChanged()">
                                 <span>save history</span>
                             </div>
+                            <div id="deviceHistoryChannels" class="device-history-channels" hidden></div>
                             <label id="deviceHistoryEpsilonLabel" for="deviceHistoryEpsilon">min. change</label>
                             <input id="deviceHistoryEpsilon" type="number" step="any" min="0" disabled
                                    oninput="if (this.value !== '' && Number(this.value) < 0) this.value = '0'">
@@ -29690,10 +30039,13 @@
                 var el = document.getElementById(id);
                 if (el && el.children.length) { count += el.children.length; }
             });
-            ["devicePublishToMqtt", "deviceFullControl", "deviceDebug", "deviceHistoryEnabled"].forEach(function (id) {
+            ["devicePublishToMqtt", "deviceFullControl", "deviceDebug"].forEach(function (id) {
                 var el = document.getElementById(id);
                 if (el && el.checked) { count += 1; }
             });
+            if (typeof deviceHistoryAnySelected === "function" && deviceHistoryAnySelected()) {
+                count += 1;
+            }
             return count;
         }
         function advancedLabel() {
@@ -29710,10 +30062,13 @@
         update();
         var observer = new MutationObserver(update);
         observer.observe(settings, { childList: true, subtree: true, attributes: true, attributeFilter: ["checked"] });
-        ["devicePublishToMqtt", "deviceFullControl", "deviceDebug", "deviceHistoryEnabled"].forEach(function (id) {
+        ["devicePublishToMqtt", "deviceFullControl", "deviceDebug"].forEach(function (id) {
             var input = document.getElementById(id);
             if (input) { input.addEventListener("change", update); }
         });
+        if (settings) {
+            settings.addEventListener("change", update);
+        }
         document.addEventListener("miniha:language", function () { window.setTimeout(update, 0); });
     }
     function boot() {

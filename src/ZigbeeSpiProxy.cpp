@@ -303,7 +303,15 @@ void ZigbeeSpiProxy::noteReportableValue(
     }
 #if defined(BOARD_ROLE_HOST)
     if (historyStore != nullptr && registryMap != nullptr) {
-        historyNoteReportableValue(historyStore, registryMap, slot->ieee, cluster, attribute, valueText);
+        historyNoteReportableValue(
+            historyStore,
+            registryMap,
+            slot->ieee,
+            endpoint,
+            cluster,
+            attribute,
+            valueText
+        );
     }
 #endif
     upsertReportableValueSlot(slot, endpoint, cluster, attribute, valueText);
@@ -1346,8 +1354,9 @@ void seedLiveCacheVisitor(
         seedContext->proxy->seedEndpointState(key.ieee, endpoint, valueText);
         return;
     }
-    // Reportable history has no endpoint; ep 1 matches typical single-endpoint sensors.
-    seedContext->proxy->seedReportableValue(key.ieee, 1, key.cluster, key.attribute, valueText);
+    // Reportable history is keyed per endpoint; legacy channel 0 maps to ep 1.
+    const uint8_t endpoint = key.channel == 0 ? 1 : key.channel;
+    seedContext->proxy->seedReportableValue(key.ieee, endpoint, key.cluster, key.attribute, valueText);
 }
 
 }  // namespace

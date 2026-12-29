@@ -1162,6 +1162,16 @@ static esp_err_t handleDevicesPost(httpd_req_t *request) {
     } else if (existing != nullptr) {
         entry->historyEpsilon = existing->historyEpsilon;
     }
+    int parsedHistoryChannels = 0;
+    if (extractJsonIntRoot(body.c_str(), "historyChannels", parsedHistoryChannels)) {
+        entry->historyChannelMask = parsedHistoryChannels > 0
+            ? (uint16_t)(parsedHistoryChannels > 0xFFFF ? 0xFFFF : parsedHistoryChannels)
+            : 0;
+    } else if (!isEdit) {
+        entry->historyChannelMask = 0;
+    } else if (existing != nullptr) {
+        entry->historyChannelMask = existing->historyChannelMask;
+    }
     int parsedRouterId = 0;
     if (extractJsonInt(body.c_str(), "routerId", parsedRouterId) && parsedRouterId >= 0) {
         entry->routerId = (uint32_t)parsedRouterId;
